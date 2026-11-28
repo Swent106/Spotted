@@ -90,25 +90,63 @@ class AddPetsViewModelTest {
     assertTrue(state.canSave)
   }
 
+  // ---------- The two pages of the form ----------
+
   @Test
-  fun onAgeChanged_isKeptOnScreenAndClearedAfterSaving() = runTest {
+  fun continueToDetails_withACompletePet_opensTheDetailsWithoutSaving() = runTest {
     fillForm(name = "Rex", species = Species.DOG)
-    viewModel.onAgeChanged("4 years")
-    assertEquals("4 years", viewModel.uiState.value.age)
+
+    viewModel.continueToDetails()
+    advanceUntilIdle()
+
+    assertEquals(AddPetsStep.DETAILS, viewModel.uiState.value.step)
+    // Saved only on the details page, so its details are part of the pet
+    assertTrue(savedPets().isEmpty())
+    assertFalse(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun continueToDetails_withAnIncompletePet_staysOnTheFirstPage() {
+    viewModel.onNameChanged("Rex")
+
+    viewModel.continueToDetails()
+
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
+  }
+
+  @Test
+  fun continueToDetails_withAnEmptyForm_endsTheStep() {
+    viewModel.continueToDetails()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
+  }
+
+  @Test
+  fun backToBasics_showsTheFirstPageWithWhatWasTyped() {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onDetailsChanged(PetDetailsInput(size = PetSize.LARGE))
+
+    viewModel.backToBasics()
+
+    val state = viewModel.uiState.value
+    assertEquals(AddPetsStep.BASICS, state.step)
+    assertEquals("Rex", state.name)
+    assertEquals(PetSize.LARGE, state.details.size)
+  }
+
+  @Test
+  fun addAnother_fromTheDetails_savesThePetAndStartsTheNextOnTheFirstPage() = runTest {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onDetailsChanged(PetDetailsInput(size = PetSize.LARGE))
 
     viewModel.savePet()
     advanceUntilIdle()
 
-    assertEquals("", viewModel.uiState.value.age)
-    assertEquals("Rex", savedPets().single().name)
-  }
-
-  @Test
-  fun canFinish_isFalseWithOnlyAnAge() {
-    viewModel.onAgeChanged("4 years")
-
-    assertTrue(viewModel.uiState.value.hasFormInput)
-    assertFalse(viewModel.uiState.value.canFinish)
+    assertEquals(PetSize.LARGE, savedPets().single().size)
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
   }
 
   @Test

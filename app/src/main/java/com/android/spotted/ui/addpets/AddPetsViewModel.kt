@@ -77,10 +77,6 @@ class AddPetsViewModel(
     _uiState.update { it.copy(description = description, errorMessage = null) }
   }
 
-  fun onAgeChanged(age: String) {
-    _uiState.update { it.copy(age = age, errorMessage = null) }
-  }
-
   fun onAllergiesChanged(allergies: List<String>) {
     _uiState.update { it.copy(allergies = allergies, errorMessage = null) }
   }
@@ -142,6 +138,23 @@ class AddPetsViewModel(
     } else {
       _uiState.update { it.copy(isDone = true) }
     }
+  }
+
+  /**
+   * "Save & continue" on the first page: a started pet goes on to its optional details (it is saved
+   * there), an empty form ends the step as [finish] does. Does nothing while the pet is incomplete.
+   */
+  fun continueToDetails() {
+    val state = _uiState.value
+    if (!state.hasFormInput) return finish()
+    if (!state.canSave) return
+    _uiState.update { it.copy(step = AddPetsStep.DETAILS, errorMessage = null) }
+  }
+
+  /** Back from the details page: the first page shows again, with everything typed kept. */
+  fun backToBasics() {
+    if (_uiState.value.isSaving) return
+    _uiState.update { it.copy(step = AddPetsStep.BASICS) }
   }
 
   /** Ends the step without saving the current pet. */

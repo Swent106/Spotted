@@ -117,6 +117,8 @@ class OwnerFlowTest : EndToEndTest() {
     node(AddPetsScreenTestTags.NAME_INPUT).performScrollTo().performTextInput(petName)
     node(AddPetsScreenTestTags.speciesChip(Species.DOG)).performScrollTo().performClick()
     node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON).assertIsEnabled().scrollToAndClick()
+    // The optional details page: saved without them
+    node(AddPetsScreenTestTags.SAVE_PET_BUTTON).assertIsEnabled().scrollToAndClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should open once the pet is saved")
   }
 

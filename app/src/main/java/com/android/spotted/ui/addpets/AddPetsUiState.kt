@@ -8,6 +8,12 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 
+/** The two pages of the form (Figma 03 then 03c): the pet first, then its optional details. */
+enum class AddPetsStep {
+  BASICS,
+  DETAILS,
+}
+
 sealed interface AddPetsMessage {
   data class Resource(val id: Int, val arguments: List<Any> = emptyList()) : AddPetsMessage
 }
@@ -18,8 +24,6 @@ data class AddPetsUiState(
     val breed: String = "",
     val photoUri: String? = null,
     val description: String = "",
-    /** Age typed in the form; kept on screen only for now, not saved ([Pet] has no age yet). */
-    val age: String = "",
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
     /** Year of birth, or null when not given. */
@@ -29,6 +33,8 @@ data class AddPetsUiState(
     /** Breed picked from the list of [species], or null; [breed] stays the free-text fallback. */
     val breedId: String? = null,
     val details: PetDetailsInput = PetDetailsInput(),
+    /** The page shown; a new form always starts on [AddPetsStep.BASICS]. */
+    val step: AddPetsStep = AddPetsStep.BASICS,
     val addedPets: List<Pet> = emptyList(),
     val isSaving: Boolean = false,
     val isDone: Boolean = false,
@@ -67,7 +73,6 @@ data class AddPetsUiState(
             breed.isNotBlank() ||
             photoUri != null ||
             description.isNotBlank() ||
-            age.isNotBlank() ||
             allergies.isNotEmpty() ||
             behaviors.isNotEmpty() ||
             birthYear != null ||
