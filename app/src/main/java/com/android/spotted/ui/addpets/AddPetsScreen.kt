@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -357,13 +358,18 @@ internal fun FormField(
     singleLine: Boolean = true,
     minHeight: Dp = 42.dp,
     width: Dp? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
   BasicTextField(
       value = value,
       onValueChange = onValueChange,
       singleLine = singleLine,
       textStyle = fieldTextStyle,
-      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+      keyboardOptions =
+          KeyboardOptions(
+              capitalization = KeyboardCapitalization.Sentences,
+              keyboardType = keyboardType,
+          ),
       modifier =
           (if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)).testTag(testTag),
       decorationBox = { innerTextField ->

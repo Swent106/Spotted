@@ -15,6 +15,8 @@ data class EditPetUiState(
     val photoUri: String? = null,
     val description: String = "",
     val birthYear: Int? = null,
+    /** Why [birthYear] is refused (before 1950 or in the future); null when valid. */
+    @StringRes val birthYearError: Int? = null,
     val details: PetDetailsInput = PetDetailsInput(),
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
@@ -28,5 +30,12 @@ data class EditPetUiState(
     @StringRes val errorMessage: Int? = null,
 ) {
   val canSave: Boolean
-    get() = !isLoading && !loadFailed && !saving && !deleted && name.isNotBlank() && species != null
+    get() =
+        !isLoading &&
+            !loadFailed &&
+            !saving &&
+            !deleted &&
+            name.isNotBlank() &&
+            species != null &&
+            birthYearError == null
 }

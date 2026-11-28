@@ -70,6 +70,7 @@ fun breedOptions(species: Species): List<BreedOption> {
 /**
  * Breed field that opens a bottom sheet to search and pick a breed of [species]. The picked id goes
  * to [onBreedSelected]; [selectedBreedId] comes from the caller. Shows nothing for [Species.OTHER].
+ * Without a picked breed, [typedBreed] (an old pet's free text) is shown as typed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +79,7 @@ fun BreedPicker(
     selectedBreedId: String?,
     onBreedSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
+    typedBreed: String = "",
 ) {
   val breeds = breedOptions(species)
   if (breeds.isEmpty()) return
@@ -86,6 +88,12 @@ fun BreedPicker(
   var showSheet by rememberSaveable { mutableStateOf(false) }
   var query by rememberSaveable { mutableStateOf("") }
   val selectedName = breeds.firstOrNull { it.id == selectedBreedId }?.name
+  // Pets saved before the list existed keep the breed typed by hand (Figma 21e)
+  val fieldText =
+      selectedName
+          ?: typedBreed
+              .takeIf { it.isNotBlank() }
+              ?.let { stringResource(R.string.breed_picker_typed, it) }
 
   Column(modifier = modifier) {
     Text(
@@ -109,8 +117,8 @@ fun BreedPicker(
                 .testTag(BreedPickerTestTags.FIELD),
     ) {
       Text(
-          text = selectedName ?: stringResource(R.string.breed_picker_placeholder),
-          color = if (selectedName != null) colors.ink else colors.textLabel,
+          text = fieldText ?: stringResource(R.string.breed_picker_placeholder),
+          color = if (fieldText != null) colors.ink else colors.textLabel,
           modifier = Modifier.weight(1f),
       )
       // The only chevron drawable points left; turned to point down.

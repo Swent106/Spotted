@@ -4,6 +4,7 @@ package com.android.spotted.ui.editpet
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -18,10 +19,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.FakePetRepository
+import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.Microchipped
+import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
+import com.android.spotted.model.Pet.PetSize
+import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.ui.addpets.PetDetailsSectionTestTags
+import com.android.spotted.ui.components.BreedPickerTestTags
+import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.utils.FakeOpenAlertsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,6 +73,7 @@ class EditPetContentTest {
   private val descriptions = mutableListOf<String>()
   private val allergies = mutableListOf<List<String>>()
   private val behaviorsToggled = mutableListOf<Behavior>()
+  private val breedsSelected = mutableListOf<Pair<String, String>>()
   private var backs = 0
   private var saves = 0
 
@@ -80,8 +90,63 @@ class EditPetContentTest {
           onAllergiesChange = { allergies += it },
           onBehaviorToggle = { behaviorsToggled += it },
           onSave = { saves++ },
+          onBreedSelect = { id, name -> breedsSelected += id to name },
       )
     }
+  }
+
+  private fun detailChip(value: Enum<*>) =
+      composeTestRule
+          .onNodeWithTag(PetDetailsSectionTestTags.chip(EditPetScreenTestTags.DETAILS, value))
+          .performScrollTo()
+
+  // --- Details (Figma 21e) ---
+
+  @Test
+  fun anExistingPet_showsItsSavedDetails() {
+    setContent(
+        filled.copy(
+            birthYear = 2022,
+            details =
+                PetDetailsInput(
+                    sex = Sex.FEMALE,
+                    neutered = Neutered.YES,
+                    size = PetSize.MEDIUM,
+                    lifestyle = Lifestyle.INDOOR_ONLY,
+                    microchipped = Microchipped.NO,
+                ),
+        )
+    )
+
+    composeTestRule
+        .onNodeWithTag(PetDetailsSectionTestTags.birthYearInput(EditPetScreenTestTags.DETAILS))
+        .performScrollTo()
+        .assertTextEquals("2022")
+    detailChip(Sex.FEMALE).assertIsSelected()
+    detailChip(Sex.UNKNOWN).assertIsNotSelected()
+    detailChip(PetSize.MEDIUM).assertIsSelected()
+    detailChip(Neutered.YES).assertIsSelected()
+    detailChip(Microchipped.NO).assertIsSelected()
+    detailChip(Lifestyle.INDOOR_ONLY).assertIsSelected()
+  }
+
+  @Test
+  fun anOldBreedTypedByHand_isShownAsTyped() {
+    setContent(filled.copy(breed = "Persian mix", breedId = null))
+
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.FIELD).performScrollTo()
+    composeTestRule.onNodeWithText("“Persian mix” · as you typed it").assertIsDisplayed()
+  }
+
+  @Test
+  fun pickingABreed_sendsItsIdAndItsName() {
+    setContent(filled)
+
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.FIELD).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.item("bengal")).performClick()
+
+    // The ViewModel saves the name as the pet's breed: the id there would show "bengal"
+    assertEquals(listOf("bengal" to "Bengal"), breedsSelected)
   }
 
   // --- Content ---
@@ -229,6 +294,18 @@ class EditPetContentTest {
     composeTestRule.waitUntil { savedCalls == 1 }
 
     assertEquals("Lulu", runBlocking { repository.getPet(luna.id).getOrThrow().name })
+  }
+
+  @Test
+  fun screen_save_keepsAChangedDetail() {
+    val repository = FakePetRepository().apply { runBlocking { addPet(luna) } }
+    setScreen(repository)
+
+    detailChip(PetSize.LARGE).performClick()
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitUntil { savedCalls == 1 }
+
+    assertEquals(PetSize.LARGE, runBlocking { repository.getPet(luna.id).getOrThrow().size })
   }
 
   @Test
