@@ -2,8 +2,8 @@
 package com.android.spotted.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -38,6 +39,9 @@ import com.android.spotted.model.Pet.BreedOption
 import com.android.spotted.model.Pet.PINNED_BREED_IDS
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.Pet.filterBreeds
+import com.android.spotted.ui.addpets.SectionLabel
+import com.android.spotted.ui.addpets.fieldPlaceholderStyle
+import com.android.spotted.ui.addpets.fieldTextStyle
 import com.android.spotted.ui.theme.SpottedTheme
 
 /** Test tags used by UI tests to find the elements of the [BreedPicker]. */
@@ -84,7 +88,7 @@ fun BreedPicker(
   val breeds = breedOptions(species)
   if (breeds.isEmpty()) return
   val colors = SpottedTheme.colors
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(14.dp)
   var showSheet by rememberSaveable { mutableStateOf(false) }
   var query by rememberSaveable { mutableStateOf("") }
   val selectedName = breeds.firstOrNull { it.id == selectedBreedId }?.name
@@ -95,30 +99,26 @@ fun BreedPicker(
               .takeIf { it.isNotBlank() }
               ?.let { stringResource(R.string.breed_picker_typed, it) }
 
-  Column(modifier = modifier) {
-    Text(
-        text = stringResource(R.string.breed_picker_label),
-        style = MaterialTheme.typography.labelMedium,
-        color = colors.textLabel,
-        modifier = Modifier.padding(bottom = 4.dp),
-    )
+  // Same label, spacing, shape and text as the other fields of the pet forms
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    SectionLabel(R.string.breed_picker_label)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(colors.inputBackground, shape)
-                .border(1.dp, colors.buttonBorder, shape)
+                .clip(shape)
+                .background(colors.inputBackground)
                 .clickable {
                   query = ""
                   showSheet = true
                 }
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = 14.dp)
                 .testTag(BreedPickerTestTags.FIELD),
     ) {
       Text(
           text = fieldText ?: stringResource(R.string.breed_picker_placeholder),
-          color = if (fieldText != null) colors.ink else colors.textLabel,
+          style = if (fieldText != null) fieldTextStyle else fieldPlaceholderStyle,
           modifier = Modifier.weight(1f),
       )
       // The only chevron drawable points left; turned to point down.
