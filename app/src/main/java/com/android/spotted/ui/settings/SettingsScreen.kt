@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -37,7 +36,6 @@ import com.android.spotted.R
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
-import kotlinx.coroutines.launch
 
 object SettingsScreenTestTags {
   const val SCREEN = "settings_screen"
@@ -73,32 +71,24 @@ fun SettingsScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
 
-  // Forgets the chosen Google account before leaving, then runs the account action
-  fun leave(action: () -> Unit) {
-    scope.launch {
-      runCatching {
-        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-      }
-      action()
+  // Forgets the chosen Google account; the ViewModel runs it once the buttons are disabled
+  val clearCredentials: suspend () -> Unit = {
+    runCatching {
+      CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
     }
   }
 
   SettingsContent(
       state = state,
       onBack = onBack,
-      onSignOut = { leave(viewModel::signOut) },
+      onSignOut = { viewModel.signOut(clearCredentials) },
       onDeleteAccount = viewModel::requestDeleteAccount,
   )
 
   if (state.isDeleteConfirmationVisible) {
     DeleteAccountConfirmDialog(
-        onConfirm = {
-          // Hide the dialog first: clearing Credential Manager takes a moment
-          viewModel.cancelDeleteAccount()
-          leave(viewModel::deleteAccount)
-        },
+        onConfirm = { viewModel.deleteAccount(clearCredentials) },
         onCancel = viewModel::cancelDeleteAccount,
     )
   }

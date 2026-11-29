@@ -324,6 +324,61 @@ class SettingsViewModelTest {
     assertEquals(0, authRepository.deleteAccountCalls)
   }
 
+  @Test
+  fun deleteAccount_whenTheAlertsCannotBeDeleted_deletesNothingElse() = runTest {
+    addRexAndHisAlert()
+    alertRepository.failure = IllegalStateException("offline")
+    val viewModel = viewModel()
+
+    viewModel.deleteAccount()
+
+    assertEquals(SettingsViewModel.DELETE_FAILED, viewModel.uiState.value.errorMessage)
+    // Alerts go first: the profile and Rex must still be there, or they'd come back without them
+    alertRepository.failure = null
+    assertNothingDeleted()
+    assertEquals(0, authRepository.deleteAccountCalls)
+  }
+
+  // ===================== Clearing the Google account =====================
+
+  @Test
+  fun signOut_clearsTheGoogleAccountBeforeSigningOut() {
+    var signOutCallsWhenCleared = -1
+
+    viewModel().signOut { signOutCallsWhenCleared = authRepository.signOutCalls }
+
+    assertEquals(0, signOutCallsWhenCleared)
+    assertNull(authRepository.currentUser.value)
+  }
+
+  @Test
+  fun deleteAccount_clearsTheGoogleAccountBeforeDeleting() {
+    var deleteCallsWhenCleared = -1
+
+    viewModel().deleteAccount { deleteCallsWhenCleared = authRepository.deleteAccountCalls }
+
+    assertEquals(0, deleteCallsWhenCleared)
+    assertNull(authRepository.currentUser.value)
+  }
+
+  @Test
+  fun signOut_whileClearingTheGoogleAccountForTheDeletion_isIgnored() = runTest {
+    addRexAndHisAlert()
+    val clearing = CompletableDeferred<Unit>()
+    val viewModel = viewModel()
+    viewModel.deleteAccount { clearing.await() }
+
+    // Already leaving: the buttons are disabled before Credential Manager answers
+    assertTrue(viewModel.uiState.value.isLeaving)
+    viewModel.signOut()
+    clearing.complete(Unit)
+
+    assertEquals(0, authRepository.signOutCalls)
+    assertEquals(1, authRepository.deleteAccountCalls)
+    assertTrue(userRepository.getUser(user.uid).isFailure)
+    assertEquals(emptyList<Pet>(), petRepository.getPetsByOwner(user.uid).getOrThrow())
+  }
+
   // ===================== Delete account: in progress =====================
 
   @Test

@@ -42,11 +42,17 @@ class SettingsViewModel(
   private val _uiState = MutableStateFlow(SettingsUiState())
   val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-  /** Signs out; the profile is kept for the next sign-in. Ignored while already leaving. */
-  fun signOut() {
+  /**
+   * Signs out; the profile is kept for the next sign-in. Ignored while already leaving.
+   *
+   * @param clearCredentials forgets the chosen Google account; it runs after the buttons are
+   *   disabled, so nothing else can start while it runs.
+   */
+  fun signOut(clearCredentials: suspend () -> Unit = {}) {
     if (_uiState.value.isLeaving) return
     _uiState.update { it.copy(isLeaving = true, errorMessage = null) }
     viewModelScope.launch {
+      clearCredentials()
       authRepository.signOut().onFailure {
         _uiState.update { it.copy(isLeaving = false, errorMessage = SIGN_OUT_FAILED) }
       }
@@ -69,14 +75,18 @@ class SettingsViewModel(
    * from a new, empty profile. If Firebase refuses to delete the account (signed in too long ago),
    * the profile is already gone, so the user is signed out instead: the next sign-in still asks for
    * a new profile. Ignored while already leaving.
+   *
+   * @param clearCredentials forgets the chosen Google account; it runs after the buttons are
+   *   disabled, so Sign out can't be tapped meanwhile.
    */
-  fun deleteAccount() {
+  fun deleteAccount(clearCredentials: suspend () -> Unit = {}) {
     if (_uiState.value.isLeaving) return
     val user = authRepository.currentUser.value ?: return
     _uiState.update {
       it.copy(isLeaving = true, errorMessage = null, isDeleteConfirmationVisible = false)
     }
     viewModelScope.launch {
+      clearCredentials()
       // Alerts and pets first: otherwise they would come back with the next profile of this
       // Google account. Alerts before pets, as an alert points to its pet
       val dataDeleted =
