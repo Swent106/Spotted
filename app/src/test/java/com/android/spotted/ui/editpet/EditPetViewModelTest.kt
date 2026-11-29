@@ -6,6 +6,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
 import com.android.spotted.model.Pet.Microchipped
 import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
@@ -263,21 +264,78 @@ class EditPetViewModelTest {
       }
 
   @Test
-  fun onBirthYearChanged_rejectsFutureYearAndAcceptsCurrentOne() =
+  fun birthYear_inTheFuture_isKeptWithAnError_andTheCurrentYearIsAccepted() =
       runTest(testDispatcher) {
         val viewModel = loadedViewModel(pet())
         viewModel.onBirthYearChanged(2026)
 
-        assertNull(viewModel.uiState.value.birthYear)
-        assertEquals(
-            R.string.edit_pet_future_birth_year_error,
-            viewModel.uiState.value.errorMessage,
-        )
+        // Kept, so the year typed doesn't vanish from the field
+        assertEquals(2026, viewModel.uiState.value.birthYear)
+        assertEquals(R.string.edit_pet_birth_year_invalid, viewModel.uiState.value.birthYearError)
+        assertFalse(viewModel.uiState.value.canSave)
 
         viewModel.onBirthYearChanged(2025)
 
         assertEquals(2025, viewModel.uiState.value.birthYear)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.birthYearError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun birthYear_atTheBounds_isAccepted() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onBirthYearChanged(MIN_BIRTH_YEAR)
+        assertNull(viewModel.uiState.value.birthYearError)
+
+        // The current year (now is mid-2025 in these tests)
+        viewModel.onBirthYearChanged(2025)
+        assertNull(viewModel.uiState.value.birthYearError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun clearingARefusedBirthYear_removesTheError() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+        viewModel.onBirthYearChanged(MIN_BIRTH_YEAR - 1)
+
+        viewModel.onBirthYearChanged(null)
+
+        assertNull(viewModel.uiState.value.birthYear)
+        assertNull(viewModel.uiState.value.birthYearError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun birthYear_before1950_isRefused_andThePetIsNotSaved() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+        viewModel.onBirthYearChanged(MIN_BIRTH_YEAR - 1)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        // Refused here, instead of failing later on the Firestore rules with a vague error
+        assertEquals(R.string.edit_pet_birth_year_invalid, viewModel.uiState.value.birthYearError)
+        assertFalse(viewModel.uiState.value.saved)
+        assertEquals(0, petRepository.updateCalls)
+      }
+
+  @Test
+  fun changingTheSpecies_clearsTheBreed_sameSpeciesKeepsIt() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet().copy(species = Species.CAT))
+        viewModel.onBreedSelected("persian", "Persian")
+
+        viewModel.onSpeciesChanged(Species.CAT)
+        assertEquals("persian", viewModel.uiState.value.breedId)
+
+        // A cat breed must never be saved on a dog
+        viewModel.onSpeciesChanged(Species.DOG)
+        assertNull(viewModel.uiState.value.breedId)
+        assertEquals("", viewModel.uiState.value.breed)
       }
 
   @Test

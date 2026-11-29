@@ -46,6 +46,21 @@
     <string name="add_pets_age_section">AGE</string>
     <string name="add_pets_age_placeholder">e.g. 4 years</string>
     <string name="add_pets_birth_year_invalid">Enter a birth year between %1$d and %2$d</string>
+
+    <!-- Optional pet details, on Add pet (second page) and Edit pet (Figma 03c and 21e) -->
+    <string name="pet_details_born_in_section">BORN IN</string>
+    <string name="pet_details_born_in_placeholder">e.g. 2022</string>
+    <string name="pet_details_sex_section">SEX</string>
+    <string name="pet_details_size_section">SIZE</string>
+    <string name="pet_details_neutered_section">NEUTERED</string>
+    <string name="pet_details_microchipped_section">MICROCHIPPED</string>
+    <string name="pet_details_lifestyle_section">LIFESTYLE</string>
+    <string name="pet_details_yes">Yes</string>
+    <string name="pet_details_no">No</string>
+    <string name="pet_details_unknown">Unknown</string>
+    <string name="pet_lifestyle_indoor">Indoor</string>
+    <string name="pet_lifestyle_outdoor">Outdoor</string>
+    <string name="pet_lifestyle_both">Both</string>
     <string name="add_pets_characteristics_section">CHARACTERISTICS</string>
     <string name="add_pets_behavior_stressed_in_crowds">Stressed in crowds</string>
     <string name="add_pets_behavior_doesnt_like_being_touched">Doesn\'t like being touched</string>
@@ -62,6 +77,7 @@
     <string name="edit_pet_load_error">Unable to load the pet</string>
     <string name="edit_pet_save_error">Unable to save changes to the pet</string>
     <string name="edit_pet_future_birth_year_error">Birth year cannot be in the future</string>
+    <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
@@ -212,8 +228,9 @@
     <!-- Breed picker -->
     <string name="breed_mixed">Mixed</string>
     <string name="breed_unknown">Unknown</string>
-    <string name="breed_picker_label">Breed</string>
+    <string name="breed_picker_label">BREED</string>
     <string name="breed_picker_placeholder">Select a breed</string>
+    <string name="breed_picker_typed">“%1$s” · as you typed it</string>
     <string name="breed_picker_title">Choose a breed</string>
     <string name="breed_picker_search_placeholder">Labrador</string>
     <string name="breed_picker_no_match">No breed matches \"%1$s\"</string>
