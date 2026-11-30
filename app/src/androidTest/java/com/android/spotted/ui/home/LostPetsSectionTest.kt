@@ -94,7 +94,7 @@ class LostPetsSectionTest {
 
   @Test
   fun oneLostPet_isCountedInTheSingular() {
-    setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO))))
+    setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO)), lostPetsCount = 1))
 
     node(HomeScreenTestTags.ALERTS_TITLE).assertTextEquals("1 pet missing near you")
   }
