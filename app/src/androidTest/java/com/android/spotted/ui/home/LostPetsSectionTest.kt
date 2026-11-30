@@ -57,7 +57,13 @@ class LostPetsSectionTest {
 
   @Test
   fun lostPetsAreListed_withNameSpeciesAndTimeLost() {
-    setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO, NALA)), nowMillis = NOW))
+    setContent(
+        HomeUiState(
+            carouselAlerts = HomeSection(listOf(MILO, NALA)),
+            lostPetsCount = 2,
+            nowMillis = NOW,
+        )
+    )
 
     scrollToCard(MILO.id).assertIsDisplayed()
     scrollToCard(NALA.id).assertIsDisplayed()
@@ -91,6 +97,14 @@ class LostPetsSectionTest {
     setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO))))
 
     node(HomeScreenTestTags.ALERTS_TITLE).assertTextEquals("1 pet missing near you")
+  }
+
+  @Test
+  fun title_countsAllNearbyPets_notOnlyTheCards() {
+    // 11 pets nearby, but the carousel only keeps the nearest ones
+    setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO, NALA)), lostPetsCount = 11))
+
+    node(HomeScreenTestTags.ALERTS_TITLE).assertTextEquals("11 pets missing near you")
   }
 
   @Test
@@ -167,7 +181,7 @@ class LostPetsSectionTest {
   @Test
   fun carousel_scrollsHorizontally_toTheLastCard() {
     val alerts = (1..6).map { MILO.copy(id = "alert-$it", petName = "Pet $it") }
-    setContent(HomeUiState(carouselAlerts = HomeSection(alerts)))
+    setContent(HomeUiState(carouselAlerts = HomeSection(alerts), lostPetsCount = alerts.size))
 
     scrollTo(HomeScreenTestTags.ALERT_CAROUSEL)
     // Cards are 220 dp wide: the last one starts off screen, to the right

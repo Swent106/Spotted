@@ -885,12 +885,26 @@ private val previewState =
                     ),
                 )
             ),
+        lostPetsCount = 2,
         nowMillis = PREVIEW_NOW,
     )
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenContentPreview() {
+  HomeScreenContent(state = previewState)
+}
+
+/** Larger system font: the carousel cards grow and keep their distance chip. */
+@Preview(
+    name = "Font scale 1.3",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    fontScale = 1.3f,
+)
+@Composable
+private fun HomeScreenContentLargeFontPreview() {
   HomeScreenContent(state = previewState)
 }
 
@@ -908,7 +922,7 @@ private fun HomeScreenContentLoadingPreview() {
           HomeUiState(
               userName = "Rayen",
               pets = HomeSection(isLoading = true),
-              lostPetsNearby = HomeSection(isLoading = true),
+              carouselAlerts = HomeSection(isLoading = true),
           )
   )
 }

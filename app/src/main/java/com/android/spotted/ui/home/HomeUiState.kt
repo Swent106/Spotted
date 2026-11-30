@@ -73,6 +73,11 @@ data class HomeUiState(
     val pets: HomeSection<Pet> = HomeSection(),
     val lostPetsNearby: HomeSection<Alert> = HomeSection(),
     val carouselAlerts: HomeSection<Alert> = HomeSection(),
+    /**
+     * Number of nearby open alerts shown in the "Lost near you" title: the alerts of
+     * [carouselAlerts] before the carousel keeps only the nearest ones.
+     */
+    val lostPetsCount: Int = 0,
     /** The user's own open alerts, wherever they are: not in "Lost near you", but on the map. */
     val ownLostPets: List<Alert> = emptyList(),
     val nowMillis: Long = 0L,

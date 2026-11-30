@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +63,9 @@ private fun AlertCarouselCard(
   Column(
       verticalArrangement = Arrangement.spacedBy(14.dp),
       modifier =
-          Modifier.size(width = 220.dp, height = 265.dp)
+          // Minimum height only: with a larger font the card grows instead of clipping the distance
+          Modifier.width(220.dp)
+              .heightIn(min = 265.dp)
               .clip(RoundedCornerShape(22.dp))
               .background(SpottedTheme.colors.surface)
               .clickable(onClickLabel = "See ${alert.petName}'s alert") { onAlertClick(alert.id) }

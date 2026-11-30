@@ -48,8 +48,9 @@ internal fun areaLabel(
 }
 
 /**
- * "Lost near you": title with the number of cards, then the [AlertCarousel] of
- * [HomeUiState.carouselAlerts], nearest first (Figma "05f · Home · Lost pets carousel").
+ * "Lost near you": title with the number of nearby alerts ([HomeUiState.lostPetsCount], not only
+ * the cards), then the [AlertCarousel] of [HomeUiState.carouselAlerts], nearest first (Figma "05f ·
+ * Home · Lost pets carousel").
  */
 internal fun LazyListScope.lostPetsSection(
     state: HomeUiState,
@@ -60,7 +61,7 @@ internal fun LazyListScope.lostPetsSection(
   val error = lostPets.errorMessage
 
   item(key = "alertsTitle") {
-    LostPetsTitle(state.homeArea, state.alertRadiusKm, lostPets.items.size)
+    LostPetsTitle(state.homeArea, state.alertRadiusKm, state.lostPetsCount)
   }
   when {
     lostPets.isLoading && lostPets.items.isEmpty() ->
