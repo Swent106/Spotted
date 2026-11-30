@@ -1,17 +1,26 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +45,7 @@ class SettingsContentTest {
   private var backClicks = 0
   private var signOutClicks = 0
   private var deleteAccountClicks = 0
+  private val selectedThemes = mutableListOf<ThemeMode>()
 
   private fun setContent(state: SettingsUiState = SettingsUiState()) {
     composeTestRule.setContent {
@@ -43,6 +54,7 @@ class SettingsContentTest {
           onBack = { backClicks++ },
           onSignOut = { signOutClicks++ },
           onDeleteAccount = { deleteAccountClicks++ },
+          onThemeSelected = { selectedThemes += it },
       )
     }
   }
@@ -82,6 +94,10 @@ class SettingsContentTest {
             listOf(
                 SettingsScreenTestTags.SCREEN,
                 SettingsScreenTestTags.BACK_BUTTON,
+                SettingsScreenTestTags.APPEARANCE_SECTION,
+                SettingsScreenTestTags.themeOption(ThemeMode.SYSTEM),
+                SettingsScreenTestTags.themeOption(ThemeMode.LIGHT),
+                SettingsScreenTestTags.themeOption(ThemeMode.DARK),
                 SettingsScreenTestTags.ACCOUNT_SECTION,
                 SettingsScreenTestTags.SIGN_OUT,
                 SettingsScreenTestTags.DELETE_ACCOUNT,
@@ -91,6 +107,106 @@ class SettingsContentTest {
     tags.forEach { tag ->
       assertTrue("\"$tag\" should start with settings_", tag.startsWith("settings_"))
     }
+  }
+
+  // ===================== Appearance section =====================
+
+  private fun themeOption(mode: ThemeMode) = node(SettingsScreenTestTags.themeOption(mode))
+
+  /** [selected] is shown as the chosen theme, and no other option is. */
+  private fun assertOnlySelected(selected: ThemeMode) {
+    ThemeMode.entries.forEach { mode ->
+      if (mode == selected) themeOption(mode).assertIsSelected()
+      else themeOption(mode).assertIsNotSelected()
+    }
+  }
+
+  @Test
+  fun appearanceSection_showsItsLabelAndTheThreeThemes() {
+    setContent()
+
+    node(SettingsScreenTestTags.APPEARANCE_SECTION).assertIsDisplayed()
+    composeTestRule.onNodeWithText(SettingsScreenTexts.APPEARANCE).assertIsDisplayed()
+    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_SYSTEM).assertIsDisplayed()
+    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_LIGHT).assertIsDisplayed()
+    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_DARK).assertIsDisplayed()
+  }
+
+  @Test
+  fun themeOptions_areRadioButtons() {
+    setContent()
+
+    ThemeMode.entries.forEach { mode ->
+      themeOption(mode)
+          .assertIsDisplayed()
+          .assertHasClickAction()
+          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+    }
+  }
+
+  @Test
+  fun savedTheme_isTheOnlySelectedOption() {
+    var state by mutableStateOf(SettingsUiState())
+    composeTestRule.setContent { SettingsContent(state = state) }
+
+    ThemeMode.entries.forEach { saved ->
+      state = SettingsUiState(themeMode = saved)
+      composeTestRule.waitForIdle()
+
+      assertOnlySelected(saved)
+    }
+  }
+
+  @Test
+  fun tappingEachTheme_callsOnThemeSelectedOnceWithIt_andNothingElse() {
+    setContent()
+
+    themeOption(ThemeMode.DARK).performClick()
+    themeOption(ThemeMode.LIGHT).performClick()
+    themeOption(ThemeMode.SYSTEM).performClick()
+
+    assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM), selectedThemes)
+    assertEquals(0, backClicks)
+    assertEquals(0, signOutClicks)
+    assertEquals(0, deleteAccountClicks)
+  }
+
+  @Test
+  fun themeOptions_haveAtLeast56DpTouchTarget() {
+    setContent()
+
+    ThemeMode.entries.forEach { mode ->
+      val heightPx = themeOption(mode).fetchSemanticsNode().boundsInRoot.height
+      val heightDp = with(composeTestRule.density) { heightPx.toDp() }
+      assertTrue("$mode touch target was $heightDp", heightDp >= 56.dp)
+    }
+  }
+
+  @Test
+  fun themeSaveFailure_showsTheThemeError_andNotTheAccountError() {
+    setContent(SettingsUiState(themeErrorMessage = SettingsViewModel.THEME_SAVE_FAILED))
+
+    node(SettingsScreenTestTags.THEME_ERROR)
+        .assertIsDisplayed()
+        .assertTextEquals(SettingsViewModel.THEME_SAVE_FAILED)
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithTag(SettingsScreenTestTags.ERROR, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .isEmpty()
+    )
+  }
+
+  @Test
+  fun withoutThemeError_noThemeErrorIsShown() {
+    setContent()
+
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithTag(SettingsScreenTestTags.THEME_ERROR, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .isEmpty()
+    )
   }
 
   // ===================== Account section =====================

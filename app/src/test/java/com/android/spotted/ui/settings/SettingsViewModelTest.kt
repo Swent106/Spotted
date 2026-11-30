@@ -4,6 +4,8 @@ package com.android.spotted.ui.settings
 import android.app.Application
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.MutableCreationExtras
+import com.android.spotted.data.settings.SettingsRepositoryDataStore
+import com.android.spotted.data.settings.settingsDataStore
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepositoryLocal
@@ -14,6 +16,9 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.settings.FakeSettingsRepository
+import com.android.spotted.model.settings.SettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import com.google.firebase.auth.FirebaseAuth
@@ -22,6 +27,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -33,11 +39,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -47,6 +56,10 @@ class SettingsViewModelTest {
   private val userRepository = FakeUserRepository()
   private val petRepository = PetRepositoryLocal()
   private val alertRepository = FakeAlertRepository()
+  private var settingsRepository = CountingSettingsRepository()
+
+  /** Where the Factory test's mocked app keeps its files. */
+  @get:Rule val settingsFolder = TemporaryFolder()
 
   @Before
   fun setUp() = runTest {
@@ -98,8 +111,26 @@ class SettingsViewModelTest {
     }
   }
 
+  /** [FakeSettingsRepository] that counts the calls to [setThemeMode]. */
+  private class CountingSettingsRepository(
+      val fake: FakeSettingsRepository = FakeSettingsRepository()
+  ) : SettingsRepository by fake {
+    var setThemeModeCalls = 0
+
+    override suspend fun setThemeMode(mode: ThemeMode): Result<Unit> {
+      setThemeModeCalls++
+      return fake.setThemeMode(mode)
+    }
+  }
+
   private fun viewModel() =
-      SettingsViewModel(authRepository, userRepository, petRepository, alertRepository)
+      SettingsViewModel(
+          authRepository,
+          userRepository,
+          petRepository,
+          alertRepository,
+          settingsRepository,
+      )
 
   // ===================== Initial state =====================
 
@@ -441,15 +472,119 @@ class SettingsViewModelTest {
     assertEquals(listOf("alert-rex"), alertRepository.publishedAlerts.map { it.id })
   }
 
-  // ===================== Factory =====================
+  // ===================== Theme =====================
 
   @Test
-  fun factory_usesTheSharedAuthRepository() {
-    // The Firebase singletons would crash in a unit test: the repositories read them when they
-    // are created
+  fun themeMode_withNothingSaved_isSystem_withoutError() {
+    val state = viewModel().uiState.value
+
+    assertEquals(ThemeMode.SYSTEM, state.themeMode)
+    assertNull(state.themeErrorMessage)
+  }
+
+  @Test
+  fun themeMode_isTheSavedTheme() {
+    settingsRepository = CountingSettingsRepository(FakeSettingsRepository(ThemeMode.DARK))
+
+    assertEquals(ThemeMode.DARK, viewModel().uiState.value.themeMode)
+  }
+
+  @Test
+  fun themeMode_followsAThemeSavedElsewhere() = runTest {
+    val viewModel = viewModel()
+
+    settingsRepository.fake.setThemeMode(ThemeMode.LIGHT)
+
+    assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun onThemeSelected_savesTheTheme_andShowsItAsSelected() = runTest {
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    assertEquals(ThemeMode.DARK, settingsRepository.themeMode.first())
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+    assertEquals(1, settingsRepository.setThemeModeCalls)
+  }
+
+  @Test
+  fun onThemeSelected_eachPick_isSaved() = runTest {
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+    viewModel.onThemeSelected(ThemeMode.LIGHT)
+    viewModel.onThemeSelected(ThemeMode.SYSTEM)
+
+    assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+    assertEquals(3, settingsRepository.setThemeModeCalls)
+  }
+
+  @Test
+  fun onThemeSelected_theThemeAlreadySelected_savesNothing() {
+    settingsRepository = CountingSettingsRepository(FakeSettingsRepository(ThemeMode.LIGHT))
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.LIGHT)
+
+    assertEquals(0, settingsRepository.setThemeModeCalls)
+    assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun onThemeSelected_failure_keepsThePreviousTheme_andShowsAThemeError() {
+    settingsRepository.fake.failure = Exception("disk full")
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    val state = viewModel.uiState.value
+    assertEquals(ThemeMode.SYSTEM, state.themeMode)
+    assertEquals(SettingsViewModel.THEME_SAVE_FAILED, state.themeErrorMessage)
+    // The Account section's error is for signing out and deleting only
+    assertNull(state.errorMessage)
+  }
+
+  @Test
+  fun onThemeSelected_successAfterAFailure_clearsTheThemeError() {
+    settingsRepository.fake.failure = Exception("disk full")
+    val viewModel = viewModel()
+    viewModel.onThemeSelected(ThemeMode.DARK)
+    settingsRepository.fake.failure = null
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+    assertNull(viewModel.uiState.value.themeErrorMessage)
+  }
+
+  @Test
+  fun onThemeSelected_whileSigningOut_isStillSaved() {
+    authRepository.signOutGate = CompletableDeferred()
+    val viewModel = viewModel()
+    viewModel.signOut()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+    assertTrue(viewModel.uiState.value.isLeaving)
+  }
+
+  // ===================== Factory =====================
+
+  /**
+   * Builds the ViewModel through its Factory. The Firebase singletons would crash in a unit test
+   * (the repositories read them when they are created), so they are mocked; the mocked app keeps
+   * the settings file in [settingsFolder].
+   */
+  private fun createWithFactory(): Pair<SettingsViewModel, Application> {
     val firebaseAuth: FirebaseAuth = mock { on { currentUser } doReturn null }
     val collection = mock<CollectionReference>()
     val firestore = mock<FirebaseFirestore> { on { collection(any()) } doReturn collection }
+    val application = mock<Application> { on { filesDir } doReturn settingsFolder.root }
+    // The settings DataStore is created from the application context
+    whenever(application.applicationContext).thenReturn(application)
     mockStatic(FirebaseAuth::class.java).use { firebaseAuthStatic ->
       mockStatic(FirebaseFirestore::class.java).use { firestoreStatic ->
         firebaseAuthStatic
@@ -461,16 +596,33 @@ class SettingsViewModelTest {
         // The photo repository, used to delete the pets' photos, needs the app
         val extras =
             MutableCreationExtras().apply {
-              set(ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY, mock<Application>())
+              set(ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY, application)
             }
-
-        val created = SettingsViewModel.Factory.create(SettingsViewModel::class.java, extras)
-
-        // The repository is private: read it to check it is the app-wide instance, not a new one
-        val field = SettingsViewModel::class.java.getDeclaredField("authRepository")
-        field.isAccessible = true
-        assertSame(AuthRepositoryProvider.authRepository, field.get(created))
+        return SettingsViewModel.Factory.create(SettingsViewModel::class.java, extras) to
+            application
       }
     }
+  }
+
+  /** The private field [name] of [owner]: the repositories are private. */
+  private fun privateField(owner: Any, name: String): Any? =
+      owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
+
+  @Test
+  fun factory_usesTheSharedAuthRepository() {
+    val (created, _) = createWithFactory()
+
+    // The app-wide instance, not a new one
+    assertSame(AuthRepositoryProvider.authRepository, privateField(created, "authRepository"))
+  }
+
+  @Test
+  fun factory_usesTheAppsSingleSettingsDataStore() {
+    val (created, application) = createWithFactory()
+
+    // A second DataStore on the same file would crash the app: MainViewModel uses this one too
+    val settingsRepository = privateField(created, "settingsRepository")
+    assertTrue(settingsRepository is SettingsRepositoryDataStore)
+    assertSame(application.settingsDataStore, privateField(settingsRepository!!, "dataStore"))
   }
 }

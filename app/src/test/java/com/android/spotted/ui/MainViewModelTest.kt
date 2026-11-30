@@ -3,10 +3,15 @@ package com.android.spotted.ui
 
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeNetworkMonitor
+import com.android.spotted.model.settings.FakeSettingsRepository
+import com.android.spotted.model.settings.SettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +31,7 @@ class MainViewModelTest {
   private lateinit var authRepository: FakeAuthRepository
   private lateinit var userRepository: FakeUserRepository
   private lateinit var network: FakeNetworkMonitor
+  private lateinit var settingsRepository: SettingsRepository
 
   @Before
   fun setUp() {
@@ -33,6 +39,7 @@ class MainViewModelTest {
     authRepository = FakeAuthRepository()
     userRepository = FakeUserRepository()
     network = FakeNetworkMonitor(online = true)
+    settingsRepository = FakeSettingsRepository()
   }
 
   @After
@@ -46,14 +53,14 @@ class MainViewModelTest {
     Dispatchers.setMain(StandardTestDispatcher())
 
     // The collection has not run yet: the start screen is still unknown
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     assertEquals(StartDestination.LOADING, viewModel.uiState.value.destination)
   }
 
   @Test
   fun whenNotSignedIn_startDestinationIsSignIn() = runTest {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
   }
@@ -62,7 +69,7 @@ class MainViewModelTest {
   fun whenSignedInWithoutProfile_startDestinationIsPersonalInfo() = runTest {
     authRepository.signInWithGoogle("fake_token")
 
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     assertEquals(StartDestination.PERSONAL_INFO, viewModel.uiState.value.destination)
   }
@@ -82,7 +89,7 @@ class MainViewModelTest {
         )
     userRepository.saveUser(profile)
 
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     assertEquals(StartDestination.HOME, viewModel.uiState.value.destination)
   }
@@ -91,7 +98,7 @@ class MainViewModelTest {
   fun beforeWatching_isOnlineAndNetworkIsNotWatched() {
     network.online = false
 
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     assertTrue(viewModel.uiState.value.isOnline)
     assertFalse(network.isWatched)
@@ -99,7 +106,7 @@ class MainViewModelTest {
 
   @Test
   fun whenWatchingOnline_isOnline() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     viewModel.startWatchingNetwork()
 
@@ -110,7 +117,7 @@ class MainViewModelTest {
   @Test
   fun whenWatchingOffline_isOffline() {
     network.online = false
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     viewModel.startWatchingNetwork()
 
@@ -119,7 +126,7 @@ class MainViewModelTest {
 
   @Test
   fun whenConnectionDropsThenComesBack_isOnlineFollowsIt() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
     viewModel.startWatchingNetwork()
 
     network.online = false
@@ -131,7 +138,7 @@ class MainViewModelTest {
 
   @Test
   fun afterStopWatching_networkIsNotWatchedAndLastValueIsKept() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
     viewModel.startWatchingNetwork()
     network.online = false
 
@@ -144,7 +151,7 @@ class MainViewModelTest {
 
   @Test
   fun whenWatchingStartsAgain_isOnlineIsTheCurrentValue() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
     viewModel.startWatchingNetwork()
     viewModel.stopWatchingNetwork()
     network.online = false
@@ -157,7 +164,7 @@ class MainViewModelTest {
 
   @Test
   fun startingTwice_watchesOnlyOnce() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
 
     viewModel.startWatchingNetwork()
     viewModel.startWatchingNetwork()
@@ -168,11 +175,86 @@ class MainViewModelTest {
 
   @Test
   fun connectivityChanges_doNotChangeTheStartDestination() {
-    val viewModel = MainViewModel(authRepository, userRepository, network)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
     viewModel.startWatchingNetwork()
 
     network.online = false
 
     assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
+  }
+
+  // ===================== Theme =====================
+
+  /** [SettingsRepository] whose theme is not read until the test calls [read]. */
+  private class SlowSettingsRepository : SettingsRepository {
+    private val savedTheme = MutableSharedFlow<ThemeMode>()
+
+    override val themeMode: Flow<ThemeMode> = savedTheme
+
+    override suspend fun setThemeMode(mode: ThemeMode): Result<Unit> = Result.success(Unit)
+
+    /** Finishes reading the saved theme, which is [mode]. */
+    suspend fun read(mode: ThemeMode) = savedTheme.emit(mode)
+  }
+
+  @Test
+  fun whileTheThemeIsRead_startDestinationIsLoading_evenWhenTheUserIsKnown() {
+    // Signed out: the start screen is known at once, the theme is not
+    settingsRepository = SlowSettingsRepository()
+
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    assertEquals(StartDestination.LOADING, viewModel.uiState.value.destination)
+  }
+
+  @Test
+  fun onceTheThemeIsRead_startDestinationAndThemeAreShownTogether() = runTest {
+    val slowRepository = SlowSettingsRepository()
+    settingsRepository = slowRepository
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    slowRepository.read(ThemeMode.DARK)
+
+    assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun withNothingSaved_themeModeIsSystem() {
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun aSavedTheme_isReadAtStart() {
+    settingsRepository = FakeSettingsRepository(initialThemeMode = ThemeMode.LIGHT)
+
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun whenTheThemeIsChanged_themeModeFollowsIt_andTheStartDestinationStays() = runTest {
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    settingsRepository.setThemeMode(ThemeMode.DARK)
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+
+    settingsRepository.setThemeMode(ThemeMode.LIGHT)
+    assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+    assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
+  }
+
+  @Test
+  fun whenTheUserSignsIn_theThemeIsKept() = runTest {
+    settingsRepository = FakeSettingsRepository(initialThemeMode = ThemeMode.DARK)
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    authRepository.signInWithGoogle("fake_token")
+
+    assertEquals(StartDestination.PERSONAL_INFO, viewModel.uiState.value.destination)
+    assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
   }
 }
