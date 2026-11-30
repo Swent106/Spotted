@@ -1,0 +1,19 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62",
+  "osm3s": { "timestamp_osm_base": "2026-11-30T08:00:00Z", "copyright": "OpenStreetMap contributors, ODbL" },
+  "elements": [
+    { "type": "way", "id": 1, "center": { "lat": 46.5193, "lon": 6.5645 }, "tags": { "landuse": "meadow" } },
+    { "type": "way", "id": 2, "center": { "lat": 46.5190, "lon": 6.5670 }, "tags": { "highway": "primary", "name": "Route Cantonale" } },
+    { "type": "way", "id": 3, "center": { "lat": 46.5205, "lon": 6.5671 }, "tags": { "highway": "primary", "name": "Route Cantonale" } },
+    { "type": "relation", "id": 4, "center": { "lat": 46.5150, "lon": 6.5660 }, "tags": { "natural": "water", "name": "Lac Léman" } },
+    { "type": "way", "id": 5, "center": { "lat": 46.5210, "lon": 6.5690 }, "tags": { "leisure": "park", "name": "Parc de Dorigny" } },
+    { "type": "node", "id": 6, "lat": 46.5185, "lon": 6.5668, "tags": { "leisure": "garden", "name": "Jardin des Plantes" } },
+    { "type": "way", "id": 7, "center": { "lat": 46.5220, "lon": 6.5640 }, "tags": { "natural": "wood" } },
+    { "type": "way", "id": 8, "center": { "lat": 46.5230, "lon": 6.5668 }, "tags": { "landuse": "residential", "name": "Quartier Nord" } },
+    { "type": "way", "id": 9, "center": { "lat": 46.5180, "lon": 6.5700 }, "tags": { "waterway": "river", "name": "La Sorge" } },
+    { "type": "way", "id": 10, "center": { "lat": 46.5192, "lon": 6.5669 }, "tags": { "amenity": "parking", "name": "Parking P1" } },
+    { "type": "way", "id": 11, "tags": { "leisure": "park", "name": "Parc sans position" } },
+    { "type": "node", "id": 12, "lat": 46.5200, "lon": 6.5650 }
+  ]
+}
