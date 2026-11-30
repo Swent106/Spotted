@@ -1,0 +1,49 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
+package com.android.spotted.model.notification
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+/**
+ * In-memory [NotificationPreferencesRepository]. A user who never saved preferences gets the
+ * defaults, like in Firestore. [observePreferences] is live: saving emits again.
+ */
+class FakeNotificationPreferencesRepository(
+    initial: Map<String, NotificationPreferences> = emptyMap(),
+) : NotificationPreferencesRepository {
+  private val preferences = MutableStateFlow(initial)
+
+  /** When set, every call fails with it. */
+  var failure: Throwable? = null
+
+  var saveCalls: Int = 0
+    private set
+
+  override suspend fun getPreferences(uid: String): Result<NotificationPreferences> =
+      find(preferences.value[uid])
+
+  override fun observePreferences(uid: String): Flow<Result<NotificationPreferences>> =
+      preferences.map { it[uid] }.distinctUntilChanged().map { find(it) }
+
+  override suspend fun savePreferences(
+      uid: String,
+      preferences: NotificationPreferences,
+  ): Result<Unit> {
+    saveCalls += 1
+    failure?.let {
+      return Result.failure(it)
+    }
+    this.preferences.update { it + (uid to preferences) }
+    return Result.success(Unit)
+  }
+
+  private fun find(saved: NotificationPreferences?): Result<NotificationPreferences> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    return Result.success(saved ?: NotificationPreferences())
+  }
+}
