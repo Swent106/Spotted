@@ -11,6 +11,7 @@ import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
@@ -240,9 +241,6 @@ class AddPetsViewModel(
   }
 
   companion object {
-    /** Earliest birth year accepted, the same bound as the Firestore rules. */
-    const val MIN_BIRTH_YEAR = 1950
-
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!

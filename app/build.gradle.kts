@@ -187,6 +187,7 @@ dependencies {
   // androidTestImplementation(libs.androidx.tracing)
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.work.runtime) // sends queued sightings once online
+  implementation(libs.datastore.preferences) // stores the settings (theme) on the device
   globalTestImplementation(libs.kotlinx.coroutines.test) // unit tests and instrumented tests
   // ----------       Mockito       ------------
   testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")

@@ -4,6 +4,7 @@ package com.android.spotted.ui.addpets
 
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
 import com.android.spotted.model.Pet.Microchipped
 import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
@@ -514,7 +515,7 @@ class AddPetsViewModelTest {
     assertEquals(
         AddPetsMessage.Resource(
             com.android.spotted.R.string.add_pets_birth_year_invalid,
-            listOf(AddPetsViewModel.MIN_BIRTH_YEAR, 2035),
+            listOf(MIN_BIRTH_YEAR, 2035),
         ),
         state.birthYearError,
     )
@@ -529,7 +530,7 @@ class AddPetsViewModelTest {
   fun birthYear_beforeTheMinimum_isRefused() {
     fillForm(name = "Rex", species = Species.DOG)
 
-    viewModel.onBirthYearChanged(AddPetsViewModel.MIN_BIRTH_YEAR - 1)
+    viewModel.onBirthYearChanged(MIN_BIRTH_YEAR - 1)
 
     assertNotNull(viewModel.uiState.value.birthYearError)
     assertFalse(viewModel.uiState.value.canSave)
@@ -537,7 +538,7 @@ class AddPetsViewModelTest {
 
   @Test
   fun birthYear_atTheBounds_isAccepted() {
-    viewModel.onBirthYearChanged(AddPetsViewModel.MIN_BIRTH_YEAR)
+    viewModel.onBirthYearChanged(MIN_BIRTH_YEAR)
     assertNull(viewModel.uiState.value.birthYearError)
 
     viewModel.onBirthYearChanged(2035)

@@ -13,13 +13,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.ui.home.HomeScreenTestTags
-import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +41,6 @@ class HelperProfileContentTest {
                   onCameraClick = click("camera"),
                   onEditProfileClick = click("edit"),
               ),
-          onAccountClick = click("account"),
       )
     }
   }
@@ -138,7 +134,6 @@ class HelperProfileContentTest {
   fun buttonsCallTheirCallbacks() {
     setContent(HelperProfileUiState(name = "Rayen"))
 
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.ACCOUNT_BUTTON).performClick()
     composeTestRule
         .onNodeWithTag(HelperProfileTestTags.EDIT_PROFILE)
         .performScrollTo()
@@ -147,7 +142,7 @@ class HelperProfileContentTest {
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_MAP).performClick()
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_CAMERA).performClick()
 
-    assertEquals(mapOf("account" to 1, "edit" to 1, "home" to 1, "map" to 1, "camera" to 1), clicks)
+    assertEquals(mapOf("edit" to 1, "home" to 1, "map" to 1, "camera" to 1), clicks)
   }
 
   @Test
@@ -158,86 +153,15 @@ class HelperProfileContentTest {
   }
 
   @Test
-  fun accountOptions_offerOnlyDeleteAccount_andNoSignOut() {
-    var deletions = 0
-    composeTestRule.setContent {
-      AccountOptionsDialog(onDeleteAccount = { deletions++ }, onDismiss = {})
-    }
-
-    // Sign out lives in Settings only (#504)
-    composeTestRule.onNodeWithText("Sign out").assertDoesNotExist()
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_ACCOUNT).performClick()
-
-    assertEquals(1, deletions)
-  }
-
-  @Test
-  fun profileScreen_offersNoSignOut() {
+  fun profileScreen_offersNoSignOutOrDeleteAccount() {
     setContent(HelperProfileUiState(name = "Rayen"))
 
-    composeTestRule.onNodeWithText("Sign out").assertDoesNotExist()
-    composeTestRule
-        .onNodeWithContentDescription("Sign out", useUnmergedTree = true)
-        .assertDoesNotExist()
-  }
-
-  @Test
-  fun accountButtonVisual_isAtLeast48By32Dp() {
-    setContent(HelperProfileUiState(name = "Rayen"))
-
-    val bounds =
-        composeTestRule
-            .onNodeWithTag(HelperProfileTestTags.ACCOUNT_BUTTON_VISUAL, useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .boundsInRoot
-    val minWidthPx = with(composeTestRule.density) { 48.dp.roundToPx().toFloat() }
-    val heightDp = with(composeTestRule.density) { bounds.height.toDp() }
-
-    assertTrue("Account button width was ${bounds.width}px", bounds.width >= minWidthPx)
-    assertTrue("Account button height was $heightDp", heightDp >= 32.dp)
-  }
-
-  private var confirms = 0
-  private var cancels = 0
-
-  private fun setConfirmDialog() {
-    composeTestRule.setContent {
-      SpottedTheme {
-        DeleteAccountConfirmDialog(onConfirm = { confirms++ }, onCancel = { cancels++ })
-      }
+    // Both live in Settings only (#504, #506)
+    for (action in listOf("Sign out", "Delete account")) {
+      composeTestRule.onNodeWithText(action).assertDoesNotExist()
+      composeTestRule
+          .onNodeWithContentDescription(action, useUnmergedTree = true)
+          .assertDoesNotExist()
     }
-  }
-
-  @Test
-  fun deleteConfirmation_showsTheWarningAndBothButtons() {
-    setConfirmDialog()
-
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_CONFIRM_DIALOG).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Delete your account?").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithText("Your profile, pets and alerts will be deleted. This can't be undone.")
-        .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_CONFIRM).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_CANCEL).assertIsDisplayed()
-  }
-
-  @Test
-  fun deleteConfirmation_cancel_deletesNothing() {
-    setConfirmDialog()
-
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_CANCEL).performClick()
-
-    assertEquals(1, cancels)
-    assertEquals(0, confirms)
-  }
-
-  @Test
-  fun deleteConfirmation_delete_confirmsOnce() {
-    setConfirmDialog()
-
-    composeTestRule.onNodeWithTag(HelperProfileTestTags.DELETE_CONFIRM).performClick()
-
-    assertEquals(1, confirms)
-    assertEquals(0, cancels)
   }
 }
