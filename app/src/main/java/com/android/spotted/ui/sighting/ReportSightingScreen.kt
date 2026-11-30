@@ -259,24 +259,75 @@ fun ReportSightingContent(
         }
       }
 
-      Text(
-          "WHICH PET DID YOU SEE?",
-          style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
-          modifier = Modifier.padding(top = 8.dp),
-      )
-
-      // Nearby Alerts list
-      if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty()) {
+      if (!state.isAlertPreselected) {
         Text(
-            stringResource(R.string.sighting_no_missing_pet_matches_nearby),
-            style = jakarta(14, 18f, 500, SpottedTheme.colors.textSecondary),
-            modifier =
-                Modifier.padding(vertical = 8.dp)
-                    .testTag(ReportSightingScreenTestTags.NO_NEARBY_MATCHES),
+            "WHICH PET DID YOU SEE?",
+            style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
+            modifier = Modifier.padding(top = 8.dp),
         )
-      }
-      state.nearbyAlerts.forEach { alert ->
-        val isSelected = state.selectedAlertId == alert.alertId && !state.isNoMatchingAlertSelected
+
+        // Nearby Alerts list
+        if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty()) {
+          Text(
+              stringResource(R.string.sighting_no_missing_pet_matches_nearby),
+              style = jakarta(14, 18f, 500, SpottedTheme.colors.textSecondary),
+              modifier =
+                  Modifier.padding(vertical = 8.dp)
+                      .testTag(ReportSightingScreenTestTags.NO_NEARBY_MATCHES),
+          )
+        }
+        state.nearbyAlerts.forEach { alert ->
+          val isSelected =
+              state.selectedAlertId == alert.alertId && !state.isNoMatchingAlertSelected
+          Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier =
+                  Modifier.fillMaxWidth()
+                      .border(
+                          border =
+                              BorderStroke(
+                                  if (isSelected) 2.dp else 1.dp,
+                                  if (isSelected) SpottedTheme.colors.blue
+                                  else SpottedTheme.colors.buttonBorder,
+                              ),
+                          shape = RoundedCornerShape(16.dp),
+                      )
+                      .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+                      .clickable { onAlertSelected(alert.alertId) }
+                      .padding(16.dp)
+                      .testTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}${alert.alertId}"),
+          ) {
+            Box(
+                modifier =
+                    Modifier.size(44.dp)
+                        .clip(CircleShape)
+                        .background(SpottedTheme.colors.featuredPhotoBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+              if (alert.photoUrl != null) {
+                AsyncImage(
+                    model = alert.photoUrl,
+                    contentDescription = alert.petName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+              } else {
+                Text(alert.petName.take(1), style = jakarta(18, 22f, 700, SpottedTheme.colors.ink))
+              }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+              Text(
+                  alert.description,
+                  style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+              )
+            }
+            RadioSelectionIndicator(isSelected = isSelected)
+          }
+        }
+
+        // "No matching alert" Option
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -284,83 +335,35 @@ fun ReportSightingContent(
                     .border(
                         border =
                             BorderStroke(
-                                if (isSelected) 2.dp else 1.dp,
-                                if (isSelected) SpottedTheme.colors.blue
+                                if (state.isNoMatchingAlertSelected) 2.dp else 1.dp,
+                                if (state.isNoMatchingAlertSelected) SpottedTheme.colors.blue
                                 else SpottedTheme.colors.buttonBorder,
                             ),
                         shape = RoundedCornerShape(16.dp),
                     )
                     .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
-                    .clickable { onAlertSelected(alert.alertId) }
+                    .clickable { onNoMatchSelected() }
                     .padding(16.dp)
-                    .testTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}${alert.alertId}"),
+                    .testTag(ReportSightingScreenTestTags.NO_MATCH_OPTION),
         ) {
           Box(
               modifier =
                   Modifier.size(44.dp)
-                      .clip(CircleShape)
-                      .background(SpottedTheme.colors.featuredPhotoBackground),
+                      .background(SpottedTheme.colors.inputBackground, RoundedCornerShape(12.dp)),
               contentAlignment = Alignment.Center,
           ) {
-            if (alert.photoUrl != null) {
-              AsyncImage(
-                  model = alert.photoUrl,
-                  contentDescription = alert.petName,
-                  contentScale = ContentScale.Crop,
-                  modifier = Modifier.fillMaxSize(),
-              )
-            } else {
-              Text(alert.petName.take(1), style = jakarta(18, 22f, 700, SpottedTheme.colors.ink))
-            }
+            Text("?", style = jakarta(20, 24f, 700, SpottedTheme.colors.inkSoft))
           }
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
-            Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+            Text("No matching alert", style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
             Text(
-                alert.description,
+                "Report it as a stray I saw",
                 style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
             )
           }
-          RadioSelectionIndicator(isSelected = isSelected)
+          RadioSelectionIndicator(isSelected = state.isNoMatchingAlertSelected)
         }
-      }
-
-      // "No matching alert" Option
-      Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier =
-              Modifier.fillMaxWidth()
-                  .border(
-                      border =
-                          BorderStroke(
-                              if (state.isNoMatchingAlertSelected) 2.dp else 1.dp,
-                              if (state.isNoMatchingAlertSelected) SpottedTheme.colors.blue
-                              else SpottedTheme.colors.buttonBorder,
-                          ),
-                      shape = RoundedCornerShape(16.dp),
-                  )
-                  .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
-                  .clickable { onNoMatchSelected() }
-                  .padding(16.dp)
-                  .testTag(ReportSightingScreenTestTags.NO_MATCH_OPTION),
-      ) {
-        Box(
-            modifier =
-                Modifier.size(44.dp)
-                    .background(SpottedTheme.colors.inputBackground, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-          Text("?", style = jakarta(20, 24f, 700, SpottedTheme.colors.inkSoft))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-          Text("No matching alert", style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
-          Text(
-              "Report it as a stray I saw",
-              style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
-          )
-        }
-        RadioSelectionIndicator(isSelected = state.isNoMatchingAlertSelected)
       }
 
       DirectionPicker(

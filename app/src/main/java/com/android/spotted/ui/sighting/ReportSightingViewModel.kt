@@ -112,19 +112,18 @@ class ReportSightingViewModel(
   fun preselectAlert(alertId: String) {
     val repository = alertRepository
     if (repository == null) {
+      _uiState.update { it.copy(isAlertPreselected = true) }
       selectAlert(alertId)
       return
     }
     viewModelScope.launch {
-      repository
-          .getAlertById(alertId)
-          .getOrNull()
-          ?.takeIf { it.status == AlertStatus.OPEN }
-          ?.let { alert ->
-            preselectedAlert = alert
-            refreshNearbyAlertOptions()
-            selectAlert(alertId)
-          }
+      val alert = repository.getAlertById(alertId).getOrNull()
+      if (alert?.status == AlertStatus.OPEN) {
+        preselectedAlert = alert
+        _uiState.update { it.copy(isAlertPreselected = true) }
+        refreshNearbyAlertOptions()
+        selectAlert(alertId)
+      }
     }
   }
 

@@ -476,9 +476,15 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertEquals("alert-milo", state.selectedAlertId)
+    assertTrue(state.isAlertPreselected)
     assertEquals(Species.CAT, state.selectedSpecies)
     assertEquals(listOf("Milo"), state.nearbyAlerts.map { it.petName })
     assertTrue(state.canSubmit)
+  }
+
+  @Test
+  fun generalReport_doesNotPreselectAnAlert() {
+    assertFalse(viewModel.uiState.value.isAlertPreselected)
   }
 
   @Test
