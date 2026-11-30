@@ -3482,3 +3482,141 @@ describe("Firestore user report rules", () => {
     }
   });
 });
+
+describe("Firestore notification preferences rules", () => {
+  let testEnvironment;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+    await testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(profileDoc(context.firestore(), "alice"), {
+        uid: "alice",
+        name: "Alice",
+        username: "alice",
+        phone: "",
+        email: "alice@example.com",
+        homeArea: "",
+        createdAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)),
+      }),
+    );
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  function firestoreForUser(userId) {
+    return userId === null
+      ? testEnvironment.unauthenticatedContext().firestore()
+      : testEnvironment.authenticatedContext(userId).firestore();
+  }
+
+  const profileDoc = (db, uid) => doc(db, "users", uid);
+
+  // What the app saves: every type and quiet hours from 22:00 to 07:00 (across midnight)
+  const validPrefs = {
+    newSightingOnMyAlert: true,
+    lostPetNearHome: false,
+    thanksReceived: true,
+    quietHoursStartMinute: 22 * 60,
+    quietHoursEndMinute: 7 * 60,
+  };
+
+  const savePrefs = (userId, prefs) =>
+    updateDoc(profileDoc(firestoreForUser(userId), "alice"), { notificationPrefs: prefs });
+
+  it("owner: can save valid preferences, with or without quiet hours, and read them back", async () => {
+    await assertSucceeds(savePrefs("alice", validPrefs));
+    const saved = await assertSucceeds(getDoc(profileDoc(firestoreForUser("alice"), "alice")));
+    assert.deepEqual(saved.data().notificationPrefs, validPrefs);
+
+    await assertSucceeds(
+      savePrefs("alice", { newSightingOnMyAlert: false, lostPetNearHome: true, thanksReceived: false }),
+    );
+  });
+
+  it("owner: partial or empty preferences are allowed (missing means on)", async () => {
+    await assertSucceeds(savePrefs("alice", {}));
+    await assertSucceeds(savePrefs("alice", { thanksReceived: false }));
+  });
+
+  it("owner: quiet hours at the bounds of the day (00:00 and 23:59) are allowed", async () => {
+    await assertSucceeds(
+      savePrefs("alice", { quietHoursStartMinute: 0, quietHoursEndMinute: 1439 }),
+    );
+  });
+
+  it("owner: removing the preferences is allowed", async () => {
+    await assertSucceeds(savePrefs("alice", validPrefs));
+    await assertSucceeds(
+      updateDoc(profileDoc(firestoreForUser("alice"), "alice"), {
+        notificationPrefs: deleteField(),
+      }),
+    );
+  });
+
+  it("someone else or a signed-out user can neither save nor read my preferences", async () => {
+    await assertFails(savePrefs("bob", validPrefs));
+    await assertFails(savePrefs(null, validPrefs));
+    await assertFails(getDoc(profileDoc(firestoreForUser("bob"), "alice")));
+    await assertFails(getDoc(profileDoc(firestoreForUser(null), "alice")));
+  });
+
+  const invalidCases = [
+    { what: "not a map", prefs: true },
+    { what: "a list", prefs: [true, true, true] },
+    { what: "null", prefs: null },
+    { what: "an unknown key", prefs: { ...validPrefs, alwaysQuiet: true } },
+    { what: "a switch that is a string", prefs: { newSightingOnMyAlert: "true" } },
+    { what: "a switch that is a number", prefs: { lostPetNearHome: 1 } },
+    { what: "a switch that is null", prefs: { thanksReceived: null } },
+    { what: "a negative minute", prefs: { ...validPrefs, quietHoursStartMinute: -1 } },
+    { what: "minute 1440 (24:00)", prefs: { ...validPrefs, quietHoursEndMinute: 1440 } },
+    { what: "a fractional minute", prefs: { ...validPrefs, quietHoursStartMinute: 60.5 } },
+    { what: "a minute as a string", prefs: { ...validPrefs, quietHoursEndMinute: "420" } },
+    { what: "a null minute", prefs: { ...validPrefs, quietHoursStartMinute: null } },
+    { what: "a start without an end", prefs: { quietHoursStartMinute: 1320 } },
+    { what: "an end without a start", prefs: { quietHoursEndMinute: 420 } },
+    {
+      what: "a start equal to the end",
+      prefs: { quietHoursStartMinute: 600, quietHoursEndMinute: 600 },
+    },
+  ];
+
+  for (const { what, prefs } of invalidCases) {
+    it(`owner: preferences with ${what} are refused`, async () => {
+      await assertFails(savePrefs("alice", prefs));
+    });
+  }
+
+  it("owner: invalid preferences are refused when creating the profile too", async () => {
+    const db = firestoreForUser("carol");
+    const profile = {
+      uid: "carol",
+      name: "Carol",
+      username: "carol",
+      phone: "",
+      email: "carol@example.com",
+      homeArea: "",
+      createdAt: serverTimestamp(),
+    };
+
+    await assertFails(
+      setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: { thanksReceived: "no" } }),
+    );
+    await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
+  });
+});

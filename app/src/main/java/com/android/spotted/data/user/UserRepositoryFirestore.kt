@@ -9,6 +9,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ServerTimestamp
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -61,12 +62,20 @@ class UserRepositoryFirestore(
    * Saves the whole profile. Its `createdAt` is kept as it was, or set to the server time on the
    * first save: the vote rules read it to require an account at least 7 days old, and the Firestore
    * rules require it and never let it change.
+   *
+   * Merged, so fields that aren't part of [UserProfile] (`notificationPrefs`, saved by
+   * NotificationPreferencesRepositoryFirestore) are kept.
    */
   override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
     withContext(Dispatchers.IO) {
       val profile = users.document(user.uid)
       val createdAt = Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
-      Tasks.await(profile.set(UserProfileDocument.from(user).also { it.createdAt = createdAt }))
+      Tasks.await(
+          profile.set(
+              UserProfileDocument.from(user).also { it.createdAt = createdAt },
+              SetOptions.merge(),
+          )
+      )
     }
   }
 
