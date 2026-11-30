@@ -235,6 +235,7 @@ class HomeViewModel(
         }
     val usingCache = !cachedAlerts.isNullOrEmpty()
     val displayedResult = if (usingCache) Result.success(cachedAlerts.orEmpty()) else result
+    var lostPetsCount = 0
     val carouselResult =
         if (displayedResult.isFailure) displayedResult
         else {
@@ -247,6 +248,7 @@ class HomeViewModel(
                 displayedResult
                     .getOrThrow()
                     .filterNot { it.ownerId in blocked }
+                    .also { lostPetsCount = it.size }
                     .let { alerts ->
                       if (distanceOrigin == null) alerts
                       else alerts.sortedBy { distanceOrigin.distanceKm(it.lastKnownLocation) }
@@ -259,6 +261,7 @@ class HomeViewModel(
       it.copy(
           lostPetsNearby = it.lostPetsNearby.after(displayedResult, LOST_PETS_LOAD_FAILED),
           carouselAlerts = it.carouselAlerts.after(carouselResult, LOST_PETS_LOAD_FAILED),
+          lostPetsCount = if (carouselResult.isSuccess) lostPetsCount else it.lostPetsCount,
           nowMillis = if (displayedResult.isSuccess) now() else it.nowMillis,
           isOffline = usingCache,
       )
