@@ -13,15 +13,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -47,8 +50,9 @@ class SettingsRepositoryDataStoreTest {
     return dataStore to job
   }
 
-  private fun repositoryOn(dataStore: DataStore<Preferences>) =
-      SettingsRepositoryDataStore(dataStore, ioDispatcher = Dispatchers.IO)
+  /** The repository runs its writes on the test scheduler, not on [Dispatchers.IO]. */
+  private fun TestScope.repositoryOn(dataStore: DataStore<Preferences>) =
+      SettingsRepositoryDataStore(dataStore, ioDispatcher = StandardTestDispatcher(testScheduler))
 
   @After fun tearDown() = runTest { openScopes.forEach { it.cancelAndJoin() } }
 
@@ -76,7 +80,8 @@ class SettingsRepositoryDataStoreTest {
     val (dataStore, _) = openDataStore()
     val repository = repositoryOn(dataStore)
 
-    for (mode in ThemeMode.entries) {
+    // SYSTEM is the default, so it comes last: every step changes the saved value
+    for (mode in listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM)) {
       assertTrue(repository.setThemeMode(mode).isSuccess)
       assertEquals(mode, repository.themeMode.first())
     }
@@ -94,13 +99,49 @@ class SettingsRepositoryDataStoreTest {
     assertEquals(ThemeMode.DARK, repositoryOn(reopened).themeMode.first())
   }
 
+  // ===================== Live updates =====================
+
+  @Test
+  fun themeMode_whileCollected_emitsEachNewThemeOnce() = runTest {
+    val (dataStore, _) = openDataStore()
+    val repository = repositoryOn(dataStore)
+    val received = Channel<ThemeMode>(Channel.UNLIMITED)
+    backgroundScope.launch { repository.themeMode.collect { received.send(it) } }
+    assertEquals(ThemeMode.SYSTEM, received.receive())
+
+    // Still SYSTEM once mapped: the collector must not get it a second time
+    dataStore.edit { it[SettingsRepositoryDataStore.THEME_MODE] = "PURPLE" }
+    repository.setThemeMode(ThemeMode.DARK)
+
+    assertEquals(ThemeMode.DARK, received.receive())
+  }
+
   // ===================== Failures =====================
 
   @Test
-  fun themeMode_whenTheFileCannotBeRead_isSystem() = runTest {
+  fun themeMode_whenTheFileIsCorrupted_isSystem() = runTest {
+    // Not a valid preferences file: DataStore fails with a CorruptionException (an IOException)
+    file.writeBytes(byteArrayOf(-1, -1, -1, -1))
+    val (dataStore, _) = openDataStore()
+
+    assertEquals(ThemeMode.SYSTEM, repositoryOn(dataStore).themeMode.first())
+  }
+
+  @Test
+  fun themeMode_whenReadingThrowsIOException_isSystem() = runTest {
     val repository = repositoryOn(FailingDataStore(IOException("unreadable")))
 
     assertEquals(ThemeMode.SYSTEM, repository.themeMode.first())
+  }
+
+  @Test
+  fun themeMode_whenReadingThrowsAnotherError_rethrowsIt() = runTest {
+    val repository = repositoryOn(FailingDataStore(IllegalStateException("bug")))
+
+    val thrown = runCatching { repository.themeMode.first() }.exceptionOrNull()
+
+    assertTrue(thrown is IllegalStateException)
+    assertEquals("bug", thrown?.message)
   }
 
   @Test
@@ -113,15 +154,13 @@ class SettingsRepositoryDataStoreTest {
   }
 
   @Test
-  fun setThemeMode_whenCancelled_isNotTurnedIntoAFailure() = runTest {
+  fun setThemeMode_whenDataStoreThrowsCancellation_rethrowsIt() = runTest {
     val repository = repositoryOn(FailingDataStore(CancellationException("left the screen")))
 
-    try {
-      repository.setThemeMode(ThemeMode.LIGHT)
-      fail("The cancellation should go through")
-    } catch (e: CancellationException) {
-      assertEquals("left the screen", e.message)
-    }
+    val thrown = runCatching { repository.setThemeMode(ThemeMode.LIGHT) }.exceptionOrNull()
+
+    assertTrue(thrown is CancellationException)
+    assertEquals("left the screen", thrown?.message)
   }
 
   /** DataStore whose reads and writes all fail with [error]. */

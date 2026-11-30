@@ -16,7 +16,7 @@ class FakeSettingsRepositoryTest {
   }
 
   @Test
-  fun themeMode_startsFromTheGivenTheme() = runTest {
+  fun themeMode_withAStartingTheme_isThatTheme() = runTest {
     assertEquals(ThemeMode.DARK, FakeSettingsRepository(ThemeMode.DARK).themeMode.first())
   }
 
@@ -40,5 +40,18 @@ class FakeSettingsRepositoryTest {
 
     assertSame(error, result.exceptionOrNull())
     assertEquals(ThemeMode.DARK, repository.themeMode.first())
+  }
+
+  @Test
+  fun setThemeMode_afterTheFailureIsCleared_savesTheTheme() = runTest {
+    val repository = FakeSettingsRepository(ThemeMode.DARK)
+    repository.failure = IllegalStateException("disk full")
+    repository.setThemeMode(ThemeMode.LIGHT)
+
+    repository.failure = null
+    val result = repository.setThemeMode(ThemeMode.LIGHT)
+
+    assertTrue(result.isSuccess)
+    assertEquals(ThemeMode.LIGHT, repository.themeMode.first())
   }
 }
