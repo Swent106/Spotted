@@ -8,8 +8,10 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -28,6 +30,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
@@ -313,15 +318,24 @@ fun WithAppOfflineBanner(
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   val showsBanner = showsAppOfflineBanner(isOnline, route)
-  // The screens' own background behind the banner, so the strip matches them in both themes
-  Column(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
-    if (showsBanner) {
-      OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+  // The screens' background and paw texture (as on Home) behind the banner, so the strip above
+  // the screen looks like part of it in both themes
+  Box(modifier.fillMaxSize().background(SpottedTheme.colors.homeBackground)) {
+    Image(
+        painterResource(R.drawable.background_textures),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.matchParentSize().alpha(0.4f),
+    )
+    Column(Modifier.fillMaxSize()) {
+      if (showsBanner) {
+        OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+      }
+      // The banner already leaves room for the status bar: the screens must not add it again
+      val insets =
+          if (showsBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+      content(Modifier.fillMaxWidth().weight(1f).then(insets))
     }
-    // The banner already leaves room for the status bar: the screens must not add it again
-    val insets =
-        if (showsBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
-    content(Modifier.fillMaxWidth().weight(1f).then(insets))
   }
 }
 
