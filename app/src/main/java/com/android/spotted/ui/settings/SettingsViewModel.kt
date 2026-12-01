@@ -19,6 +19,7 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,15 @@ class SettingsViewModel(
   private val _uiState = MutableStateFlow(SettingsUiState())
   val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
+  /**
+   * The theme being saved, or null when no save is running. The state only shows a theme once it is
+   * saved, so a quick second tap is compared with this one, not with the state.
+   */
+  private var requestedThemeMode: ThemeMode? = null
+
+  /** The save started by the last tap; a new tap cancels it, so the last tap always wins. */
+  private var saveThemeJob: Job? = null
+
   init {
     // The repository is the only source of the theme: a saved choice comes back through here
     viewModelScope.launch {
@@ -56,17 +66,25 @@ class SettingsViewModel(
   }
 
   /**
-   * Saves [mode] as the app's theme; MainViewModel applies it as soon as it is saved. Picking the
-   * theme already selected saves nothing. A failed save keeps the previous theme and shows
-   * [THEME_SAVE_FAILED]; the next successful save clears it.
+   * Saves [mode] as the app's theme; MainViewModel applies it as soon as it is saved. Quick taps
+   * end with the last one saved: each tap cancels the save still running. Picking the theme already
+   * saved or being saved saves nothing, but clears the error. A failed save keeps the previous
+   * theme and shows [THEME_SAVE_FAILED]; the next successful save clears it.
    */
   fun onThemeSelected(mode: ThemeMode) {
-    if (mode == _uiState.value.themeMode) return
-    viewModelScope.launch {
-      settingsRepository
-          .setThemeMode(mode)
-          .onSuccess { _uiState.update { it.copy(themeErrorMessage = null) } }
-          .onFailure { _uiState.update { it.copy(themeErrorMessage = THEME_SAVE_FAILED) } }
+    if (mode == (requestedThemeMode ?: _uiState.value.themeMode)) {
+      _uiState.update { it.copy(themeErrorMessage = null) }
+      return
+    }
+    requestedThemeMode = mode
+    saveThemeJob?.cancel()
+    saveThemeJob = viewModelScope.launch {
+      val result = settingsRepository.setThemeMode(mode)
+      // Done: the next tap is compared with the saved theme again
+      requestedThemeMode = null
+      _uiState.update {
+        it.copy(themeErrorMessage = if (result.isSuccess) null else THEME_SAVE_FAILED)
+      }
     }
   }
 

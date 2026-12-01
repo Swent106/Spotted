@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -256,5 +257,20 @@ class MainViewModelTest {
 
     assertEquals(StartDestination.PERSONAL_INFO, viewModel.uiState.value.destination)
     assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun whenTheThemeCannotBeRead_theAppStartsWithTheSystemTheme() {
+    settingsRepository =
+        object : SettingsRepository {
+          override val themeMode: Flow<ThemeMode> = flow { throw IllegalStateException("corrupt") }
+
+          override suspend fun setThemeMode(mode: ThemeMode): Result<Unit> = Result.success(Unit)
+        }
+
+    val viewModel = MainViewModel(authRepository, userRepository, network, settingsRepository)
+
+    assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
+    assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
   }
 }

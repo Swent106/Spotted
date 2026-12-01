@@ -49,6 +49,7 @@ object SettingsScreenTestTags {
   const val SCREEN = "settings_screen"
   const val BACK_BUTTON = "settings_backButton"
   const val APPEARANCE_SECTION = "settings_appearanceSection"
+  const val APPEARANCE_TITLE = "settings_appearanceTitle"
   const val THEME_ERROR = "settings_themeError"
   const val ACCOUNT_SECTION = "settings_accountSection"
   const val SIGN_OUT = "settings_signOut"
@@ -166,6 +167,7 @@ private fun AppearanceSection(state: SettingsUiState, onThemeSelected: (ThemeMod
     Text(
         SettingsScreenTexts.APPEARANCE,
         style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
+        modifier = Modifier.testTag(SettingsScreenTestTags.APPEARANCE_TITLE),
     )
     // One group, so accessibility services read the rows as a single choice
     Column(

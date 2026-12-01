@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -95,6 +96,7 @@ class SettingsContentTest {
                 SettingsScreenTestTags.SCREEN,
                 SettingsScreenTestTags.BACK_BUTTON,
                 SettingsScreenTestTags.APPEARANCE_SECTION,
+                SettingsScreenTestTags.APPEARANCE_TITLE,
                 SettingsScreenTestTags.themeOption(ThemeMode.SYSTEM),
                 SettingsScreenTestTags.themeOption(ThemeMode.LIGHT),
                 SettingsScreenTestTags.themeOption(ThemeMode.DARK),
@@ -126,10 +128,21 @@ class SettingsContentTest {
     setContent()
 
     node(SettingsScreenTestTags.APPEARANCE_SECTION).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.APPEARANCE).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_SYSTEM).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_LIGHT).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.THEME_DARK).assertIsDisplayed()
+    node(SettingsScreenTestTags.APPEARANCE_TITLE)
+        .assertIsDisplayed()
+        .assertTextEquals(SettingsScreenTexts.APPEARANCE)
+    // Merged tree: each row is one selectable node holding its label
+    mapOf(
+            ThemeMode.SYSTEM to SettingsScreenTexts.THEME_SYSTEM,
+            ThemeMode.LIGHT to SettingsScreenTexts.THEME_LIGHT,
+            ThemeMode.DARK to SettingsScreenTexts.THEME_DARK,
+        )
+        .forEach { (mode, label) ->
+          composeTestRule
+              .onNodeWithTag(SettingsScreenTestTags.themeOption(mode))
+              .assertIsDisplayed()
+              .assert(hasText(label))
+        }
   }
 
   @Test

@@ -111,14 +111,21 @@ class SettingsViewModelTest {
     }
   }
 
-  /** [FakeSettingsRepository] that counts the calls to [setThemeMode]. */
+  /**
+   * [FakeSettingsRepository] that counts the calls to [setThemeMode]. When [nextSaveGate] is set,
+   * the next save waits for it before writing, like a slow disk.
+   */
   private class CountingSettingsRepository(
       val fake: FakeSettingsRepository = FakeSettingsRepository()
   ) : SettingsRepository by fake {
     var setThemeModeCalls = 0
+    var nextSaveGate: CompletableDeferred<Unit>? = null
 
     override suspend fun setThemeMode(mode: ThemeMode): Result<Unit> {
       setThemeModeCalls++
+      val gate = nextSaveGate
+      nextSaveGate = null
+      gate?.await()
       return fake.setThemeMode(mode)
     }
   }
@@ -557,6 +564,62 @@ class SettingsViewModelTest {
 
     assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
     assertNull(viewModel.uiState.value.themeErrorMessage)
+  }
+
+  @Test
+  fun onThemeSelected_backToTheSavedThemeWhileASaveIsRunning_savesTheLastTap() = runTest {
+    val slowSave = CompletableDeferred<Unit>()
+    settingsRepository.nextSaveGate = slowSave
+    val viewModel = viewModel()
+
+    // Saved: SYSTEM. DARK is still being written when SYSTEM is tapped
+    viewModel.onThemeSelected(ThemeMode.DARK)
+    viewModel.onThemeSelected(ThemeMode.SYSTEM)
+    slowSave.complete(Unit)
+
+    assertEquals(ThemeMode.SYSTEM, settingsRepository.themeMode.first())
+    assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun onThemeSelected_twoQuickTaps_theSlowFirstSaveDoesNotWin() = runTest {
+    val slowSave = CompletableDeferred<Unit>()
+    settingsRepository.nextSaveGate = slowSave
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+    viewModel.onThemeSelected(ThemeMode.LIGHT)
+    // The DARK save would finish last: it was cancelled, so it writes nothing
+    slowSave.complete(Unit)
+
+    assertEquals(ThemeMode.LIGHT, settingsRepository.themeMode.first())
+    assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+    assertNull(viewModel.uiState.value.themeErrorMessage)
+  }
+
+  @Test
+  fun onThemeSelected_sameThemeTwiceWhileItIsSaved_savesOnce() {
+    settingsRepository.nextSaveGate = CompletableDeferred()
+    val viewModel = viewModel()
+
+    viewModel.onThemeSelected(ThemeMode.DARK)
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    assertEquals(1, settingsRepository.setThemeModeCalls)
+  }
+
+  @Test
+  fun onThemeSelected_theSavedThemeAfterAFailure_clearsTheThemeError() {
+    settingsRepository.fake.failure = Exception("disk full")
+    val viewModel = viewModel()
+    viewModel.onThemeSelected(ThemeMode.DARK)
+
+    // SYSTEM is still the saved theme: nothing to save, but the error no longer applies
+    viewModel.onThemeSelected(ThemeMode.SYSTEM)
+
+    assertNull(viewModel.uiState.value.themeErrorMessage)
+    assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+    assertEquals(1, settingsRepository.setThemeModeCalls)
   }
 
   @Test

@@ -14,11 +14,13 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.settings.SettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -44,9 +46,12 @@ class MainViewModel(
 
   init {
     // combine waits for both first values: the destination stays LOADING until the theme is read
-    // too, so the splash screen hides any flash of the wrong theme
+    // too, so the splash screen hides any flash of the wrong theme. A theme that can't be read
+    // falls back to SYSTEM, so it never stops the app from starting (catch lets cancellation
+    // through)
+    val themeMode = settingsRepository.themeMode.catch { emit(ThemeMode.SYSTEM) }
     viewModelScope.launch {
-      combine(authRepository.currentUser.map(::startDestinationOf), settingsRepository.themeMode) {
+      combine(authRepository.currentUser.map(::startDestinationOf), themeMode) {
               destination,
               themeMode ->
             destination to themeMode
