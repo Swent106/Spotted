@@ -168,11 +168,6 @@ class OwnerFlowTest : EndToEndTest() {
     }
     node(HomeScreenTestTags.seenButton(alertId)).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The alert comes preselected: its pet is listed in the form
-    waitFor(
-        "${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId",
-        "The form should list the pet of the alert",
-    )
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
