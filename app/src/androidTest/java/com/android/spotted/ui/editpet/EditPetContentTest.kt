@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.FakePetRepository
@@ -103,7 +104,7 @@ class EditPetContentTest {
   // --- Details (Figma 21e) ---
 
   @Test
-  fun anExistingPet_showsItsSavedDetails() {
+  fun detailsInTheState_areShownSelected() {
     setContent(
         filled.copy(
             birthYear = 2022,
@@ -122,20 +123,30 @@ class EditPetContentTest {
         .onNodeWithTag(PetDetailsSectionTestTags.birthYearInput(EditPetScreenTestTags.DETAILS))
         .performScrollTo()
         .assertTextEquals("2022")
+    // One selected and one not selected per row, so a row highlighting every chip fails
     detailChip(Sex.FEMALE).assertIsSelected()
     detailChip(Sex.UNKNOWN).assertIsNotSelected()
     detailChip(PetSize.MEDIUM).assertIsSelected()
+    detailChip(PetSize.UNKNOWN).assertIsNotSelected()
     detailChip(Neutered.YES).assertIsSelected()
+    detailChip(Neutered.UNKNOWN).assertIsNotSelected()
     detailChip(Microchipped.NO).assertIsSelected()
+    detailChip(Microchipped.UNKNOWN).assertIsNotSelected()
     detailChip(Lifestyle.INDOOR_ONLY).assertIsSelected()
+    detailChip(Lifestyle.UNKNOWN).assertIsNotSelected()
   }
 
   @Test
   fun anOldBreedTypedByHand_isShownAsTyped() {
     setContent(filled.copy(breed = "Persian mix", breedId = null))
 
+    // Built from the resource, so a new wording or a translation doesn't break the test
+    val typed =
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.breed_picker_typed, "Persian mix")
     composeTestRule.onNodeWithTag(BreedPickerTestTags.FIELD).performScrollTo()
-    composeTestRule.onNodeWithText("“Persian mix” · as you typed it").assertIsDisplayed()
+    composeTestRule.onNodeWithText(typed).assertIsDisplayed()
   }
 
   @Test

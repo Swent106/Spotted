@@ -282,6 +282,33 @@ class EditPetViewModelTest {
       }
 
   @Test
+  fun birthYear_atTheBounds_isAccepted() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onBirthYearChanged(MIN_BIRTH_YEAR)
+        assertNull(viewModel.uiState.value.birthYearError)
+
+        // The current year (now is mid-2025 in these tests)
+        viewModel.onBirthYearChanged(2025)
+        assertNull(viewModel.uiState.value.birthYearError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun clearingARefusedBirthYear_removesTheError() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+        viewModel.onBirthYearChanged(MIN_BIRTH_YEAR - 1)
+
+        viewModel.onBirthYearChanged(null)
+
+        assertNull(viewModel.uiState.value.birthYear)
+        assertNull(viewModel.uiState.value.birthYearError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
   fun birthYear_before1950_isRefused_andThePetIsNotSaved() =
       runTest(testDispatcher) {
         val viewModel = loadedViewModel(pet())

@@ -107,6 +107,7 @@ object HomeScreenTestTags {
   const val ALERTS_ERROR = "home_alertsError"
   const val ALERTS_RETRY = "home_alertsRetry"
   const val ALERTS_EMPTY = "home_alertsEmpty"
+  const val ALERT_CAROUSEL = "home_alertCarousel"
   const val OFFLINE_BANNER = "home_offlineBanner"
   const val OFFLINE_RETRY = "home_offlineRetry"
   const val REPORT_MISSING_BUTTON = "home_reportMissingButton"
@@ -135,8 +136,6 @@ object HomeScreenTestTags {
 
   fun alertDistance(alertId: String) = "home_alertDistance_$alertId"
 
-  fun seenButton(alertId: String) = "home_seenButton_$alertId"
-
   fun waitingRow(sightingId: String) = "home_waitingRow_$sightingId"
 
   fun waitingDelete(sightingId: String) = "home_waitingDelete_$sightingId"
@@ -160,7 +159,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
     onMissingPetClick: (alertId: String) -> Unit = {},
@@ -189,7 +187,6 @@ fun HomeScreen(
       onProfileClick = onProfileClick,
       onScanTagClick = onScanTagClick,
       onAlertClick = onAlertClick,
-      onSeenPetClick = onSeenPetClick,
       onRetryClick = viewModel::refresh,
       onNotificationsClick = onNotificationsClick,
       onWaitingBannerClick = viewModel::openWaitingSheet,
@@ -208,7 +205,6 @@ fun HomeScreenContent(
     state: HomeUiState,
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
@@ -280,7 +276,6 @@ fun HomeScreenContent(
           state = state,
           onReportMissingClick = onReportMissingClick,
           onAlertClick = onAlertClick,
-          onSeenPetClick = onSeenPetClick,
           onRetryClick = onRetryClick,
           onAddPetClick = onAddPetClick,
           onPetClick = { petId ->
@@ -324,7 +319,6 @@ private fun HomeList(
     state: HomeUiState,
     onReportMissingClick: () -> Unit,
     onAlertClick: (alertId: String) -> Unit,
-    onSeenPetClick: (alertId: String) -> Unit,
     onRetryClick: () -> Unit,
     onAddPetClick: () -> Unit,
     onPetClick: (petId: String) -> Unit,
@@ -364,7 +358,7 @@ private fun HomeList(
 
     waitingBanner(state, onWaitingBannerClick)
 
-    lostPetsSection(state, onAlertClick, onSeenPetClick, onRetryClick)
+    lostPetsSection(state, onAlertClick, onRetryClick)
 
     // Report a pet missing: at the end of the scroll, as in Figma
     item(key = "reportMissing") {
@@ -919,7 +913,7 @@ private val previewState =
                     petPhotoUrl = "preview://milo",
                 )
             ),
-        lostPetsNearby =
+        carouselAlerts =
             HomeSection(
                 listOf(
                     Alert(
@@ -944,12 +938,26 @@ private val previewState =
                     ),
                 )
             ),
+        lostPetsCount = 2,
         nowMillis = PREVIEW_NOW,
     )
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenContentPreview() {
+  HomeScreenContent(state = previewState)
+}
+
+/** Larger system font: the carousel cards grow and keep their distance chip. */
+@Preview(
+    name = "Font scale 1.3",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    fontScale = 1.3f,
+)
+@Composable
+private fun HomeScreenContentLargeFontPreview() {
   HomeScreenContent(state = previewState)
 }
 
@@ -967,7 +975,7 @@ private fun HomeScreenContentLoadingPreview() {
           HomeUiState(
               userName = "Rayen",
               pets = HomeSection(isLoading = true),
-              lostPetsNearby = HomeSection(isLoading = true),
+              carouselAlerts = HomeSection(isLoading = true),
           )
   )
 }

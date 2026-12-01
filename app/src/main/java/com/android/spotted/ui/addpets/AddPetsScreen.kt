@@ -101,9 +101,9 @@ internal fun Behavior.labelRes(): Int =
 // Getters, so they follow the light or dark palette of the current theme
 private val sectionLabelStyle: TextStyle
   @Composable get() = jakarta(11, 15f, 700, SpottedTheme.colors.textLabel)
-private val fieldTextStyle: TextStyle
+internal val fieldTextStyle: TextStyle
   @Composable get() = jakarta(14, 18f, 600, SpottedTheme.colors.ink)
-private val fieldPlaceholderStyle: TextStyle
+internal val fieldPlaceholderStyle: TextStyle
   @Composable get() = jakarta(14, 18f, 500, SpottedTheme.colors.textLabel)
 
 /**

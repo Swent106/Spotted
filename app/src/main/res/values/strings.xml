@@ -231,7 +231,7 @@
     <!-- Breed picker -->
     <string name="breed_mixed">Mixed</string>
     <string name="breed_unknown">Unknown</string>
-    <string name="breed_picker_label">Breed</string>
+    <string name="breed_picker_label">BREED</string>
     <string name="breed_picker_placeholder">Select a breed</string>
     <string name="breed_picker_typed">“%1$s” · as you typed it</string>
     <string name="breed_picker_title">Choose a breed</string>
