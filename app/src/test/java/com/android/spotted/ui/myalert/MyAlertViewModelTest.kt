@@ -13,6 +13,7 @@ import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
+import com.android.spotted.model.fakes.FakeVoteRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.trust.TrustLevel
@@ -43,6 +44,7 @@ class MyAlertViewModelTest {
   private lateinit var sightingRepository: FakeSightingRepository
   private lateinit var trustRepository: FakeTrustRepository
   private lateinit var authRepository: FakeAuthRepository
+  private lateinit var voteRepository: FakeVoteRepository
 
   @Before
   fun setUp() {
@@ -51,6 +53,7 @@ class MyAlertViewModelTest {
     sightingRepository = FakeSightingRepository()
     trustRepository = FakeTrustRepository(sightings = sightingRepository)
     authRepository = FakeAuthRepository()
+    voteRepository = FakeVoteRepository()
   }
 
   @After
@@ -213,6 +216,47 @@ class MyAlertViewModelTest {
 
         assertEquals(SightingStatus.PENDING, viewModel.uiState.value.sightings.single().status)
         assertTrue(viewModel.uiState.value.hiddenSightings.isEmpty())
+      }
+
+  @Test
+  fun hiddenSighting_countsTheUsersWhoFlaggedIt_andForgetsItOnceRestored() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        val pending = sighting(id = "sighting-2", status = SightingStatus.PENDING)
+        alertRepository.publishAlert(alert)
+        sightingRepository.reportSighting(hidden)
+        sightingRepository.reportSighting(pending)
+        listOf("voter-1", "voter-2", "voter-3").forEach { voteRepository.castVote(hidden.id, it) }
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        // Only hidden sightings get a count, and "Latest sightings" leaves them out
+        assertEquals(mapOf(hidden.id to 3), viewModel.uiState.value.hiddenVoteCounts)
+        assertEquals(listOf(pending), viewModel.uiState.value.latestSightings)
+
+        viewModel.restore(hidden.id)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hiddenVoteCounts.isEmpty())
+      }
+
+  @Test
+  fun hiddenSighting_voteCountReadFails_staysHiddenWithoutCount() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        alertRepository.publishAlert(alert)
+        sightingRepository.reportSighting(hidden)
+        voteRepository.failure = IllegalStateException("offline")
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        assertEquals(listOf(hidden), viewModel.uiState.value.hiddenSightings)
+        assertTrue(viewModel.uiState.value.hiddenVoteCounts.isEmpty())
+        assertNull(viewModel.uiState.value.errorMessage)
       }
 
   @Test
@@ -724,6 +768,7 @@ class MyAlertViewModelTest {
           authRepository = authRepository,
           now = { NOW },
           addressRepository = addressRepository,
+          voteRepository = voteRepository,
       )
 
   @Test

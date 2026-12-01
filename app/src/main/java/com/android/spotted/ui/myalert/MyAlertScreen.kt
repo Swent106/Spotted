@@ -2,7 +2,9 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.myalert
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +95,9 @@ object MyAlertScreenTestTags {
   const val PET_HOME_DIALOG = "myAlertPetHomeDialog"
   const val PET_HOME_CONFIRM = "myAlertPetHomeConfirm"
   const val PET_HOME_CANCEL = "myAlertPetHomeCancel"
+  const val HIDDEN_SECTION = "myAlertHiddenSection"
+  const val HIDDEN_PREFIX = "myAlertHidden_"
+  const val RESTORE_PREFIX = "myAlertRestore_"
 
   fun sighting(id: String) = "$SIGHTING_PREFIX$id"
 
@@ -103,6 +108,10 @@ object MyAlertScreenTestTags {
   fun confirm(id: String) = "$CONFIRM_PREFIX$id"
 
   fun dismiss(id: String) = "$DISMISS_PREFIX$id"
+
+  fun hidden(id: String) = "$HIDDEN_PREFIX$id"
+
+  fun restore(id: String) = "$RESTORE_PREFIX$id"
 }
 
 /** A sighting drawn on the map, with the number it has in the list below. */
@@ -123,6 +132,7 @@ fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
       onBack = onBack,
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
+      onRestore = viewModel::restore,
       onMarkFound = viewModel::markFound,
       // The system share sheet, launched from the View
       onShare = {
@@ -144,6 +154,7 @@ fun MyAlertContent(
     onBack: () -> Unit = {},
     onConfirm: (sightingId: String) -> Unit = {},
     onDismiss: (sightingId: String) -> Unit = {},
+    onRestore: (sightingId: String) -> Unit = {},
     onMarkFound: () -> Unit = {},
     onShare: () -> Unit = {},
     map:
@@ -210,7 +221,7 @@ fun MyAlertContent(
               modifier = Modifier.testTag(MyAlertScreenTestTags.NO_SIGHTINGS),
           )
         }
-        state.sightings.forEach { sighting ->
+        state.latestSightings.forEach { sighting ->
           SightingRow(
               number = numbers.getValue(sighting.id),
               sighting = sighting,
@@ -218,6 +229,28 @@ fun MyAlertContent(
               onConfirm = { onConfirm(sighting.id) },
               onDismiss = { onDismiss(sighting.id) },
           )
+        }
+
+        // Figma "20e · My alert · Hidden sightings, restore": flagged false by the votes
+        if (state.hiddenSightings.isNotEmpty()) {
+          Column(
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier.testTag(MyAlertScreenTestTags.HIDDEN_SECTION),
+          ) {
+            Text(
+                "HIDDEN · ${state.hiddenSightings.size}",
+                style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel),
+            )
+            state.hiddenSightings.forEach { sighting ->
+              HiddenSightingRow(
+                  number = numbers.getValue(sighting.id),
+                  sighting = sighting,
+                  trustLevel = state.reporterTrustLevels[sighting.reporterId],
+                  voteCount = state.hiddenVoteCounts[sighting.id],
+                  onRestore = { onRestore(sighting.id) },
+              )
+            }
+          }
         }
 
         // Figma "20 · My alert": "My pet is home", then "Share" on the same line
@@ -376,6 +409,64 @@ private fun SightingRow(
         }
       }
     }
+  }
+}
+
+/**
+ * A sighting hidden by the votes: greyed, with how many users flagged it, and "Restore", which puts
+ * it back in the owner's review queue.
+ */
+@Composable
+private fun HiddenSightingRow(
+    number: Int,
+    sighting: Sighting,
+    trustLevel: TrustLevel?,
+    voteCount: Int?,
+    onRestore: () -> Unit,
+) {
+  Row(
+      modifier =
+          Modifier.fillMaxWidth()
+              .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+              .padding(12.dp)
+              .testTag(MyAlertScreenTestTags.hidden(sighting.id)),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Row(
+        Modifier.weight(1f).alpha(DISMISSED_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+          Modifier.size(28.dp).clip(CircleShape).background(SpottedTheme.colors.blue),
+          contentAlignment = Alignment.Center,
+      ) {
+        Text("$number", style = jakarta(13, 16f, 700, SpottedTheme.colors.onAccent))
+      }
+      Spacer(Modifier.width(12.dp))
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "${formatTime(sighting.seenAtMillis)} · ${formatPlace(sighting.location)}",
+            style = jakarta(14, 18f, 700, SpottedTheme.colors.ink),
+        )
+        trustLevel?.let { TrustBadge(it) }
+        Text(
+            "Flagged as false" +
+                (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
+            style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+        )
+      }
+    }
+    Spacer(Modifier.width(8.dp))
+    Text(
+        "Restore",
+        style = jakarta(12, 16f, 700, SpottedTheme.colors.blue),
+        modifier =
+            Modifier.clip(RoundedCornerShape(100.dp))
+                .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
+                .clickable(onClick = onRestore)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag(MyAlertScreenTestTags.restore(sighting.id)),
+    )
   }
 }
 
@@ -619,6 +710,44 @@ private fun MyAlertScreenPreview() {
                 alert = alert,
                 sightings = listOf(sighting),
                 reporterTrustLevels = mapOf(sighting.reporterId to TrustLevel.VERY_TRUSTED),
+                isLoading = false,
+            ),
+        map = { _, _, _, modifier -> Box(modifier) },
+    )
+  }
+}
+
+/** Figma "20e · My alert · Hidden sightings, restore", in the light and dark themes. */
+@Preview(showBackground = true, name = "My alert · hidden")
+@Preview(showBackground = true, name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MyAlertHiddenPreview() {
+  val hidden =
+      Sighting(
+          id = "hidden",
+          reporterId = "sofia",
+          location = Location(46.52, 6.633),
+          seenAtMillis = 1_700_000_300_000L,
+          species = Species.CAT,
+          status = SightingStatus.VOTED_FALSE,
+      )
+  SpottedTheme {
+    MyAlertContent(
+        state =
+            MyAlertUiState(
+                alert =
+                    Alert(
+                        "a",
+                        "p",
+                        "o",
+                        Location(46.52, 6.632),
+                        0L,
+                        petName = "Milo",
+                        petSpecies = Species.CAT,
+                    ),
+                sightings = listOf(hidden),
+                reporterTrustLevels = mapOf("sofia" to TrustLevel.VERY_TRUSTED),
+                hiddenVoteCounts = mapOf("hidden" to 4),
                 isLoading = false,
             ),
         map = { _, _, _, modifier -> Box(modifier) },

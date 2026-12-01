@@ -20,6 +20,8 @@ import com.android.spotted.model.trust.TrustLevel
  * @property errorMessage Message to show, or null. Set with an [alert] when an action on it failed.
  * @property isClosed True once the owner said the pet is home; the screen then navigates away.
  * @property placeName Where the pet was last seen, e.g. "Ouchy, Lausanne"; null while unknown.
+ * @property hiddenVoteCounts How many users flagged each hidden sighting as false, by sighting ID;
+ *   absent while unknown or when the read fails.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -39,10 +41,15 @@ data class MyAlertUiState(
     val placeName: String? = null,
     /** True while [MyAlertViewModel.markFound] is closing the alert. */
     val isClosing: Boolean = false,
+    val hiddenVoteCounts: Map<String, Int> = emptyMap(),
 ) {
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>
     get() = sightings.filter { it.status == SightingStatus.VOTED_FALSE }
+
+  /** Sightings in "Latest sightings": all of them but the hidden ones, which have their section. */
+  val latestSightings: List<Sighting>
+    get() = sightings.filter { it.status != SightingStatus.VOTED_FALSE }
 
   /**
    * The owner can say the pet is home: the alert is open and not being closed. Only the owner gets

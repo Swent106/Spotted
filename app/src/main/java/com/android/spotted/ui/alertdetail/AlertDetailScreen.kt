@@ -2,8 +2,10 @@
 // Portions of this code were generated with the help of GitHub Copilot.
 package com.android.spotted.ui.alertdetail
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
 import com.android.spotted.model.Location
@@ -50,6 +54,7 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
@@ -57,6 +62,8 @@ import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
+import com.android.spotted.ui.vote.VoteUiState
+import com.android.spotted.ui.vote.VoteViewModel
 import java.util.Locale
 
 object AlertDetailTestTags {
@@ -84,8 +91,23 @@ object AlertDetailTestTags {
   const val REPORT_SIGHTING = "alertDetail_reportSighting"
   const val BACK = "alertDetail_back"
   const val SHARE = "alertDetail_share"
+  const val SIGHTINGS = "alertDetail_sightings"
+  const val NO_SIGHTINGS = "alertDetail_noSightings"
+  const val SIGHTINGS_ERROR = "alertDetail_sightingsError"
+
+  fun sighting(id: String) = "alertDetail_sighting_$id"
+
+  fun vote(id: String) = "alertDetail_vote_$id"
+
+  fun flagged(id: String) = "alertDetail_flagged_$id"
+
+  fun voteError(id: String) = "alertDetail_voteError_$id"
 }
 
+/**
+ * Alert detail wired to [viewModel]. Each sighting gets its own [VoteViewModel], made by
+ * [voteViewModel], which decides whether the user may flag it as false.
+ */
 @Composable
 fun AlertDetailScreen(
     viewModel: AlertDetailViewModel,
@@ -93,12 +115,17 @@ fun AlertDetailScreen(
     onReportSighting: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    voteViewModel: @Composable (sightingId: String) -> VoteViewModel = { sightingId ->
+      viewModel(key = "vote_$sightingId", factory = VoteViewModel.Factory(sightingId, alertId))
+    },
 ) {
   LaunchedEffect(alertId) { viewModel.loadAlert(alertId) }
   // Once granted, reload so the distance is measured from the GPS instead of the home area
   RequestLocationPermissionOnce { viewModel.loadAlert(alertId) }
   val state by viewModel.uiState.collectAsState()
   val context = LocalContext.current
+  val voteViewModels = state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
+  val voteStates = voteViewModels.mapValues { (_, vm) -> vm.uiState.collectAsState().value }
   AlertDetailContent(
       state = state,
       onReportSighting = onReportSighting,
@@ -106,9 +133,17 @@ fun AlertDetailScreen(
       onBack = onBack,
       // The system share sheet, launched from the View
       onShare = { alert -> viewModel.prepareShare(alert).onSuccess(context::shareText) },
+      voteStates = voteStates,
+      onVote = { sightingId -> voteViewModels[sightingId]?.vote() },
   )
 }
 
+/**
+ * Stateless alert detail.
+ *
+ * @param voteStates the vote state of each sighting of [state], by sighting ID.
+ * @param onVote flags the sighting with the given ID as false.
+ */
 @Composable
 fun AlertDetailContent(
     state: AlertDetailUiState,
@@ -116,6 +151,8 @@ fun AlertDetailContent(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onShare: (Alert) -> Unit = {},
+    voteStates: Map<String, VoteUiState> = emptyMap(),
+    onVote: (sightingId: String) -> Unit = {},
 ) {
   when {
     state.isLoading || (state.alert == null && !state.notFound && state.errorMessage == null) ->
@@ -149,6 +186,9 @@ fun AlertDetailContent(
             shareErrorMessage = state.shareErrorMessage,
             onShare = { onShare(state.alert) },
             modifier = modifier,
+            sightings = {
+              LatestSightings(state.sightings, state.sightingsErrorMessage, voteStates, onVote)
+            },
         )
   }
 }
@@ -188,6 +228,7 @@ private fun AlertDetails(
     shareErrorMessage: String?,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
+    sightings: @Composable () -> Unit = {},
 ) {
   Column(
       modifier =
@@ -217,6 +258,7 @@ private fun AlertDetails(
       PetSummary(alert, ageYears, distanceText, placeName)
       PetWarnings(alert)
       LastSeenArea(alert.lastKnownLocation, placeName)
+      sightings()
     }
     BottomActions(
         canReportSighting = canReportSighting,
@@ -556,6 +598,101 @@ private fun BottomActions(
   }
 }
 
+/**
+ * "Latest sightings" (Figma "5 · I saw a pet"): number, time and place of each sighting, with "⚑
+ * This looks false" when the user may flag it, or "✓ Flagged" once they did. The reporter and users
+ * not trusted enough see neither.
+ */
+@Composable
+private fun LatestSightings(
+    sightings: List<Sighting>,
+    errorMessage: String?,
+    voteStates: Map<String, VoteUiState>,
+    onVote: (sightingId: String) -> Unit,
+) {
+  Column(
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+      modifier = Modifier.fillMaxWidth().testTag(AlertDetailTestTags.SIGHTINGS),
+  ) {
+    Text("LATEST SIGHTINGS", style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel))
+    when {
+      errorMessage != null ->
+          Text(
+              errorMessage,
+              style = jakarta(13, 18f, 500, SpottedTheme.colors.error),
+              modifier = Modifier.testTag(AlertDetailTestTags.SIGHTINGS_ERROR),
+          )
+      sightings.isEmpty() ->
+          Text(
+              "No sightings yet.",
+              style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.testTag(AlertDetailTestTags.NO_SIGHTINGS),
+          )
+    }
+    sightings.forEachIndexed { index, sighting ->
+      val vote = voteStates[sighting.id]
+      SightingVoteRow(index + 1, sighting, vote) { onVote(sighting.id) }
+      // E.g. the rules refused the vote: the user must know it was not counted
+      vote?.errorMessage?.let {
+        Text(
+            it,
+            style = jakarta(12, 16f, 600, SpottedTheme.colors.error),
+            modifier = Modifier.testTag(AlertDetailTestTags.voteError(sighting.id)),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SightingVoteRow(
+    number: Int,
+    sighting: Sighting,
+    vote: VoteUiState?,
+    onVote: () -> Unit,
+) {
+  Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier =
+          Modifier.fillMaxWidth()
+              .clip(RoundedCornerShape(16.dp))
+              .background(SpottedTheme.colors.inputBackground)
+              .padding(12.dp)
+              .testTag(AlertDetailTestTags.sighting(sighting.id)),
+  ) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(SpottedTheme.colors.blue),
+        contentAlignment = Alignment.Center,
+    ) {
+      Text("$number", style = jakarta(13, 16f, 700, SpottedTheme.colors.onAccent))
+    }
+    Spacer(Modifier.width(12.dp))
+    Text(
+        "${timeSinceLost(sighting.seenAtMillis)} · ${locationCoordinates(sighting.location)}",
+        style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
+        modifier = Modifier.weight(1f),
+    )
+    val canVote = vote?.canVote == true
+    if (canVote || vote?.alreadyVoted == true) {
+      val color = if (canVote) SpottedTheme.colors.error else SpottedTheme.colors.textSecondary
+      Text(
+          if (canVote) "⚑ This looks false" else "✓ Flagged",
+          style = jakarta(12, 16f, 700, color),
+          modifier =
+              Modifier.padding(start = 8.dp)
+                  .clip(RoundedCornerShape(100.dp))
+                  .background(color.copy(alpha = 0.12f))
+                  .clickable(enabled = canVote, onClick = onVote)
+                  .padding(horizontal = 10.dp, vertical = 6.dp)
+                  .testTag(
+                      if (canVote) AlertDetailTestTags.vote(sighting.id)
+                      else AlertDetailTestTags.flagged(sighting.id)
+                  ),
+      )
+    }
+  }
+}
+
 private fun locationCoordinates(location: Location) =
     "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
 
@@ -615,6 +752,37 @@ private fun AlertDetailScreenPreview() {
                                 Behavior.DOESNT_LIKE_BEING_TOUCHED,
                             ),
                     ),
+            ),
+    )
+  }
+}
+
+/** Figma "5 · I saw a pet": one sighting to flag, one already flagged; light and dark. */
+@Preview(showBackground = true, name = "Alert detail · vote")
+@Preview(showBackground = true, name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AlertDetailVotePreview() {
+  val recent = Sighting("recent", "marc", Location(46.52, 6.633), 0L, Species.CAT)
+  SpottedTheme {
+    AlertDetailContent(
+        state =
+            AlertDetailUiState(
+                alert =
+                    Alert(
+                        "a",
+                        "p",
+                        "o",
+                        Location(46.52, 6.632),
+                        0L,
+                        petName = "Milo",
+                        petSpecies = Species.CAT,
+                    ),
+                sightings = listOf(recent, recent.copy(id = "older")),
+            ),
+        voteStates =
+            mapOf(
+                "recent" to VoteUiState(canVote = true, isLoading = false),
+                "older" to VoteUiState(alreadyVoted = true, isLoading = false),
             ),
     )
   }
