@@ -8,10 +8,15 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -243,20 +248,19 @@ fun SpottedApp(
   StartRouting(destination, navController)
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
-  Box(modifier.fillMaxSize()) {
-    AppNavHost(navController)
-    // Drawn above the screens, so it shows on all of them without each one adding it
-    AppOfflineBanner(state.isOnline, navController)
+  // Added here once, so every screen gets it without adding it itself
+  WithAppOfflineBanner(state.isOnline, navController, modifier) { contentModifier ->
+    AppNavHost(navController, contentModifier)
   }
 }
 
 /** Every screen of the app, starting from Sign in. */
 @Composable
-private fun AppNavHost(navController: NavHostController) {
+private fun AppNavHost(navController: NavHostController, modifier: Modifier) {
   NavHost(
       navController = navController,
       startDestination = Route.SIGNIN,
-      modifier = Modifier.fillMaxSize(),
+      modifier = modifier,
   ) {
     composable(Route.SIGNIN) {
       // No navigation here: once signed in, MainViewModel picks Home or Personal info depending
@@ -294,14 +298,30 @@ fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
         route !in ROUTES_BEFORE_SIGN_IN
 
 /**
- * The app-wide [OfflineBanner] (Figma 14b) over the current screen of [navController], when
- * [showsAppOfflineBanner] says so. It sits just under the screens' top bar, as in the Figma.
+ * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],
+ * when [showsAppOfflineBanner] says so. The screen is pushed down instead of covered, so the banner
+ * never hides anything whatever the screen's top bar.
+ *
+ * @param content the screens, drawn with the modifier it is given.
  */
 @Composable
-fun AppOfflineBanner(isOnline: Boolean, navController: NavController) {
+fun WithAppOfflineBanner(
+    isOnline: Boolean,
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
-  if (showsAppOfflineBanner(isOnline, route)) {
-    OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 82.dp, end = 20.dp))
+  val showsBanner = showsAppOfflineBanner(isOnline, route)
+  // The screens' own background behind the banner, so the strip matches them in both themes
+  Column(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
+    if (showsBanner) {
+      OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+    }
+    // The banner already leaves room for the status bar: the screens must not add it again
+    val insets =
+        if (showsBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+    content(Modifier.fillMaxWidth().weight(1f).then(insets))
   }
 }
 

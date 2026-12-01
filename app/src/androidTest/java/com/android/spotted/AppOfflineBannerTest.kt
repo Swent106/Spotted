@@ -27,10 +27,10 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Checks [AppOfflineBanner] over the app's screens: it shows offline, hides when the connection is
- * back, and is never drawn twice on Home and Report sighting, which have their own offline banner.
- * The connection is a plain flag here: how [com.android.spotted.ui.MainViewModel] gets it from the
- * network monitor is checked by MainViewModelTest.
+ * Checks [WithAppOfflineBanner] over the app's screens: it shows offline, hides when the connection
+ * is back, and is never drawn twice on Home and Report sighting, which have their own offline
+ * banner. The connection is a plain flag here: how [com.android.spotted.ui.MainViewModel] gets it
+ * from the network monitor is checked by MainViewModelTest.
  */
 class AppOfflineBannerTest {
 
@@ -45,14 +45,15 @@ class AppOfflineBannerTest {
     composeTestRule.setContent {
       SpottedTheme(darkTheme = darkTheme) {
         navController = rememberNavController()
-        NavHost(navController = navController, startDestination = start) {
-          composable(Route.MAP) { Text("Map") }
-          composable(Route.HOME) { HomeScreenContent(state = HomeUiState(isOffline = !isOnline)) }
-          composable(Route.NEW_SIGHTING) {
-            ReportSightingContent(state = ReportSightingUiState(isOffline = !isOnline))
+        WithAppOfflineBanner(isOnline, navController) { contentModifier ->
+          NavHost(navController, startDestination = start, modifier = contentModifier) {
+            composable(Route.MAP) { Text("Map") }
+            composable(Route.HOME) { HomeScreenContent(state = HomeUiState(isOffline = !isOnline)) }
+            composable(Route.NEW_SIGHTING) {
+              ReportSightingContent(state = ReportSightingUiState(isOffline = !isOnline))
+            }
           }
         }
-        AppOfflineBanner(isOnline, navController)
       }
     }
   }
