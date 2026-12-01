@@ -175,6 +175,7 @@ fun ReportMissingContent(
           location = state.location,
           radiusKm = ALERT_RADIUS_KM,
           onLocationChange = onLocationChange,
+          title = stringResource(R.string.report_missing_map_title),
           modifier = Modifier.fillMaxWidth().height(180.dp),
           hint = "Tap where you last saw your pet",
       )
