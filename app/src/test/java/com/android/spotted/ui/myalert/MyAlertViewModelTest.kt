@@ -751,6 +751,28 @@ class MyAlertViewModelTest {
         assertEquals("alert-1", viewModel.uiState.value.alert?.id)
       }
 
+  @Test
+  fun streetNames_nameEachSighting_andStayEmptyWhenTheGeocoderFails() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        val sighting = sighting(status = SightingStatus.PENDING)
+        sightingRepository.reportSighting(sighting)
+        val named = viewModel("alert-1", FakeAddressRepository(street = "Rue de Veyrier"))
+        val unnamed =
+            viewModel(
+                "alert-1",
+                FakeAddressRepository().apply { failure = NoSuchElementException("no street") },
+            )
+        advanceUntilIdle()
+
+        assertEquals(mapOf(sighting.id to "Rue de Veyrier"), named.uiState.value.streetNames)
+        assertEquals(NOW, named.uiState.value.nowMillis)
+        // Without a street, the card shows the coordinates, and nothing fails
+        assertTrue(unnamed.uiState.value.streetNames.isEmpty())
+        assertNull(unnamed.uiState.value.errorMessage)
+      }
+
   private suspend fun signIn() {
     authRepository.signInWithGoogle("token")
   }

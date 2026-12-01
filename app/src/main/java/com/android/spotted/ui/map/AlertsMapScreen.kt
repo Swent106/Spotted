@@ -178,26 +178,37 @@ private fun AlertsMap(
 }
 
 /** Loads the photo of each alert that has one, as a round pin; alerts without one are left out. */
-private suspend fun loadPhotoPins(context: Context, alerts: List<Alert>): Map<String, Drawable> {
-  val sizePx = (PHOTO_PIN_DP * context.resources.displayMetrics.density).toInt()
-  return alerts
-      .mapNotNull { alert ->
-        val url = alert.petPhotoUrl ?: return@mapNotNull null
-        val request =
-            ImageRequest.Builder(context)
-                .data(url)
-                .size(sizePx)
-                // Drawn on a software canvas below, which can't read hardware bitmaps
-                .allowHardware(false)
-                .build()
-        val photo = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
-        photo?.let { alert.id to roundPin(context, it.toBitmap(), sizePx) }
-      }
-      .toMap()
+private suspend fun loadPhotoPins(context: Context, alerts: List<Alert>): Map<String, Drawable> =
+    alerts
+        .mapNotNull { alert ->
+          alert.petPhotoUrl?.let { url -> loadPhotoPin(context, url)?.let { alert.id to it } }
+        }
+        .toMap()
+
+/**
+ * The photo at [url] as a round pin of [sizeDp], with a [borderColor] border so it stands out on
+ * the map; null when it can't be loaded. Also used by My alert, for the pet at the likely centre.
+ */
+internal suspend fun loadPhotoPin(
+    context: Context,
+    url: String,
+    sizeDp: Int = PHOTO_PIN_DP,
+    borderColor: Int = android.graphics.Color.WHITE,
+): Drawable? {
+  val sizePx = (sizeDp * context.resources.displayMetrics.density).toInt()
+  val request =
+      ImageRequest.Builder(context)
+          .data(url)
+          .size(sizePx)
+          // Drawn on a software canvas below, which can't read hardware bitmaps
+          .allowHardware(false)
+          .build()
+  val photo = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
+  return photo?.let { roundPin(context, it.toBitmap(), sizePx, borderColor) }
 }
 
-/** [photo] cropped to a circle of [sizePx], with a white border so it stands out on the map. */
-private fun roundPin(context: Context, photo: Bitmap, sizePx: Int): Drawable {
+/** [photo] cropped to a circle of [sizePx], with a [borderColor] border. */
+private fun roundPin(context: Context, photo: Bitmap, sizePx: Int, borderColor: Int): Drawable {
   val pin = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
   val canvas = Canvas(pin)
   val radius = sizePx / 2f
@@ -206,7 +217,7 @@ private fun roundPin(context: Context, photo: Bitmap, sizePx: Int): Drawable {
       radius,
       radius,
       radius,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE },
+      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = borderColor },
   )
   // Centre-crop the photo into the inner circle
   val inner = radius - border
