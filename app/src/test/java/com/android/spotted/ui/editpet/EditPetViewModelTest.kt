@@ -118,6 +118,84 @@ class EditPetViewModelTest {
         assertFalse(viewModel.uiState.value.canSave)
       }
 
+  // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
+  @Test
+  fun inputs_overThePetLimits_areCut() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH) + "extra")
+        viewModel.onDescriptionChanged("d".repeat(Pet.MAX_NOTE_LENGTH) + "extra")
+
+        val state = viewModel.uiState.value
+        assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
+        assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
+        assertNull(state.limitError)
+        assertTrue(state.canSave)
+      }
+
+  @Test
+  fun loadPet_savedOverANameLimit_blocksSavingAndSaysWhy_untilShortened() =
+      runTest(testDispatcher) {
+        // Saved before the limits: it is shown as it is, not cut without the owner knowing
+        val longName = "n".repeat(Pet.MAX_NAME_LENGTH + 1)
+        val viewModel = loadedViewModel(pet().copy(name = longName))
+
+        val loaded = viewModel.uiState.value
+        assertEquals(longName, loaded.name)
+        assertEquals(
+            PetLimitError(R.string.pet_name_too_long, Pet.MAX_NAME_LENGTH),
+            loaded.limitError,
+        )
+        assertFalse(loaded.canSave)
+
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(longName, localPetRepository.getPet("pet-1").getOrThrow().name)
+
+        viewModel.onNameChanged("Buddy")
+        assertNull(viewModel.uiState.value.limitError)
+        assertTrue(viewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun limitError_namesEachLimit_andTheExactLimitsAreAccepted() {
+    val form = EditPetUiState(name = "Milo", species = Species.DOG, isLoading = false)
+    val atLimits =
+        form.copy(
+            name = "n".repeat(Pet.MAX_NAME_LENGTH),
+            description = "d".repeat(Pet.MAX_NOTE_LENGTH),
+            allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" },
+        )
+
+    assertNull(atLimits.limitError)
+    assertTrue(atLimits.canSave)
+    assertEquals(
+        PetLimitError(R.string.pet_description_too_long, Pet.MAX_NOTE_LENGTH),
+        form.copy(description = "d".repeat(Pet.MAX_NOTE_LENGTH + 1)).limitError,
+    )
+    assertEquals(
+        PetLimitError(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
+        form.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }).limitError,
+    )
+    // Spaces around the name are not saved, so they don't count
+    assertNull(form.copy(name = " " + "n".repeat(Pet.MAX_NAME_LENGTH) + " ").limitError)
+  }
+
+  @Test
+  fun onAllergiesChanged_overTheLimit_blocksSaving() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+        assertEquals(
+            PetLimitError(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
+            viewModel.uiState.value.limitError,
+        )
+        assertFalse(viewModel.uiState.value.canSave)
+      }
+
   @Test
   fun canSave_requiresLoadedIdleUndeletedCompleteForm() {
     val completeForm = EditPetUiState(name = "Milo", species = Species.DOG, isLoading = false)

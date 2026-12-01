@@ -3,7 +3,9 @@
 package com.android.spotted.ui.editpet
 
 import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 
@@ -37,5 +39,26 @@ data class EditPetUiState(
             !deleted &&
             name.isNotBlank() &&
             species != null &&
-            birthYearError == null
+            birthYearError == null &&
+            limitError == null
+
+  /**
+   * Why the pet is over one of the [Pet] limits, which the Firestore rules refuse; null when it
+   * fits. Typing is cut at the limit, so it comes from a pet saved before the limits existed, or
+   * from the allergies typed as a list.
+   */
+  val limitError: PetLimitError?
+    get() =
+        when {
+          name.trim().length > Pet.MAX_NAME_LENGTH ->
+              PetLimitError(R.string.pet_name_too_long, Pet.MAX_NAME_LENGTH)
+          description.trim().length > Pet.MAX_NOTE_LENGTH ->
+              PetLimitError(R.string.pet_description_too_long, Pet.MAX_NOTE_LENGTH)
+          allergies.size > Pet.MAX_ALLERGIES ->
+              PetLimitError(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES)
+          else -> null
+        }
 }
+
+/** A [Pet] limit that is exceeded: [messageRes] takes the [limit] as its argument. */
+data class PetLimitError(@StringRes val messageRes: Int, val limit: Int)

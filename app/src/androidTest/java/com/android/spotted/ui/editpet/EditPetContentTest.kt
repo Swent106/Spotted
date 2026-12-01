@@ -30,6 +30,7 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.ui.addpets.PetDetailsSectionTestTags
+import com.android.spotted.ui.addpets.counterTag
 import com.android.spotted.ui.components.BreedPickerTestTags
 import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.utils.FakeOpenAlertsRepository
@@ -223,6 +224,32 @@ class EditPetContentTest {
 
     assertEquals(1, saves)
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun aNameOverTheLimit_saysWhyAndDisablesSave() {
+    // A pet saved before the limit (#533): typing is cut, so only loading can show it
+    val longName = "n".repeat(Pet.MAX_NAME_LENGTH + 1)
+    setContent(filled.copy(name = longName))
+
+    composeTestRule
+        .onNodeWithTag(counterTag(EditPetScreenTestTags.NAME_FIELD))
+        .assertTextEquals("${longName.length}/${Pet.MAX_NAME_LENGTH}")
+    composeTestRule
+        .onNodeWithTag(EditPetScreenTestTags.LIMIT_ERROR)
+        .assertTextEquals("The name is too long: ${Pet.MAX_NAME_LENGTH} characters at most")
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+  }
+
+  @Test
+  fun withinTheLimits_noLimitErrorIsShown() {
+    setContent(filled)
+
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.LIMIT_ERROR).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(counterTag(EditPetScreenTestTags.DESCRIPTION_FIELD))
+        .performScrollTo()
+        .assertTextEquals("${filled.description.length}/${Pet.MAX_NOTE_LENGTH}")
   }
 
   @Test

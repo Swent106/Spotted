@@ -163,6 +163,16 @@ class AddPetsScreenTest {
   }
 
   @Test
+  fun nameAndDescription_showHowManyCharactersAreLeft() {
+    setContent(AddPetsUiState(name = "Rex", description = ""))
+
+    node(counterTag(AddPetsScreenTestTags.NAME_INPUT)).assertTextEquals("3/${Pet.MAX_NAME_LENGTH}")
+    node(counterTag(AddPetsScreenTestTags.DESCRIPTION_INPUT))
+        .performScrollTo()
+        .assertTextEquals("0/${Pet.MAX_NOTE_LENGTH}")
+  }
+
+  @Test
   fun typingInTheFields_callsTheirCallbacks() {
     setContent(AddPetsUiState())
 

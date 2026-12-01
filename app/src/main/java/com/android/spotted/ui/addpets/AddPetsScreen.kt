@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.theme.SpottedTheme
@@ -100,6 +101,10 @@ internal val fieldTextStyle: TextStyle
   @Composable get() = jakarta(14, 18f, 600, SpottedTheme.colors.ink)
 internal val fieldPlaceholderStyle: TextStyle
   @Composable get() = jakarta(14, 18f, 500, SpottedTheme.colors.textLabel)
+private val fieldCounterStyle: TextStyle
+  @Composable get() = jakarta(11, 15f, 600, SpottedTheme.colors.textLabel)
+private val fieldCounterOverStyle: TextStyle
+  @Composable get() = jakarta(11, 15f, 700, SpottedTheme.colors.error)
 
 /**
  * Stateless "Add your pet" screen (Figma "03 · Add a pet").
@@ -151,6 +156,7 @@ fun AddPetsContent(
               onValueChange = onNameChange,
               placeholder = stringResource(R.string.add_pets_name_placeholder),
               testTag = AddPetsScreenTestTags.NAME_INPUT,
+              maxLength = Pet.MAX_NAME_LENGTH,
           )
           SectionLabel(R.string.add_pets_animal_section)
           ChipFlow {
@@ -184,6 +190,7 @@ fun AddPetsContent(
               testTag = AddPetsScreenTestTags.DESCRIPTION_INPUT,
               singleLine = false,
               minHeight = 52.dp,
+              maxLength = Pet.MAX_NOTE_LENGTH,
           )
           SectionLabel(R.string.add_pets_age_section)
           FormField(
@@ -349,6 +356,11 @@ internal fun FormChip(
   )
 }
 
+/**
+ * A text field of the pet forms. With a [maxLength], a counter ("12/100") under it, tagged
+ * [counterTag], shows how much is left, in red if the text is over the limit (a pet saved before
+ * the limit). Cutting the text is up to the ViewModel.
+ */
 @Composable
 internal fun FormField(
     value: String,
@@ -359,6 +371,35 @@ internal fun FormField(
     minHeight: Dp = 42.dp,
     width: Dp? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    maxLength: Int? = null,
+) {
+  Column(
+      horizontalAlignment = Alignment.End,
+      modifier = if (width == null) Modifier.fillMaxWidth() else Modifier.width(width),
+  ) {
+    FormTextField(value, onValueChange, placeholder, testTag, singleLine, minHeight, keyboardType)
+    if (maxLength != null) {
+      Text(
+          stringResource(R.string.pet_field_counter, value.length, maxLength),
+          style = if (value.length > maxLength) fieldCounterOverStyle else fieldCounterStyle,
+          modifier = Modifier.padding(top = 4.dp, end = 4.dp).testTag(counterTag(testTag)),
+      )
+    }
+  }
+}
+
+/** Test tag of the counter of the [FormField] tagged [fieldTag]. */
+internal fun counterTag(fieldTag: String) = "${fieldTag}_counter"
+
+@Composable
+private fun FormTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    testTag: String,
+    singleLine: Boolean,
+    minHeight: Dp,
+    keyboardType: KeyboardType,
 ) {
   BasicTextField(
       value = value,
@@ -370,8 +411,7 @@ internal fun FormField(
               capitalization = KeyboardCapitalization.Sentences,
               keyboardType = keyboardType,
           ),
-      modifier =
-          (if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)).testTag(testTag),
+      modifier = Modifier.fillMaxWidth().testTag(testTag),
       decorationBox = { innerTextField ->
         Box(
             contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,

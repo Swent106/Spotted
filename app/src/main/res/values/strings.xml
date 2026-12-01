@@ -76,6 +76,11 @@
     <string name="add_pets_save_error">Unable to save the pet</string>
     <string name="edit_pet_load_error">Unable to load the pet</string>
     <string name="edit_pet_save_error">Unable to save changes to the pet</string>
+    <!-- Pet limits (#533), the same as the Firestore rules -->
+    <string name="pet_name_too_long">The name is too long: %1$d characters at most</string>
+    <string name="pet_description_too_long">The description is too long: %1$d characters at most</string>
+    <string name="pet_too_many_allergies">Too many allergies: %1$d at most</string>
+    <string name="pet_field_counter">%1$d/%2$d</string>
     <string name="edit_pet_future_birth_year_error">Birth year cannot be in the future</string>
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
