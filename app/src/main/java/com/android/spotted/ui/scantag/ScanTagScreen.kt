@@ -379,7 +379,7 @@ private fun StatusCard(
           } else {
             Text(
                 icon,
-                style = jakarta(18, 22f, FontWeight.Bold, Color.White),
+                style = jakarta(18, 22f, FontWeight.Bold, SpottedTheme.colors.onAccent),
                 modifier = Modifier.testTag(ScanTagScreenTestTags.STATUS_ICON),
             )
           }
@@ -558,7 +558,7 @@ private fun PrimaryAction(text: String, tag: String, onClick: () -> Unit) {
       shape = RoundedCornerShape(14.dp),
       colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
   ) {
-    Text(text, style = jakarta(14, 18f, FontWeight.SemiBold, Color.White))
+    Text(text, style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.onAccent))
   }
 }
 

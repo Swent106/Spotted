@@ -9,12 +9,17 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.data.settings.SettingsRepositoryDataStore
+import com.android.spotted.data.settings.settingsDataStore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.settings.SettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel of the Settings screen: signing out and deleting the account.
+ * ViewModel of the Settings screen: picking the theme, signing out and deleting the account.
  *
  * Both clear the signed-in user, so MainViewModel sends the app back to Sign in; this ViewModel
  * does not navigate itself.
@@ -31,16 +36,57 @@ import kotlinx.coroutines.launch
  * @property userRepository deletes the user's profile with the account.
  * @property petRepository deletes the user's pets with the account.
  * @property alertRepository deletes the user's alerts with the account.
+ * @property settingsRepository gives and saves the theme.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val petRepository: PetRepository,
     private val alertRepository: AlertRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(SettingsUiState())
   val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+  /**
+   * The theme being saved, or null when no save is running. The state only shows a theme once it is
+   * saved, so a quick second tap is compared with this one, not with the state.
+   */
+  private var requestedThemeMode: ThemeMode? = null
+
+  /** The save started by the last tap; a new tap cancels it, so the last tap always wins. */
+  private var saveThemeJob: Job? = null
+
+  init {
+    // The repository is the only source of the theme: a saved choice comes back through here
+    viewModelScope.launch {
+      settingsRepository.themeMode.collect { mode -> _uiState.update { it.copy(themeMode = mode) } }
+    }
+  }
+
+  /**
+   * Saves [mode] as the app's theme; MainViewModel applies it as soon as it is saved. Quick taps
+   * end with the last one saved: each tap cancels the save still running. Picking the theme already
+   * saved or being saved saves nothing, but clears the error. A failed save keeps the previous
+   * theme and shows [THEME_SAVE_FAILED]; the next successful save clears it.
+   */
+  fun onThemeSelected(mode: ThemeMode) {
+    if (mode == (requestedThemeMode ?: _uiState.value.themeMode)) {
+      _uiState.update { it.copy(themeErrorMessage = null) }
+      return
+    }
+    requestedThemeMode = mode
+    saveThemeJob?.cancel()
+    saveThemeJob = viewModelScope.launch {
+      val result = settingsRepository.setThemeMode(mode)
+      // Done: the next tap is compared with the saved theme again
+      requestedThemeMode = null
+      _uiState.update {
+        it.copy(themeErrorMessage = if (result.isSuccess) null else THEME_SAVE_FAILED)
+      }
+    }
+  }
 
   /**
    * Signs out; the profile is kept for the next sign-in. Ignored while already leaving.
@@ -117,18 +163,19 @@ class SettingsViewModel(
   companion object {
     const val SIGN_OUT_FAILED = "Couldn't sign you out. Please try again."
     const val DELETE_FAILED = "Couldn't delete your account. Please try again."
+    const val THEME_SAVE_FAILED = "Couldn't save the theme. Please try again."
 
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
-        val photoRepository =
-            PhotoRepositoryFirestore(
-                this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!
-            )
+        val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!
+        val photoRepository = PhotoRepositoryFirestore(application)
         SettingsViewModel(
             authRepository = AuthRepositoryProvider.authRepository,
             userRepository = UserRepositoryFirestore(),
             petRepository = PetRepositoryFirestore(photoRepository = photoRepository),
             alertRepository = AlertRepositoryFirestore(),
+            // The app's single DataStore, shared with MainViewModel
+            settingsRepository = SettingsRepositoryDataStore(application.settingsDataStore),
         )
       }
     }
