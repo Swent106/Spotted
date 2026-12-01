@@ -34,5 +34,18 @@ data class QuietHours(val startMinute: Int, val endMinute: Int) {
   companion object {
     /** Minutes since midnight: 0 is 00:00, 1439 is 23:59. */
     val MINUTES_OF_DAY = 0 until 24 * 60
+
+    /**
+     * The quiet hours from [startMinute] to [endMinute], or null if they are not valid (a minute
+     * outside the day, or equal bounds), so callers can check user input without catching.
+     */
+    fun of(startMinute: Int, endMinute: Int): QuietHours? =
+        if (
+            startMinute in MINUTES_OF_DAY && endMinute in MINUTES_OF_DAY && startMinute != endMinute
+        ) {
+          QuietHours(startMinute, endMinute)
+        } else {
+          null
+        }
   }
 }

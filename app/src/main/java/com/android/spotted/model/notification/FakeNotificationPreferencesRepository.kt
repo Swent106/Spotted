@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.update
 /**
  * In-memory [NotificationPreferencesRepository]. A user who never saved preferences gets the
  * defaults, like in Firestore. [observePreferences] is live: saving emits again.
+ *
+ * Simplified: it has no profiles, so unlike Firestore, reading or saving for a uid without one
+ * succeeds. Use [failure] to test errors.
  */
 class FakeNotificationPreferencesRepository(
     initial: Map<String, NotificationPreferences> = emptyMap(),
@@ -19,6 +22,7 @@ class FakeNotificationPreferencesRepository(
   /** When set, every call fails with it. */
   var failure: Throwable? = null
 
+  /** How many times [savePreferences] was called, failed calls included. */
   var saveCalls: Int = 0
     private set
 
