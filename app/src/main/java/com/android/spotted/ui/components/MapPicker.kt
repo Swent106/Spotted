@@ -52,6 +52,7 @@ import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.io.File
 import kotlin.math.log2
+import kotlin.math.round
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -162,7 +163,7 @@ private fun FullScreenMap(
       PinMap(
           location,
           radiusKm,
-          zoomFor(radiusKm) + FULL_SCREEN_ZOOM_IN,
+          fullScreenZoomFor(radiusKm),
           onTap = onLocationChange,
           Modifier.fillMaxSize(),
       )
@@ -291,8 +292,12 @@ internal const val MIN_MAP_ZOOM = 3.0
 /** Zoom level that fits a circle of [radiusKm] in a small map; one level per doubling. */
 internal fun zoomFor(radiusKm: Int): Float = (12.0 - log2(radiusKm.toDouble())).toFloat()
 
-/** Levels closer on the full-screen map, so the circle fills about half its width (Figma 04b). */
-private const val FULL_SCREEN_ZOOM_IN = 1.5f
+/**
+ * Zoom level of the full-screen map: 1.5 levels closer than [zoomFor], so the circle fills about
+ * half its width (Figma 04b), rounded to a whole level because osmdroid stretches the tiles of the
+ * level below for the fraction (11.9 drew level 11 at x1.9, blurry).
+ */
+internal fun fullScreenZoomFor(radiusKm: Int): Float = round(zoomFor(radiusKm) + 1.5f)
 
 private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
 
