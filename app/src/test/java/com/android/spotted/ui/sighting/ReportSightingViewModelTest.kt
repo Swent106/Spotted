@@ -124,6 +124,9 @@ class ReportSightingViewModelTest {
           override fun observeSightingsForAlert(alertId: String) =
               flowOf(Result.success(emptyList<Sighting>()))
 
+          override fun observeSightingsByReporter(reporterId: String) =
+              flowOf(Result.success(emptyList<Sighting>()))
+
           override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
               Result.success(Unit)
         }
@@ -425,6 +428,9 @@ class ReportSightingViewModelTest {
               Result.success(emptyList())
 
           override fun observeSightingsForAlert(alertId: String) =
+              flowOf(Result.success(emptyList<Sighting>()))
+
+          override fun observeSightingsByReporter(reporterId: String) =
               flowOf(Result.success(emptyList<Sighting>()))
 
           override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =

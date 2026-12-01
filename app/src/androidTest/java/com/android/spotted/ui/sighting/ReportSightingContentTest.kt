@@ -437,6 +437,9 @@ class ReportSightingContentTest {
           override fun observeSightingsForAlert(alertId: String) =
               flowOf(Result.success(emptyList<Sighting>()))
 
+          override fun observeSightingsByReporter(reporterId: String) =
+              flowOf(Result.success(emptyList<Sighting>()))
+
           override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
               Result.success(Unit)
         }
@@ -687,6 +690,9 @@ class ReportSightingContentTest {
 
     override fun observeSightingsForAlert(alertId: String) =
         flowOf(Result.success(sightings.filter { it.alertId == alertId }))
+
+    override fun observeSightingsByReporter(reporterId: String) =
+        flowOf(Result.success(sightings.filter { it.reporterId == reporterId }))
 
     override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
         Result.success(Unit)

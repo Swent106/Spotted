@@ -25,6 +25,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -314,6 +316,97 @@ class SightingRepositoryFirestoreTest {
       repository.observeSightingsForAlert(alertId).first { it.getOrNull() == listOf(after, before) }
 
       assertEquals(receivedBeforeCancel, received.toList())
+    }
+  }
+
+  @Test
+  fun observeSightingsByReporter_emitsMineNewestFirst_withAndWithoutAlert_thenEveryChange() =
+      runTest {
+        val alertId = seedAlertBypassingRules(ownerId = ALERT_OWNER)
+        val older =
+            sighting(id = "b-${repository.getNewId()}", alertId = alertId, seenAtMillis = 1_000L)
+        val sameTimeNoAlert =
+            sighting(id = "a-${repository.getNewId()}", alertId = null, seenAtMillis = 1_000L)
+        val newer = sighting(id = repository.getNewId(), alertId = null, seenAtMillis = 3_000L)
+        val otherReporter =
+            sighting(id = repository.getNewId(), reporterId = OTHER_REPORTER, alertId = alertId)
+        repository.reportSighting(older).getOrThrow()
+        repository.reportSighting(sameTimeNoAlert).getOrThrow()
+        seedBypassingRules(otherReporter)
+
+        inRealTime {
+          val updates = repository.observeSightingsByReporter(currentUserId()).produceIn(this)
+
+          updates.awaitSightings(listOf(sameTimeNoAlert, older))
+          repository.reportSighting(newer).getOrThrow()
+          updates.awaitSightings(listOf(newer, sameTimeNoAlert, older))
+          // The alert owner (not the test user) dismisses it: the reporter's list shows it too.
+          // HttpURLConnection has no PATCH, so the admin rewrites it with the new status.
+          emulatorRequest(method = "DELETE", path = "sightings/${older.id}")
+          seedBypassingRules(older.copy(status = SightingStatus.DISMISSED))
+          updates.awaitSightings(
+              listOf(newer, sameTimeNoAlert, older.copy(status = SightingStatus.DISMISSED))
+          )
+
+          updates.cancel()
+        }
+      }
+
+  @Test
+  fun observeSightingsByReporter_keepsEachStatus() = runTest {
+    val mine =
+        SightingStatus.entries.mapIndexed { index, status ->
+          sighting(id = repository.getNewId(), seenAtMillis = index.toLong())
+              .copy(status = status)
+              .also { seedBypassingRules(it) }
+        }
+
+    inRealTime {
+      val loaded = repository.observeSightingsByReporter(currentUserId()).first().getOrThrow()
+      assertEquals(mine.reversed(), loaded)
+    }
+  }
+
+  @Test
+  fun observeSightingsByReporter_whenNone_emitsEmptyList() = runTest {
+    inRealTime {
+      val firstEmission = repository.observeSightingsByReporter(currentUserId()).first()
+      assertEquals(emptyList<Sighting>(), firstEmission.getOrThrow())
+    }
+  }
+
+  @Test
+  fun observeSightingsByReporter_skipsInvalidSightings() = runTest {
+    val valid = sighting(id = repository.getNewId(), seenAtMillis = 1_000L)
+    repository.reportSighting(valid).getOrThrow()
+    val invalidId = repository.getNewId()
+    insertedSightingIds += invalidId
+    // The rules reject unknown species, so the old or broken document is written as an admin
+    seedSightingBypassingRules(invalidId, repository.getNewId(), species = "PARROT")
+
+    inRealTime {
+      val loaded = repository.observeSightingsByReporter(currentUserId()).first().getOrThrow()
+      assertEquals(listOf(valid), loaded)
+    }
+  }
+
+  @Test
+  fun observeSightingsByReporter_forAnotherUser_endsWithFailure_withoutTheirSightings() = runTest {
+    seedBypassingRules(sighting(id = repository.getNewId(), reporterId = OTHER_REPORTER))
+
+    inRealTime {
+      // The SDK may first emit what its local cache has (nothing here) before the server refuses
+      val emissions =
+          repository
+              .observeSightingsByReporter(OTHER_REPORTER)
+              .transformWhile { result ->
+                emit(result)
+                result.isSuccess
+              }
+              .toList()
+
+      assertTrue(emissions.last().isFailure)
+      assertTrue(emissions.dropLast(1).all { it.getOrThrow().isEmpty() })
     }
   }
 

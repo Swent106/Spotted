@@ -50,23 +50,27 @@ class SightingRepositoryFirestore(
       }
 
   override fun observeSightingsForAlert(alertId: String): Flow<Result<List<Sighting>>> =
-      callbackFlow {
-        // Firestore calls the listener with the current sightings, then after every change.
-        // It runs on a background thread, so parsing the documents never blocks the UI.
-        val registration =
-            alertSightingsQuery(alertId).addSnapshotListener(Dispatchers.Default.asExecutor()) {
-                snapshots,
-                error ->
-              if (error != null) {
-                trySend(Result.failure(error))
-                close()
-              } else if (snapshots != null) {
-                trySend(Result.success(snapshots.toSightings()))
-              }
-            }
-        // Runs when the collector is cancelled, so the listener does not leak
-        awaitClose { registration.remove() }
-      }
+      observe(alertSightingsQuery(alertId))
+
+  override fun observeSightingsByReporter(reporterId: String): Flow<Result<List<Sighting>>> =
+      observe(newestFirst(sightings.whereEqualTo(REPORTER_ID_FIELD, reporterId)))
+
+  /** Emits the sightings of [query] right away, then after every change. */
+  private fun observe(query: Query): Flow<Result<List<Sighting>>> = callbackFlow {
+    // Firestore calls the listener with the current sightings, then after every change.
+    // It runs on a background thread, so parsing the documents never blocks the UI.
+    val registration =
+        query.addSnapshotListener(Dispatchers.Default.asExecutor()) { snapshots, error ->
+          if (error != null) {
+            trySend(Result.failure(error))
+            close()
+          } else if (snapshots != null) {
+            trySend(Result.success(snapshots.toSightings()))
+          }
+        }
+    // Runs when the collector is cancelled, so the listener does not leak
+    awaitClose { registration.remove() }
+  }
       // Each emission is the full list, so a slow collector only needs the latest one
       .conflate()
 
@@ -88,14 +92,16 @@ class SightingRepositoryFirestore(
     }
   }
 
-  /**
-   * Sightings of [alertId], most recent first. Firestore sorts before the limit, so the
-   * [MAX_RESULTS] most recent sightings are kept. The rules only allow listing with a limit of at
-   * most [MAX_RESULTS], and this query needs the composite index in firebase/firestore.indexes.json
-   */
   private fun alertSightingsQuery(alertId: String): Query =
-      sightings
-          .whereEqualTo("alertId", alertId)
+      newestFirst(sightings.whereEqualTo(ALERT_ID_FIELD, alertId))
+
+  /**
+   * The [MAX_RESULTS] most recently seen sightings of [query] (Firestore sorts before the limit),
+   * ties broken by id. The rules only allow listing with a limit of at most [MAX_RESULTS], and each
+   * filter needs its composite index in firebase/firestore.indexes.json
+   */
+  private fun newestFirst(query: Query): Query =
+      query
           .orderBy("seenAtMillis", Query.Direction.DESCENDING)
           .orderBy(FieldPath.documentId())
           .limit(MAX_RESULTS)
@@ -212,6 +218,8 @@ class SightingRepositoryFirestore(
     const val SIGHTINGS_COLLECTION = "sightings"
     const val MAX_RESULTS = 100L
     const val STATUS_FIELD = "status"
+    const val ALERT_ID_FIELD = "alertId"
+    const val REPORTER_ID_FIELD = "reporterId"
     const val CONFIRM_HERE_REFUSED =
         "Confirm a sighting with TrustRepository.confirmSighting, which also updates its " +
             "reporter's trust score"
