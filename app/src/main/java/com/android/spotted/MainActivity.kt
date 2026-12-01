@@ -9,7 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,14 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.Coil
 import coil.ImageLoader
@@ -45,6 +51,7 @@ import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import com.android.spotted.ui.authentification.SignInScreen
+import com.android.spotted.ui.components.OfflineBanner
 import com.android.spotted.ui.components.RequestNotificationPermissionOnce
 import com.android.spotted.ui.components.isResumed
 import com.android.spotted.ui.components.popBackStackSafely
@@ -236,10 +243,20 @@ fun SpottedApp(
   StartRouting(destination, navController)
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
+  Box(modifier.fillMaxSize()) {
+    AppNavHost(navController)
+    // Drawn above the screens, so it shows on all of them without each one adding it
+    AppOfflineBanner(state.isOnline, navController)
+  }
+}
+
+/** Every screen of the app, starting from Sign in. */
+@Composable
+private fun AppNavHost(navController: NavHostController) {
   NavHost(
       navController = navController,
       startDestination = Route.SIGNIN,
-      modifier = modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize(),
   ) {
     composable(Route.SIGNIN) {
       // No navigation here: once signed in, MainViewModel picks Home or Personal info depending
@@ -252,6 +269,39 @@ fun SpottedApp(
     }
     addPetsDestination(navController)
     homeDestinations(navController)
+  }
+}
+
+/**
+ * Screens that already show their own offline banner (#434): Home warns that its alerts are the
+ * saved ones and offers Retry, Report sighting that the sighting is kept on the phone. The app-wide
+ * banner is hidden there, so the user never sees two.
+ */
+private val ROUTES_WITH_OWN_OFFLINE_BANNER =
+    setOf(Route.HOME, Route.REPORT_SIGHTING, Route.NEW_SIGHTING)
+
+/** Sign in and onboarding: there is no saved data to show yet, so no "showing saved data". */
+private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Route.ADD_PETS)
+
+/**
+ * Whether the app-wide offline banner shows on the screen at [route]: only offline, never before
+ * the first screen is open, and never where the screen has its own banner or no saved data.
+ */
+fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
+    !isOnline &&
+        route != null &&
+        route !in ROUTES_WITH_OWN_OFFLINE_BANNER &&
+        route !in ROUTES_BEFORE_SIGN_IN
+
+/**
+ * The app-wide [OfflineBanner] (Figma 14b) over the current screen of [navController], when
+ * [showsAppOfflineBanner] says so. It sits just under the screens' top bar, as in the Figma.
+ */
+@Composable
+fun AppOfflineBanner(isOnline: Boolean, navController: NavController) {
+  val route = navController.currentBackStackEntryAsState().value?.destination?.route
+  if (showsAppOfflineBanner(isOnline, route)) {
+    OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 82.dp, end = 20.dp))
   }
 }
 
