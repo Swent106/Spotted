@@ -130,56 +130,19 @@ class EditPetViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
         assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
-        assertNull(state.limitError)
         assertTrue(state.canSave)
       }
 
   @Test
-  fun loadPet_savedOverANameLimit_blocksSavingAndSaysWhy_untilShortened() =
-      runTest(testDispatcher) {
-        // Saved before the limits: it is shown as it is, not cut without the owner knowing
-        val longName = "n".repeat(Pet.MAX_NAME_LENGTH + 1)
-        val viewModel = loadedViewModel(pet().copy(name = longName))
-
-        val loaded = viewModel.uiState.value
-        assertEquals(longName, loaded.name)
-        assertEquals(
-            PetLimitError(R.string.pet_name_too_long, Pet.MAX_NAME_LENGTH),
-            loaded.limitError,
-        )
-        assertFalse(loaded.canSave)
-
-        viewModel.save()
-        advanceUntilIdle()
-        assertEquals(longName, localPetRepository.getPet("pet-1").getOrThrow().name)
-
-        viewModel.onNameChanged("Buddy")
-        assertNull(viewModel.uiState.value.limitError)
-        assertTrue(viewModel.uiState.value.canSave)
-      }
-
-  @Test
-  fun limitError_namesEachLimit_andTheExactLimitsAreAccepted() {
+  fun tooManyAllergies_blocksSaving_butTheExactLimitIsAccepted() {
     val form = EditPetUiState(name = "Milo", species = Species.DOG, isLoading = false)
-    val atLimits =
-        form.copy(
-            name = "n".repeat(Pet.MAX_NAME_LENGTH),
-            description = "d".repeat(Pet.MAX_NOTE_LENGTH),
-            allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" },
-        )
+    val atLimit = form.copy(allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" })
+    val overLimit = form.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
 
-    assertNull(atLimits.limitError)
-    assertTrue(atLimits.canSave)
-    assertEquals(
-        PetLimitError(R.string.pet_description_too_long, Pet.MAX_NOTE_LENGTH),
-        form.copy(description = "d".repeat(Pet.MAX_NOTE_LENGTH + 1)).limitError,
-    )
-    assertEquals(
-        PetLimitError(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
-        form.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }).limitError,
-    )
-    // Spaces around the name are not saved, so they don't count
-    assertNull(form.copy(name = " " + "n".repeat(Pet.MAX_NAME_LENGTH) + " ").limitError)
+    assertFalse(atLimit.tooManyAllergies)
+    assertTrue(atLimit.canSave)
+    assertTrue(overLimit.tooManyAllergies)
+    assertFalse(overLimit.canSave)
   }
 
   @Test
@@ -189,10 +152,7 @@ class EditPetViewModelTest {
 
         viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
 
-        assertEquals(
-            PetLimitError(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
-            viewModel.uiState.value.limitError,
-        )
+        assertTrue(viewModel.uiState.value.tooManyAllergies)
         assertFalse(viewModel.uiState.value.canSave)
       }
 

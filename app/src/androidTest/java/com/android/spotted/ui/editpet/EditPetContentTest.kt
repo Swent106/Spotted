@@ -227,25 +227,21 @@ class EditPetContentTest {
   }
 
   @Test
-  fun aNameOverTheLimit_saysWhyAndDisablesSave() {
-    // A pet saved before the limit (#533): typing is cut, so only loading can show it
-    val longName = "n".repeat(Pet.MAX_NAME_LENGTH + 1)
-    setContent(filled.copy(name = longName))
+  fun tooManyAllergies_saysWhyAndDisablesSave() {
+    // The name and description are cut while typing (#533), the allergies are not
+    setContent(filled.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }))
 
     composeTestRule
-        .onNodeWithTag(counterTag(EditPetScreenTestTags.NAME_FIELD))
-        .assertTextEquals("${longName.length}/${Pet.MAX_NAME_LENGTH}")
-    composeTestRule
-        .onNodeWithTag(EditPetScreenTestTags.LIMIT_ERROR)
-        .assertTextEquals("The name is too long: ${Pet.MAX_NAME_LENGTH} characters at most")
+        .onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR)
+        .assertTextEquals("Too many allergies: ${Pet.MAX_ALLERGIES} at most")
     composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
   }
 
   @Test
-  fun withinTheLimits_noLimitErrorIsShown() {
+  fun withinTheLimits_noAllergiesErrorIsShown() {
     setContent(filled)
 
-    composeTestRule.onNodeWithTag(EditPetScreenTestTags.LIMIT_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(counterTag(EditPetScreenTestTags.DESCRIPTION_FIELD))
         .performScrollTo()

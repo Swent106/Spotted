@@ -43,10 +43,7 @@ class EditPetViewModel(
     loadPet()
   }
 
-  /**
-   * Longer input is cut, so the saved pet always fits the Firestore rules and can be published. A
-   * pet saved before the limit may still be longer: [EditPetUiState.limitError] then blocks saving.
-   */
+  /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
     _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }

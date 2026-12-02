@@ -103,8 +103,6 @@ internal val fieldPlaceholderStyle: TextStyle
   @Composable get() = jakarta(14, 18f, 500, SpottedTheme.colors.textLabel)
 private val fieldCounterStyle: TextStyle
   @Composable get() = jakarta(11, 15f, 600, SpottedTheme.colors.textLabel)
-private val fieldCounterOverStyle: TextStyle
-  @Composable get() = jakarta(11, 15f, 700, SpottedTheme.colors.error)
 
 /**
  * Stateless "Add your pet" screen (Figma "03 · Add a pet").
@@ -358,8 +356,7 @@ internal fun FormChip(
 
 /**
  * A text field of the pet forms. With a [maxLength], a counter ("12/100") under it, tagged
- * [counterTag], shows how much is left, in red if the text is over the limit (a pet saved before
- * the limit). Cutting the text is up to the ViewModel.
+ * [counterTag], shows how much is left. Cutting the text is up to the ViewModel.
  */
 @Composable
 internal fun FormField(
@@ -381,7 +378,7 @@ internal fun FormField(
     if (maxLength != null) {
       Text(
           stringResource(R.string.pet_field_counter, value.length, maxLength),
-          style = if (value.length > maxLength) fieldCounterOverStyle else fieldCounterStyle,
+          style = fieldCounterStyle,
           modifier = Modifier.padding(top = 4.dp, end = 4.dp).testTag(counterTag(testTag)),
       )
     }

@@ -64,7 +64,7 @@ object EditPetScreenTestTags {
   const val DESCRIPTION_FIELD = "editPet_descriptionField"
   const val ALLERGIES_FIELD = "editPet_allergiesField"
   const val ERROR = "editPet_error"
-  const val LIMIT_ERROR = "editPet_limitError"
+  const val ALLERGIES_ERROR = "editPet_allergiesError"
   const val SAVE_BUTTON = "editPet_saveButton"
   /** Prefix of the [PetDetailsSectionTestTags] of this screen. */
   const val DETAILS = "editPet"
@@ -287,12 +287,12 @@ private fun EditPetForm(
       )
     }
     Spacer(Modifier.height(12.dp))
-    // Why Save is disabled when the pet is over a limit (#533)
-    state.limitError?.let {
+    // Why Save is disabled with too many allergies (#533)
+    if (state.tooManyAllergies) {
       ErrorText(
-          stringResource(it.messageRes, it.limit),
+          stringResource(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
           Modifier.padding(bottom = 8.dp),
-          EditPetScreenTestTags.LIMIT_ERROR,
+          EditPetScreenTestTags.ALLERGIES_ERROR,
       )
     }
     state.errorMessage?.let { ErrorText(stringResource(it), Modifier.padding(bottom = 8.dp)) }

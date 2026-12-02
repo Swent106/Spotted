@@ -285,7 +285,8 @@ describe("Firestore security rules", () => {
     const db = firestoreForUser("owner-1");
 
     await assertFails(setDoc(doc(db, "pets", "pet-new"), { ownerId: "owner-1" }));
-    for (const name of ["", "x".repeat(101), 42, null]) {
+    // ["x"] has a size, so only the `is string` check refuses it
+    for (const name of ["", "x".repeat(101), 42, null, ["x"]]) {
       await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
       await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
     }
@@ -298,7 +299,7 @@ describe("Firestore security rules", () => {
 
     await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ note: "" })));
     await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { note: "x".repeat(500) }));
-    for (const note of ["x".repeat(501), 42]) {
+    for (const note of ["x".repeat(501), 42, ["x"]]) {
       await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ note })));
       await assertFails(updateDoc(doc(db, "pets", "pet-1"), { note }));
     }
