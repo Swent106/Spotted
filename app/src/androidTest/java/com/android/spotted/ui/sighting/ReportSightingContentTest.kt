@@ -70,8 +70,12 @@ class ReportSightingContentTest {
     composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION)
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
@@ -110,9 +114,10 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.NO_NEARBY_MATCHES)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("No missing pet matches nearby")
-    composeTestRule.onNodeWithText("No matching alert").assertIsDisplayed()
+    composeTestRule.onNodeWithText("No matching alert").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -387,6 +392,7 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
         .assertIsDisplayed()
   }
 
@@ -429,10 +435,14 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
         .performClick()
     assertEquals("alert_1", alertSelected)
 
-    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).performClick()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION)
+        .performScrollTo()
+        .performClick()
     assertTrue(noMatchClicked)
 
     composeTestRule
