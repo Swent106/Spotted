@@ -54,6 +54,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.Location
+import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
@@ -87,6 +89,7 @@ fun ReportSightingContent(
     state: ReportSightingUiState,
     onPhotoSelected: (Uri?) -> Unit = {},
     onLocationClick: () -> Unit = {},
+    onLocationSelected: (Location) -> Unit = {},
     onAlertSelected: (String) -> Unit = {},
     onNoMatchSelected: () -> Unit = {},
     onDirectionSelected: (Double?) -> Unit = {},
@@ -258,6 +261,14 @@ fun ReportSightingContent(
           )
         }
       }
+
+      MapPicker(
+          location = state.location,
+          radiusKm = null,
+          onLocationChange = onLocationSelected,
+          modifier = Modifier.fillMaxWidth().height(200.dp),
+          hint = "Tap the map to place or adjust the pin",
+      )
 
       Text(
           "WHICH PET DID YOU SEE?",
@@ -632,6 +643,7 @@ fun ReportSightingScreen(
       onLocationClick = {
         permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
       },
+      onLocationSelected = viewModel::setLocation,
       onAlertSelected = viewModel::selectAlert,
       onNoMatchSelected = viewModel::selectNoMatchingAlert,
       onDirectionSelected = { degrees -> viewModel.setDirection(degrees?.roundToInt()) },

@@ -53,20 +53,20 @@ object MapPickerTestTags {
 val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
 
 /**
- * Reusable OpenStreetMap map on which the user places a pin by tapping, with a circle of [radiusKm]
- * around it. No API key is needed.
+ * Reusable OpenStreetMap map on which the user places a pin by tapping, optionally with a circle of
+ * [radiusKm] around it. No API key is needed.
  *
  * Stateless: the chosen [location] comes from the caller, and each tap is reported through
- * [onLocationChange]. Used by Personal info (home location) and meant for Report missing (last
- * known location of the pet). The caller sets the size through [modifier].
+ * [onLocationChange]. Used by Personal info, Report missing, and sighting reports. The caller sets
+ * the size through [modifier].
  *
  * @param hint shown while no location is chosen.
- * @param radiusLabel shown once a location is chosen, built from [radiusKm].
+ * @param radiusLabel shown once a location is chosen and [radiusKm] is set.
  */
 @Composable
 fun MapPicker(
     location: Location?,
-    radiusKm: Int,
+    radiusKm: Int?,
     onLocationChange: (Location) -> Unit,
     modifier: Modifier = Modifier,
     hint: String = "Tap the map to place a pin",
@@ -86,7 +86,7 @@ fun MapPicker(
   // on other recompositions, so the user's panning is not undone.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
   LaunchedEffect(center, radiusKm) {
-    mapView.controller.setZoom(zoomFor(radiusKm).toDouble())
+    mapView.controller.setZoom(radiusKm?.let { zoomFor(it).toDouble() } ?: PIN_PICKER_ZOOM)
     mapView.controller.setCenter(center)
   }
 
@@ -104,7 +104,7 @@ fun MapPicker(
         update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
     )
     val (text, tag) =
-        if (location == null) hint to MapPickerTestTags.HINT
+        if (location == null || radiusKm == null) hint to MapPickerTestTags.HINT
         else radiusLabel(radiusKm) to MapPickerTestTags.RADIUS_LABEL
     Text(
         text,
@@ -128,6 +128,7 @@ fun MapPicker(
 }
 
 private const val METERS_PER_KM = 1000.0
+private const val PIN_PICKER_ZOOM = 15.0
 
 /** Vertical position of the pin's tip in `ic_map_pin`, as a fraction of its height (22 / 24). */
 internal const val PIN_TIP_Y = 22f / 24f
@@ -183,16 +184,19 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
  * Replaces the pin and the radius circle. They are drawn below the tap overlay, so tapping inside
  * the circle still moves the pin.
  */
-private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Color) {
+private fun MapView.showPin(position: GeoPoint?, radiusKm: Int?, circleColor: Color) {
   overlays.removeAll { it is Marker || it is Polygon }
   if (position != null) {
-    val circle =
-        Polygon(this).apply {
-          points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
-          fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
-          outlinePaint.color = circleColor.toArgb()
-          outlinePaint.strokeWidth = 4f
-        }
+    if (radiusKm != null) {
+      val circle =
+          Polygon(this).apply {
+            points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
+            fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
+            outlinePaint.color = circleColor.toArgb()
+            outlinePaint.strokeWidth = 4f
+          }
+      overlays.add(0, circle)
+    }
     val pin =
         Marker(this).apply {
           this.position = position
@@ -200,8 +204,7 @@ private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Col
           setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
           infoWindow = null
         }
-    overlays.add(0, circle)
-    overlays.add(1, pin)
+    overlays.add(if (radiusKm == null) 0 else 1, pin)
   }
   invalidate()
 }
