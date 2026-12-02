@@ -27,6 +27,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.ui.components.PetDetailsChipsTestTags
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,6 +99,32 @@ class AlertDetailScreenTest {
     assertTrue(reportClicked)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
     assertTrue(shareClicked)
+  }
+
+  @Test
+  fun tappingTheLastSeenMap_opensTheLastKnownLocation() {
+    var opened: Location? = null
+    val alert =
+        Alert(
+            id = "alert-map",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5197, 6.6323),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = alert),
+          onOpenLocation = { opened = it },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo().performClick()
+
+    assertEquals(Location(46.5197, 6.6323), opened)
   }
 
   @Test
