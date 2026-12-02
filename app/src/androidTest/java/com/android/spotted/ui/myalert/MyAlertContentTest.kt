@@ -50,6 +50,9 @@ class MyAlertContentTest {
       onConfirm: (String) -> Unit = {},
       onDismiss: (String) -> Unit = {},
       onMarkFound: () -> Unit = {},
+      onThankHelpers: () -> Unit = {},
+      onHowFound: () -> Unit = {},
+      onSkipFoundNextSteps: () -> Unit = {},
       onBack: () -> Unit = {},
       onShare: () -> Unit = {},
   ) {
@@ -60,6 +63,9 @@ class MyAlertContentTest {
           onConfirm = onConfirm,
           onDismiss = onDismiss,
           onMarkFound = onMarkFound,
+          onThankHelpers = onThankHelpers,
+          onHowFound = onHowFound,
+          onSkipFoundNextSteps = onSkipFoundNextSteps,
           onShare = onShare,
           map = { markers, likelyArea, center, modifier ->
             drawnMarkers = markers
@@ -242,6 +248,53 @@ class MyAlertContentTest {
     setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT))
 
     node(MyAlertScreenTestTags.PET_HOME_BUTTON).performScrollTo().assertIsEnabled()
+  }
+
+  @Test
+  fun foundNextSteps_showsActionsAndSkip() {
+    var thankTapped = false
+    var howFoundTapped = false
+    var skipped = false
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            isClosed = true,
+            showFoundNextSteps = true,
+        ),
+        onThankHelpers = { thankTapped = true },
+        onHowFound = { howFoundTapped = true },
+        onSkipFoundNextSteps = { skipped = true },
+    )
+
+    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).performClick()
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).performClick()
+    node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
+
+    assertTrue(thankTapped)
+    assertTrue(howFoundTapped)
+    assertTrue(skipped)
+  }
+
+  @Test
+  fun foundNextSteps_longPetName_keepsTheFullNameVisible() {
+    val longName = "MiloTheExtraordinarilyLongAndLovelyHouseCat"
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT.copy(petName = longName),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    composeTestRule
+        .onNodeWithText("$longName is home! \uD83C\uDF89", useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("How was $longName found?", useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test

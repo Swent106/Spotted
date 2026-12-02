@@ -580,6 +580,7 @@ class MyAlertViewModelTest {
         assertEquals(NOW, viewModel.uiState.value.alert?.closedAtMillis)
         assertFalse(viewModel.uiState.value.isClosing)
         assertFalse(viewModel.uiState.value.canMarkFound)
+        assertTrue(viewModel.uiState.value.showFoundNextSteps)
       }
 
   @Test

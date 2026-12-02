@@ -2,6 +2,7 @@
 package com.android.spotted.ui.myalert
 
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -60,11 +61,19 @@ class MyAlertScreenTest {
   }
 
   @Test
-  fun petHome_closesTheAlert_andGoesBack() {
+  fun petHome_closesTheAlert_andShowsNextSteps() {
     viewModel.markFound()
     composeTestRule.waitForIdle()
 
     assertEquals(true, viewModel.uiState.value.isClosed)
+    assertEquals(0, backs)
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG, useUnmergedTree = true)
+        .assertIsDisplayed()
+
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SKIP, useUnmergedTree = true)
+        .performClick()
     assertEquals(1, backs)
   }
 
