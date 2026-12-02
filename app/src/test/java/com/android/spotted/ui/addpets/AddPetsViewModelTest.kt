@@ -190,6 +190,46 @@ class AddPetsViewModelTest {
     assertFalse(viewModel.uiState.value.canSave)
   }
 
+  // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
+  @Test
+  fun inputs_atThePetLimits_areKept() {
+    val name = "n".repeat(Pet.MAX_NAME_LENGTH)
+    val description = "d".repeat(Pet.MAX_NOTE_LENGTH)
+    val allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" }
+
+    viewModel.onNameChanged(name)
+    viewModel.onDescriptionChanged(description)
+    viewModel.onAllergiesChanged(allergies)
+
+    val state = viewModel.uiState.value
+    assertEquals(name, state.name)
+    assertEquals(description, state.description)
+    assertEquals(allergies, state.allergies)
+  }
+
+  @Test
+  fun inputs_overThePetLimits_areCut() {
+    viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH) + "extra")
+    viewModel.onDescriptionChanged("d".repeat(Pet.MAX_NOTE_LENGTH) + "extra")
+    viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+    val state = viewModel.uiState.value
+    assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
+    assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
+    assertEquals(List(Pet.MAX_ALLERGIES) { "allergy $it" }, state.allergies)
+  }
+
+  @Test
+  fun savePet_withAPastedNameOverTheLimit_savesItCut() =
+      runTest(testDispatcher) {
+        fillForm("n".repeat(Pet.MAX_NAME_LENGTH + 20), Species.DOG)
+
+        viewModel.savePet()
+        advanceUntilIdle()
+
+        assertEquals(listOf("n".repeat(Pet.MAX_NAME_LENGTH)), savedPets().map { it.name })
+      }
+
   @Test
   fun canSave_isFalseWithoutSpecies() {
     viewModel.onNameChanged("Rex")

@@ -269,6 +269,54 @@ describe("Firestore security rules", () => {
     }
   });
 
+  // Limits (#533): the same as on the alert that copies the pet, so publishing it can't fail
+  const allergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("limits: a name of 1 to 100 characters is accepted on create and update", async () => {
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-1"), petWith({ name: "x".repeat(100) })));
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ name: "x" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-2"), { name: "y".repeat(100) }));
+  });
+
+  it("limits: a missing, empty, too long or non-string name is denied on create and update", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(setDoc(doc(db, "pets", "pet-new"), { ownerId: "owner-1" }));
+    // ["x"] has a size, so only the `is string` check refuses it
+    for (const name of ["", "x".repeat(101), 42, null, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    }
+    await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name: deleteField() }));
+  });
+
+  it("limits: a note of up to 500 characters is accepted, a longer one is denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ note: "" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { note: "x".repeat(500) }));
+    for (const note of ["x".repeat(501), 42, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ note })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { note }));
+    }
+  });
+
+  it("limits: up to 50 allergies are accepted, more are denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ allergies: [] })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { allergies: allergyList(50) }));
+    for (const allergies of [allergyList(51), "Chicken"]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies }));
+    }
+  });
+
   const deleteCases = [
     { who: "owner", userId: "owner-1", allowed: true },
     { who: "another user", userId: "owner-2", allowed: false },
@@ -1141,6 +1189,20 @@ describe("Firestore alert access rules", () => {
       await assertSucceeds(publish(`alert-size-${petSize}`, `pet-size-${petSize}`, { petSize }));
     }
     await assertSucceeds(publish("alert-no-year", "pet-no-year", { petBirthYear: null }));
+  });
+
+  // Limits (#533): a pet the pet rules accept can always be published
+  const petAllergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("pet limits: a name of 100 characters and 50 allergies are accepted when publishing", async () => {
+    await assertSucceeds(
+      publish("alert-long", "pet-long", { petName: "x".repeat(100), petAllergies: petAllergyList(50) }),
+    );
+  });
+
+  it("pet limits: a longer name or more allergies are denied when publishing", async () => {
+    await assertFails(publish("alert-name", "pet-name", { petName: "x".repeat(101) }));
+    await assertFails(publish("alert-allergies", "pet-allergies", { petAllergies: petAllergyList(51) }));
   });
 
   it("pet details: unknown values or a future birth year are denied", async () => {

@@ -4,6 +4,7 @@ package com.android.spotted.ui.editpet
 
 import androidx.annotation.StringRes
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 
@@ -37,5 +38,13 @@ data class EditPetUiState(
             !deleted &&
             name.isNotBlank() &&
             species != null &&
-            birthYearError == null
+            birthYearError == null &&
+            !tooManyAllergies
+
+  /**
+   * More allergies than [Pet.MAX_ALLERGIES], which the Firestore rules refuse. The name and
+   * description are cut while typing, but the allergies are not, so the owner must remove some.
+   */
+  val tooManyAllergies: Boolean
+    get() = allergies.size > Pet.MAX_ALLERGIES
 }

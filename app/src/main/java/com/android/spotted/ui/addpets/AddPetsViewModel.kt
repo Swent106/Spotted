@@ -44,8 +44,9 @@ class AddPetsViewModel(
   private val _uiState = MutableStateFlow(AddPetsUiState())
   val uiState: StateFlow<AddPetsUiState> = _uiState.asStateFlow()
 
+  /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name, errorMessage = null) }
+    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
   /** A breed picked for the previous species is cleared, so a dog breed is never saved on a cat. */
@@ -73,12 +74,16 @@ class AddPetsViewModel(
     }
   }
 
+  /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
-    _uiState.update { it.copy(description = description, errorMessage = null) }
+    _uiState.update {
+      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+    }
   }
 
+  /** Only the first [Pet.MAX_ALLERGIES] are kept. */
   fun onAllergiesChanged(allergies: List<String>) {
-    _uiState.update { it.copy(allergies = allergies, errorMessage = null) }
+    _uiState.update { it.copy(allergies = allergies.take(Pet.MAX_ALLERGIES), errorMessage = null) }
   }
 
   /**
