@@ -25,7 +25,7 @@ internal data class AlertDto(
     val status: String = AlertStatus.OPEN.name,
     val petName: String = "",
     val petSpecies: String = Species.DOG.name,
-    val petPhotoUrl: String? = null,
+    val petPhotoUrls: List<String> = emptyList(),
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: List<String> = emptyList(),
     val lastSeenAtMillis: Long? = null,
@@ -54,7 +54,7 @@ internal data class AlertDto(
         status = alertStatus,
         petName = petName,
         petSpecies = species,
-        petPhotoUrl = petPhotoUrl,
+        petPhotoUrls = petPhotoUrls,
         petAllergies = petAllergies,
         petBehaviors =
             petBehaviors
@@ -88,7 +88,7 @@ internal fun Alert.toDto() =
         status = status.name,
         petName = petName,
         petSpecies = petSpecies.name,
-        petPhotoUrl = petPhotoUrl,
+        petPhotoUrls = petPhotoUrls,
         petAllergies = petAllergies,
         petBehaviors = petBehaviors.map { it.name },
         lastSeenAtMillis = lastSeenAtMillis,

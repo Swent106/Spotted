@@ -27,6 +27,25 @@ const {
   writeBatch,
 } = require("firebase/firestore");
 
+const photoUrls = (count) => Array.from({ length: count }, (_, i) => `firestore://photos/pet-1_${i}`);
+
+/** Photo lists refused on pets and alerts; a bad URL is tried at each of the 5 positions. */
+const INVALID_PHOTO_LISTS = [
+  { what: "6 photos", value: photoUrls(6) },
+  { what: "a string instead of a list", value: "firestore://photos/pet-1" },
+  { what: "null", value: null },
+  ...[0, 1, 2, 3, 4].flatMap((position) =>
+    [
+      { what: "a number", url: 42 },
+      { what: "an empty URL", url: "" },
+      { what: "a URL over 2048 characters", url: "x".repeat(2049) },
+    ].map(({ what, url }) => ({
+      what: `${what} at position ${position}`,
+      value: photoUrls(5).with(position, url),
+    })),
+  ),
+];
+
 describe("Firestore security rules", () => {
   let testEnvironment;
 
@@ -267,6 +286,34 @@ describe("Firestore security rules", () => {
     for (const breedId of ["", "x".repeat(101), 42]) {
       await assertFails(setDoc(doc(db, "pets", "pet-1"), petWith({ breedId })));
     }
+  });
+
+  it("photos: 0 to 5 photos are accepted on create and update", async () => {
+    const db = firestoreForUser("owner-1");
+    for (const count of [0, 1, 5]) {
+      const pet = doc(db, "pets", `pet-${count}`);
+      await assertSucceeds(setDoc(pet, petWith({ photoUrls: photoUrls(count) })));
+      await assertSucceeds(updateDoc(pet, { photoUrls: photoUrls(count) }));
+    }
+    const longestUrl = petWith({ photoUrls: ["x".repeat(2048)] });
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-long"), longestUrl));
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: ${what} is denied on create and update`, async () => {
+      await seedPet("pet-1", "owner-1");
+      const db = firestoreForUser("owner-1");
+
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ photoUrls: value })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { photoUrls: value }));
+    });
+  }
+
+  it("photos: another user is denied changing them", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-2");
+
+    await assertFails(updateDoc(doc(db, "pets", "pet-1"), { photoUrls: photoUrls(1) }));
   });
 
   const deleteCases = [
@@ -809,6 +856,37 @@ describe("Firestore alert access rules", () => {
     batch.set(doc(db, "alerts", "alert-1"), alertData());
     batch.set(doc(db, "openPetAlerts", "pet-1"), { alertId: "alert-1", ownerId: "owner-1" });
     await assertSucceeds(batch.commit());
+  });
+
+  function publishAlert(overrides) {
+    const db = firestoreForUser("owner-1");
+    const batch = writeBatch(db);
+    batch.set(doc(db, "alerts", "alert-1"), alertData(overrides));
+    batch.set(doc(db, "openPetAlerts", "pet-1"), { alertId: "alert-1", ownerId: "owner-1" });
+    return batch.commit();
+  }
+
+  it("photos: an alert with 5 photos can be published, then closed", async () => {
+    await seedPet("pet-1", "owner-1");
+
+    await assertSucceeds(publishAlert({ petPhotoUrls: photoUrls(5) }));
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+    await assertSucceeds(updateDoc(alert, closing));
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: publishing an alert with ${what} is denied`, async () => {
+      await seedPet("pet-1", "owner-1");
+
+      await assertFails(publishAlert({ petPhotoUrls: value }));
+    });
+  }
+
+  it("photos: an alert stored with the old single photo can still be closed", async () => {
+    await seedAlert({ petPhotoUrl: "firestore://photos/pet-1" });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertSucceeds(updateDoc(alert, closing));
   });
 
   it("create: alert that is already closed is denied", async () => {

@@ -197,7 +197,7 @@ class AddPetsViewModel(
               name = state.name.trim(),
               species = species,
               breed = state.breed.trim(),
-              photoUrl = photoUrl,
+              photoUrls = listOfNotNull(photoUrl),
               allergies = state.allergies,
               behaviors = state.behaviors,
               note = state.description.trim(),

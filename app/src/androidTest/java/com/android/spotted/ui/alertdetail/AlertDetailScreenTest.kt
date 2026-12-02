@@ -3,6 +3,7 @@
 package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -14,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
@@ -50,7 +54,7 @@ class AlertDetailScreenTest {
             lostAtMillis = 1_700_000_000_000L,
             petName = "Luna",
             petSpecies = Species.CAT,
-            petPhotoUrl = "https://example.com/luna.jpg",
+            petPhotoUrls = listOf("https://example.com/luna.jpg"),
             petAllergies = listOf("chicken"),
             petBehaviors = Behavior.entries.toSet(),
         )
@@ -98,6 +102,56 @@ class AlertDetailScreenTest {
     assertTrue(reportClicked)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
     assertTrue(shareClicked)
+  }
+
+  private fun showAlertWithPhotos(vararg photoUrls: String) {
+    val alert =
+        Alert(
+            id = "alert-1",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5, 6.6),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+            petPhotoUrls = photoUrls.toList(),
+        )
+    composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
+  }
+
+  private fun photo(page: Int) =
+      composeTestRule.onNodeWithTag("${AlertDetailTestTags.PHOTO_PREFIX}$page")
+
+  @Test
+  fun photoSlider_swipeLeftThenRight_showsSecondPhotoThenFirst() {
+    showAlertWithPhotos("fake://1", "fake://2", "fake://3")
+    val slider = composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO)
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertIsDisplayed()
+    photo(0).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna, 1 of 3")
+
+    slider.performTouchInput { swipeLeft() }
+    photo(1).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna, 2 of 3")
+
+    slider.performTouchInput { swipeRight() }
+    photo(0).assertIsDisplayed()
+  }
+
+  @Test
+  fun photoSlider_singlePhoto_hidesDots() {
+    showAlertWithPhotos("fake://1")
+
+    photo(0).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna")
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertDoesNotExist()
+  }
+
+  @Test
+  fun photoSlider_noPhoto_showsPlaceholderOnly() {
+    showAlertWithPhotos()
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_PLACEHOLDER).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertDoesNotExist()
   }
 
   @Test

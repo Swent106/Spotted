@@ -264,7 +264,7 @@ class ReportMissingViewModelTest {
                 status = AlertStatus.OPEN,
                 petName = LUNA.name,
                 petSpecies = LUNA.species,
-                petPhotoUrl = LUNA.photoUrl,
+                petPhotoUrls = LUNA.photoUrls,
                 petAllergies = LUNA.allergies,
                 petBehaviors = LUNA.behaviors,
                 petBirthYear = LUNA.birthYear,
@@ -276,6 +276,19 @@ class ReportMissingViewModelTest {
         assertTrue(state.published)
         assertFalse(state.isPublishing)
         assertFalse(state.canPublish)
+      }
+
+  @Test
+  fun publish_petWithSeveralPhotos_copiesAllInOrder() =
+      runTest(testDispatcher) {
+        val photoUrls = listOf("fake://3", "fake://1", "fake://2")
+        val viewModel = loadedViewModel(LUNA.copy(photoUrls = photoUrls))
+        viewModel.setLocation(PARC_BERTRAND)
+
+        viewModel.publish()
+        advanceUntilIdle()
+
+        assertEquals(photoUrls, alertRepository.publishedAlerts.single().petPhotoUrls)
       }
 
   @Test
@@ -626,7 +639,7 @@ class ReportMissingViewModelTest {
             ownerId = OWNER_ID,
             name = "Luna",
             species = Species.CAT,
-            photoUrl = "https://example.com/luna.jpg",
+            photoUrls = listOf("https://example.com/luna.jpg"),
             allergies = listOf("chicken"),
             behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
             birthYear = 2019,

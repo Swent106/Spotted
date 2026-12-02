@@ -54,7 +54,8 @@ data class Pet(
     val name: String,
     val species: Species,
     val breed: String = "",
-    val photoUrl: String? = null, // optional
+    /** The photos, cover first; at most [MAX_PHOTOS]. */
+    val photoUrls: List<String> = emptyList(),
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
     val note: String = "", // free text
@@ -67,4 +68,13 @@ data class Pet(
     val size: PetSize = PetSize.UNKNOWN,
     val lifestyle: Lifestyle = Lifestyle.UNKNOWN,
     val microchipped: Microchipped = Microchipped.UNKNOWN,
-)
+) {
+  /** The cover photo, shown where there is room for only one; null without photos. */
+  val photoUrl: String?
+    get() = photoUrls.firstOrNull()
+
+  companion object {
+    /** Same as `maxPetPhotos()` in the Firestore rules; PetPhotosTest fails if the two differ. */
+    const val MAX_PHOTOS = 5
+  }
+}

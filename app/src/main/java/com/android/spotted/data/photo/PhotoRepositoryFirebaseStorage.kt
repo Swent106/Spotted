@@ -8,6 +8,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
 import com.google.firebase.storage.StorageMetadata
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,17 +21,22 @@ class PhotoRepositoryFirebaseStorage(
       ownerId: String,
       petId: String,
       localUri: String,
-  ): Result<String> = storageResult {
-    withContext(Dispatchers.IO) {
-      val photoRef = storage.reference.child(petPhotoPath(ownerId, petId))
-      val metadata = StorageMetadata.Builder().setContentType(PHOTO_CONTENT_TYPE).build()
-      Tasks.await(photoRef.putFile(Uri.parse(localUri), metadata))
-      Tasks.await(photoRef.downloadUrl).toString()
-    }
-  }
+  ): Result<String> = upload(petPhotoPath(ownerId, petId), localUri)
 
-  override suspend fun deletePetPhoto(ownerId: String, petId: String): Result<Unit> =
-      delete(petPhotoPath(ownerId, petId))
+  override suspend fun addPetPhoto(
+      ownerId: String,
+      petId: String,
+      localUri: String,
+  ): Result<String> =
+      upload(petPhotoPath(ownerId, petId, fileName = "${UUID.randomUUID()}.jpg"), localUri)
+
+  override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
+    // The last segment of a download URL is the whole Storage path, encoded. The Storage rules
+    // refuse the path of another owner.
+    val path = Uri.parse(photoUrl).lastPathSegment
+    if (path == null || !path.startsWith("$PETS_FOLDER/")) return Result.success(Unit)
+    return delete(path)
+  }
 
   override suspend fun deleteProfilePhoto(userId: String): Result<Unit> =
       delete(profilePhotoPath(userId))
@@ -52,14 +58,17 @@ class PhotoRepositoryFirebaseStorage(
   }
 
   override suspend fun uploadProfilePhoto(userId: String, localUri: String): Result<String> =
-      storageResult {
-        withContext(Dispatchers.IO) {
-          val photoRef = storage.reference.child(profilePhotoPath(userId))
-          val metadata = StorageMetadata.Builder().setContentType(PHOTO_CONTENT_TYPE).build()
-          Tasks.await(photoRef.putFile(Uri.parse(localUri), metadata))
-          Tasks.await(photoRef.downloadUrl).toString()
-        }
-      }
+      upload(profilePhotoPath(userId), localUri)
+
+  /** Uploads the image at [localUri] to [path] and returns its download URL. */
+  private suspend fun upload(path: String, localUri: String): Result<String> = storageResult {
+    withContext(Dispatchers.IO) {
+      val photoRef = storage.reference.child(path)
+      val metadata = StorageMetadata.Builder().setContentType(PHOTO_CONTENT_TYPE).build()
+      Tasks.await(photoRef.putFile(Uri.parse(localUri), metadata))
+      Tasks.await(photoRef.downloadUrl).toString()
+    }
+  }
 
   /** The Storage path; Storage download URLs carry a token, so this can't be loaded directly. */
   override fun profilePhotoUrl(userId: String) =
@@ -80,8 +89,8 @@ class PhotoRepositoryFirebaseStorage(
     private const val PHOTO_CONTENT_TYPE = "image/jpeg"
 
     /** Storage path of a pet's photo. The owner is part of the path so rules can check it. */
-    fun petPhotoPath(ownerId: String, petId: String): String =
-        "$PETS_FOLDER/$ownerId/$petId/$PHOTO_FILE"
+    fun petPhotoPath(ownerId: String, petId: String, fileName: String = PHOTO_FILE): String =
+        "$PETS_FOLDER/$ownerId/$petId/$fileName"
 
     /** Storage path of a user's profile photo. */
     fun profilePhotoPath(userId: String): String = "users/$userId/$PHOTO_FILE"

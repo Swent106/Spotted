@@ -38,6 +38,13 @@ class AlertDtoTest {
   }
 
   @Test
+  fun roundTrip_withSeveralPhotos_keepsThemInOrder() {
+    val withPhotos = alert.copy(petPhotoUrls = listOf("fake://3", "fake://1", "fake://2"))
+
+    assertEquals(withPhotos, withPhotos.toDto().toDomain())
+  }
+
+  @Test
   fun toDto_storesTheEnumNames() {
     val dto =
         alert

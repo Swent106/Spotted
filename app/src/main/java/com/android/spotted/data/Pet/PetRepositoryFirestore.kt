@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Pets stored in Firestore. [photoRepository] has no default: it must be the backend the app saves
- * pet photos with, or [deletePet] would look for the photo in the wrong place and leave it behind.
+ * pet photos with, or [deletePet] would look for the photos in the wrong place and leave them
+ * behind.
  */
 class PetRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
@@ -81,7 +82,9 @@ class PetRepositoryFirestore(
         val petDocument =
             snapshot.toObject(PetDocument::class.java)
                 ?: throw IllegalStateException("Pet document $id could not be decoded")
-        photoRepository.deletePetPhoto(petDocument.ownerId, id).getOrThrow()
+        petDocument.photoUrls.forEach { url ->
+          photoRepository.deletePetPhoto(petDocument.ownerId, url).getOrThrow()
+        }
         Tasks.await(petReference.delete())
       }
       Unit
@@ -102,7 +105,7 @@ class PetRepositoryFirestore(
     var name: String = ""
     var species: String = Species.OTHER.name
     var breed: String = ""
-    var photoUrl: String? = null
+    var photoUrls: List<String> = emptyList()
     var allergies: List<String> = emptyList()
     var behaviors: List<String> = emptyList()
     var note: String = ""
@@ -124,7 +127,7 @@ class PetRepositoryFirestore(
             name = name,
             species = Species.entries.firstOrNull { it.name == species } ?: Species.OTHER,
             breed = breed,
-            photoUrl = photoUrl,
+            photoUrls = photoUrls,
             allergies = allergies,
             behaviors =
                 behaviors.mapNotNullTo(mutableSetOf()) { name ->
@@ -146,7 +149,7 @@ class PetRepositoryFirestore(
             "name" to name,
             "species" to species,
             "breed" to breed,
-            "photoUrl" to (photoUrl ?: FieldValue.delete()),
+            "photoUrls" to photoUrls,
             "allergies" to allergies,
             "behaviors" to behaviors,
             "note" to note,
@@ -166,7 +169,7 @@ class PetRepositoryFirestore(
             name = pet.name
             species = pet.species.name
             breed = pet.breed
-            photoUrl = pet.photoUrl
+            photoUrls = pet.photoUrls
             allergies = pet.allergies
             behaviors = pet.behaviors.map(Behavior::name)
             note = pet.note

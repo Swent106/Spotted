@@ -78,11 +78,12 @@ class PhotoRepositoryFirebaseStorageTest {
     val petId = "pet-${UUID.randomUUID()}"
     val path = PhotoRepositoryFirebaseStorage.petPhotoPath(ownerId, petId)
     uploadedPaths += path
-    repository.uploadPetPhoto(ownerId, petId, Uri.fromFile(localPhoto).toString()).getOrThrow()
+    val url =
+        repository.uploadPetPhoto(ownerId, petId, Uri.fromFile(localPhoto).toString()).getOrThrow()
 
-    assertTrue(repository.deletePetPhoto(ownerId, petId).isSuccess)
+    assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
     uploadedPaths.remove(path)
-    assertTrue(repository.deletePetPhoto(ownerId, petId).isSuccess)
+    assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
     val storageException =
         try {
           Tasks.await(storage.reference.child(path).getMetadata())

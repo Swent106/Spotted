@@ -61,7 +61,7 @@ class PetProfileScreenTest {
   fun petWithPhotoShowsDetailsAndImage() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )
@@ -76,7 +76,7 @@ class PetProfileScreenTest {
   fun tappingPhoto_opensViewerOnceUntilDismissed() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )
@@ -117,7 +117,7 @@ class PetProfileScreenTest {
   fun photoClick_isLabelledForTalkBack() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )

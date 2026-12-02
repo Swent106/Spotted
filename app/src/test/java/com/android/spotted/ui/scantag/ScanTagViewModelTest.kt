@@ -63,7 +63,7 @@ class ScanTagViewModelTest {
           ownerId = "owner-1",
           name = "Rex",
           species = Species.DOG,
-          photoUrl = "https://example.com/rex.jpg",
+          photoUrls = listOf("https://example.com/rex.jpg"),
           allergies = listOf("Peanuts"),
           behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
       )

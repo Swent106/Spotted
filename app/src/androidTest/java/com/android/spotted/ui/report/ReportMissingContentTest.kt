@@ -126,7 +126,7 @@ class ReportMissingContentTest {
 
   @Test
   fun petWithAPhoto_showsTheImage() {
-    val miloWithPhoto = milo.copy(photoUrl = "https://example.com/milo.jpg")
+    val miloWithPhoto = milo.copy(photoUrls = listOf("https://example.com/milo.jpg"))
     composeTestRule.setContent {
       ReportMissingContent(state = ReportMissingUiState(pets = listOf(miloWithPhoto)))
     }
