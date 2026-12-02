@@ -54,7 +54,7 @@ class FakeNotificationPreferencesRepositoryTest {
   }
 
   @Test
-  fun everyCall_withAFailure_returnsIt_andSavesNothing() = runTest {
+  fun everyCall_withAFailure_returnsIt_andSavesNothing_butCountsTheSaveAttempt() = runTest {
     val repository = FakeNotificationPreferencesRepository()
     val error = IllegalStateException("offline")
     repository.failure = error
@@ -62,6 +62,7 @@ class FakeNotificationPreferencesRepositoryTest {
     assertSame(error, repository.savePreferences("alice", quietNights).exceptionOrNull())
     assertSame(error, repository.getPreferences("alice").exceptionOrNull())
     assertSame(error, repository.observePreferences("alice").first().exceptionOrNull())
+    assertEquals("a failed save is still an attempt", 1, repository.saveCalls)
 
     repository.failure = null
     assertEquals(NotificationPreferences(), repository.getPreferences("alice").getOrThrow())

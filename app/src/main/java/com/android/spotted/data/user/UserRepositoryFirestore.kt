@@ -8,6 +8,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
@@ -64,7 +65,8 @@ class UserRepositoryFirestore(
    * rules require it and never let it change.
    *
    * Merged, so fields that aren't part of [UserProfile] (`notificationPrefs`, saved by
-   * NotificationPreferencesRepositoryFirestore) are kept.
+   * NotificationPreferencesRepositoryFirestore) are kept. Merge never deletes keys: removing a
+   * field from [UserProfile] needs a migration, or the rules' `hasOnly` will refuse later saves.
    */
   override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
     withContext(Dispatchers.IO) {
@@ -95,6 +97,8 @@ class UserRepositoryFirestore(
         Result.failure(exception)
       }
 
+  // users/{uid} also holds fields other repositories own (notificationPrefs): skip them on read
+  @IgnoreExtraProperties
   private class UserProfileDocument {
     var uid: String = ""
     var name: String = ""

@@ -4,7 +4,6 @@ package com.android.spotted.data.notification
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.QuietHours
-import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
@@ -14,7 +13,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.tasks.await
 
 /**
  * Keeps the preferences in the `notificationPrefs` map of `users/{uid}`, with plain types: one
@@ -28,7 +27,7 @@ class NotificationPreferencesRepositoryFirestore(
 
   override suspend fun getPreferences(uid: String): Result<NotificationPreferences> =
       firestoreResult {
-        withContext(Dispatchers.IO) { Tasks.await(users.document(uid).get()).toPreferences(uid) }
+        users.document(uid).get().await().toPreferences(uid)
       }
 
   override fun observePreferences(uid: String): Flow<Result<NotificationPreferences>> =
@@ -55,10 +54,8 @@ class NotificationPreferencesRepositoryFirestore(
       uid: String,
       preferences: NotificationPreferences,
   ): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      Tasks.await(users.document(uid).update(PREFERENCES_FIELD, preferences.toMap()))
-      Unit
-    }
+    users.document(uid).update(PREFERENCES_FIELD, preferences.toMap()).await()
+    Unit
   }
 
   private fun DocumentSnapshot.toPreferences(uid: String): NotificationPreferences {
@@ -72,7 +69,8 @@ class NotificationPreferencesRepositoryFirestore(
         newSightingOnMyAlert = stored[NEW_SIGHTING_ON_MY_ALERT] as? Boolean ?: true,
         lostPetNearHome = stored[LOST_PET_NEAR_HOME] as? Boolean ?: true,
         thanksReceived = stored[THANKS_RECEIVED] as? Boolean ?: true,
-        quietHours = if (start != null && end != null) QuietHours(start, end) else null,
+        // Invalid stored quiet hours are dropped, so the switches still load
+        quietHours = if (start != null && end != null) QuietHours.of(start, end) else null,
     )
   }
 
