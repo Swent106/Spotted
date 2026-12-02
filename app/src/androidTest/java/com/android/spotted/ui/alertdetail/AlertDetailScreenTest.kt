@@ -32,6 +32,7 @@ import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.ui.components.FullScreenPhotoTestTags
 import com.android.spotted.ui.components.PetDetailsChipsTestTags
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,17 +52,25 @@ class AlertDetailScreenTest {
     composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).performClick()
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertIsDisplayed()
 
-    // Pinch out, then double tap back: the photo stays open
-    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE).performTouchInput {
+    val image = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE)
+    val atRest = image.fetchSemanticsNode().boundsInRoot
+
+    // Pinch out: the photo grows past the screen
+    image.performTouchInput {
       pinch(
           center - Offset(10f, 0f),
           center - Offset(200f, 0f),
           center + Offset(10f, 0f),
           center + Offset(200f, 0f),
       )
-      doubleClick()
     }
-    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE).assertIsDisplayed()
+    val zoomed = image.fetchSemanticsNode().boundsInRoot
+    assertTrue("$zoomed should be wider than $atRest", zoomed.width > atRest.width)
+    assertTrue("$zoomed should start left of $atRest", zoomed.left < atRest.left)
+
+    // Double tap: back to the whole photo, centred
+    image.performTouchInput { doubleClick() }
+    assertEquals(atRest, image.fetchSemanticsNode().boundsInRoot)
 
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.CLOSE).performClick()
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
