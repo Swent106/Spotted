@@ -60,15 +60,15 @@ class AlertDetailScreenWiringTest {
 
   /**
    * Keeps the activities the screen starts instead of starting them. With [noAppToOpen], it fails
-   * like a phone where no app can open them.
+   * like a phone where no app can open them, after keeping the attempt.
    */
   private class RecordingContext(base: Context, private val noAppToOpen: Boolean = false) :
       ContextWrapper(base) {
     val started = mutableListOf<Intent>()
 
     override fun startActivity(intent: Intent) {
-      if (noAppToOpen) throw ActivityNotFoundException()
       started += intent
+      if (noAppToOpen) throw ActivityNotFoundException()
     }
   }
 
@@ -144,7 +144,8 @@ class AlertDetailScreenWiringTest {
   fun lastSeenMap_opensTheLocationInTheMapsApp() {
     setScreen()
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
     composeTestRule.waitForIdle()
 
     val view = context.started.single()
@@ -153,12 +154,18 @@ class AlertDetailScreenWiringTest {
   }
 
   @Test
-  fun lastSeenMap_withoutAMapsApp_doesNotCrash() {
-    setScreen(screenContext = RecordingContext(targetContext, noAppToOpen = true))
+  fun lastSeenMap_withoutAMapsApp_triesToOpenIt_andDoesNotCrash() {
+    val noMapsApp = RecordingContext(targetContext, noAppToOpen = true)
+    setScreen(screenContext = noMapsApp)
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
     composeTestRule.waitForIdle()
 
+    // The tap did try to open the location: only the missing app stopped it
+    val attempt = noMapsApp.started.single()
+    assertEquals(Intent.ACTION_VIEW, attempt.action)
+    assertEquals("geo:46.5197,6.6323?q=46.5197,6.6323", attempt.dataString)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).assertIsDisplayed()
   }
 

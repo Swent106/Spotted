@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -85,6 +88,8 @@ object AlertDetailTestTags {
   const val LOST_AT = "alertDetail_lostAt"
   const val LOSS_SUMMARY = "alertDetail_lossSummary"
   const val MAP = "alertDetail_map"
+  /** The tappable layer over the map, which opens the location in the phone's maps app. */
+  const val OPEN_MAP = "alertDetail_openMap"
   const val LOCATION = "alertDetail_location"
   const val PLACE = "alertDetail_place"
   const val DISTANCE = "alertDetail_distance"
@@ -487,9 +492,13 @@ private fun LastSeenArea(location: Location, placeName: String?, onOpen: () -> U
       if (!LocalInspectionMode.current) {
         LastSeenMap(location, Modifier.fillMaxSize())
       }
-      // On top of the map, so it gets the taps instead of the map
+      // On top of the map, so it gets the taps instead of the map. Named for TalkBack, which has
+      // no text to read on a map
       Box(
-          Modifier.fillMaxSize().clickable(onClickLabel = "Open in maps", onClick = onOpen),
+          Modifier.fillMaxSize()
+              .semantics { contentDescription = OPEN_MAP_DESCRIPTION }
+              .clickable(onClickLabel = "Open in maps", role = Role.Button, onClick = onOpen)
+              .testTag(AlertDetailTestTags.OPEN_MAP),
       )
       Column(
           modifier =
@@ -563,6 +572,9 @@ private fun Context.openInMaps(location: Location) {
 }
 
 private const val LAST_SEEN_ZOOM = 15.0
+
+/** What TalkBack reads for the map of the last seen area. */
+internal const val OPEN_MAP_DESCRIPTION = "Map of the last seen area. Opens in your maps app."
 
 /**
  * The actions at the bottom (Figma "07 · Alert detail"): "I have seen this pet" while the alert is

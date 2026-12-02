@@ -3,7 +3,9 @@
 package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -122,7 +124,13 @@ class AlertDetailScreenTest {
       )
     }
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    // Named for TalkBack, and the target of the tap
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
+        .assertContentDescriptionEquals(OPEN_MAP_DESCRIPTION)
+        .assertHasClickAction()
+        .performClick()
 
     assertEquals(Location(46.5197, 6.6323), opened)
   }
