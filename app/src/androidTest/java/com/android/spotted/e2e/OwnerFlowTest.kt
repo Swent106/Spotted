@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted.e2e
 
 import androidx.compose.ui.test.assertIsEnabled
@@ -217,6 +218,11 @@ class OwnerFlowTest : EndToEndTest() {
     node(MyAlertScreenTestTags.PET_HOME_BUTTON).scrollToAndClick()
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
+    waitFor(
+        MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG,
+        "The found-next-steps dialog should appear after confirmation",
+    )
+    node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should show again once the alert is closed")
     waitUntil("The pet's card should no longer be missing") { !showsMissing(petId) }
 
