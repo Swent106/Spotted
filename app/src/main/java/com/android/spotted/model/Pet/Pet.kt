@@ -67,4 +67,18 @@ data class Pet(
     val size: PetSize = PetSize.UNKNOWN,
     val lifestyle: Lifestyle = Lifestyle.UNKNOWN,
     val microchipped: Microchipped = Microchipped.UNKNOWN,
-)
+) {
+  companion object {
+    // Same limits as the Firestore rules, on the pet and on the alert that copies it (#533):
+    // PetLimitsTest fails if they differ.
+
+    /** Longest name, in characters. */
+    const val MAX_NAME_LENGTH = 100
+
+    /** Longest note ("description" in the forms), in characters. */
+    const val MAX_NOTE_LENGTH = 500
+
+    /** Most allergies a pet can have. */
+    const val MAX_ALLERGIES = 50
+  }
+}
