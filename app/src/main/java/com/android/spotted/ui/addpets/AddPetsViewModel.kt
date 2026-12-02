@@ -142,12 +142,13 @@ class AddPetsViewModel(
 
   /**
    * "Save & continue" on the first page: a started pet goes on to its optional details (it is saved
-   * there), an empty form ends the step as [finish] does. Does nothing while the pet is incomplete.
+   * there), an empty form ends the step as [finish] does. Does nothing while the name or the animal
+   * is missing; a refused birth year doesn't block it, as it is fixed on the details page.
    */
   fun continueToDetails() {
     val state = _uiState.value
     if (!state.hasFormInput) return finish()
-    if (!state.canSave) return
+    if (!state.canContinue) return
     _uiState.update { it.copy(step = AddPetsStep.DETAILS, errorMessage = null) }
   }
 

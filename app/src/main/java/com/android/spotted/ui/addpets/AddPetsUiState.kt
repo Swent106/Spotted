@@ -52,6 +52,13 @@ data class AddPetsUiState(
     get() = !isSaving && !isDone && (!hasFormInput || canSave)
 
   /**
+   * "Save & continue" on the first page: like [canFinish], but only the name and the animal count,
+   * so a refused birth year is fixed on the details page instead of locking the first one.
+   */
+  val canContinue: Boolean
+    get() = !isSaving && !isDone && (!hasFormInput || (name.isNotBlank() && species != null))
+
+  /**
    * Why the started pet can't be saved yet, shown above the buttons so they are never disabled
    * without a reason; null when there is nothing missing.
    */

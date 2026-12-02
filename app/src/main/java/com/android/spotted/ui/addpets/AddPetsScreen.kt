@@ -72,7 +72,7 @@ object AddPetsScreenTestTags {
   const val SAVE_AND_CONTINUE_BUTTON = "addPets_saveAndContinueButton"
   const val SAVE_PET_BUTTON = "addPets_savePetButton"
   /** Prefix of the [PetDetailsSectionTestTags] on the details page. */
-  const val DETAILS = "addPets"
+  const val DETAILS_TAG_PREFIX = "addPets"
   const val ADD_ANOTHER_BUTTON = "addPets_addAnotherButton"
   const val LOADER = "addPets_loader"
 
@@ -174,7 +174,7 @@ fun AddPetsContent(
               onBreedSelect = { id, _ -> onBreedSelect(id) },
               onBirthYearChange = onBirthYearChange,
               onDetailsChange = onDetailsChange,
-              testTagPrefix = AddPetsScreenTestTags.DETAILS,
+              testTagPrefix = AddPetsScreenTestTags.DETAILS_TAG_PREFIX,
           )
         } else {
           AddPetsHeader(
@@ -224,11 +224,17 @@ fun AddPetsContent(
             state,
             onSavePetClick,
             onAddAnotherClick,
-            R.string.add_pets_save_pet,
-            AddPetsScreenTestTags.SAVE_PET_BUTTON,
+            primaryEnabled = state.canFinish,
+            primaryText = R.string.add_pets_save_pet,
+            primaryTestTag = AddPetsScreenTestTags.SAVE_PET_BUTTON,
         )
       } else {
-        AddPetsFooter(state, onSaveAndContinueClick, onAddAnotherClick)
+        AddPetsFooter(
+            state,
+            onSaveAndContinueClick,
+            onAddAnotherClick,
+            primaryEnabled = state.canContinue,
+        )
       }
     }
   }
@@ -460,12 +466,16 @@ internal fun FormField(
   )
 }
 
-/** The main button ([primaryText], "Save & continue" by default) and "+" for another pet. */
+/**
+ * The main button ([primaryText], "Save & continue" by default), enabled by [primaryEnabled], and
+ * "+" for another pet.
+ */
 @Composable
 private fun AddPetsFooter(
     state: AddPetsUiState,
     onPrimaryClick: () -> Unit,
     onAddAnotherClick: () -> Unit,
+    primaryEnabled: Boolean,
     @StringRes primaryText: Int = R.string.add_pets_save_and_continue,
     primaryTestTag: String = AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON,
 ) {
@@ -476,7 +486,7 @@ private fun AddPetsFooter(
   ) {
     Button(
         onClick = onPrimaryClick,
-        enabled = state.canFinish,
+        enabled = primaryEnabled,
         shape = RoundedCornerShape(14.dp),
         colors =
             ButtonDefaults.buttonColors(

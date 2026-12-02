@@ -137,6 +137,21 @@ class AddPetsViewModelTest {
   }
 
   @Test
+  fun refusedBirthYear_backOnTheFirstPage_canStillContinueToFixIt() {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onBirthYearChanged(1800)
+    viewModel.backToBasics()
+
+    viewModel.continueToDetails()
+
+    // The year is fixed on the details page, so it must not lock the first one
+    val state = viewModel.uiState.value
+    assertEquals(AddPetsStep.DETAILS, state.step)
+    assertTrue(state.birthYearError != null)
+  }
+
+  @Test
   fun addAnother_fromTheDetails_savesThePetAndStartsTheNextOnTheFirstPage() = runTest {
     fillForm(name = "Rex", species = Species.DOG)
     viewModel.continueToDetails()

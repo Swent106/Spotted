@@ -192,7 +192,8 @@ class AddPetsScreenTest {
   private val detailsPage = completeForm.copy(step = AddPetsStep.DETAILS)
 
   private fun detailChip(value: Enum<*>) =
-      node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS, value)).performScrollTo()
+      node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS_TAG_PREFIX, value))
+          .performScrollTo()
 
   @Test
   fun detailsPage_eachChipSendsItsOwnDetail() {
@@ -221,7 +222,7 @@ class AddPetsScreenTest {
   fun detailsPage_typingTheBirthYear_sendsItAsANumber() {
     setContent(detailsPage)
 
-    node(PetDetailsSectionTestTags.birthYearInput(AddPetsScreenTestTags.DETAILS))
+    node(PetDetailsSectionTestTags.birthYearInput(AddPetsScreenTestTags.DETAILS_TAG_PREFIX))
         .performScrollTo()
         .performTextInput("2022")
 
@@ -238,9 +239,24 @@ class AddPetsScreenTest {
         )
     )
 
-    node(PetDetailsSectionTestTags.birthYearError(AddPetsScreenTestTags.DETAILS))
+    node(PetDetailsSectionTestTags.birthYearError(AddPetsScreenTestTags.DETAILS_TAG_PREFIX))
         .performScrollTo()
         .assertTextEquals("Enter a birth year between 1950 and 2026")
+  }
+
+  @Test
+  fun firstPage_aRefusedBirthYear_stillLetsTheUserContinue() {
+    setContent(
+        completeForm.copy(
+            birthYear = 1800,
+            birthYearError =
+                AddPetsMessage.Resource(R.string.add_pets_birth_year_invalid, listOf(1950, 2026)),
+        )
+    )
+
+    node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON).assertIsEnabled().performClick()
+
+    assertEquals(1, saveAndContinueClicks)
   }
 
   @Test
@@ -343,7 +359,7 @@ class AddPetsScreenTest {
     node(AddPetsScreenTestTags.NAME_INPUT).performTextInput("Rex")
     node(AddPetsScreenTestTags.speciesChip(Species.DOG)).performClick()
     saveAndContinue().performClick()
-    node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS, PetSize.LARGE))
+    node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS_TAG_PREFIX, PetSize.LARGE))
         .performScrollTo()
         .performClick()
     node(AddPetsScreenTestTags.SAVE_PET_BUTTON).performClick()
