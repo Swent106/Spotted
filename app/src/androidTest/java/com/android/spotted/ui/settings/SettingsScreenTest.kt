@@ -2,6 +2,7 @@
 package com.android.spotted.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -9,9 +10,12 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.settings.FakeSettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.utils.FakeOpenAlertsRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** [SettingsScreen] wires the delete confirmation to its ViewModel. */
+/** [SettingsScreen] wires the delete confirmation and the theme options to its ViewModel. */
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
 
@@ -29,6 +33,7 @@ class SettingsScreenTest {
 
   private val authRepository = FakeAuthRepository()
   private val userRepository = FakeUserRepository()
+  private val settingsRepository = FakeSettingsRepository()
   private lateinit var uid: String
   private lateinit var viewModel: SettingsViewModel
 
@@ -42,6 +47,7 @@ class SettingsScreenTest {
             userRepository,
             PetRepositoryLocal(),
             FakeOpenAlertsRepository(),
+            settingsRepository,
         )
     composeTestRule.setContent { SettingsScreen(viewModel = viewModel) }
     composeTestRule.waitForIdle()
@@ -86,5 +92,16 @@ class SettingsScreenTest {
     // Credential Manager is cleared on the device first, then the account is deleted
     composeTestRule.waitUntil(timeoutMillis = 5_000) { authRepository.currentUser.value == null }
     assertTrue(userRepository.getUser(uid).isFailure)
+  }
+
+  @Test
+  fun tappingATheme_savesItAndShowsItAsSelected() = runTest {
+    composeTestRule.onNodeWithTag(SettingsScreenTestTags.themeOption(ThemeMode.DARK)).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(ThemeMode.DARK, settingsRepository.themeMode.first())
+    composeTestRule
+        .onNodeWithTag(SettingsScreenTestTags.themeOption(ThemeMode.DARK))
+        .assertIsSelected()
   }
 }

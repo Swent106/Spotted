@@ -6,22 +6,36 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.android.spotted.data.network.NetworkMonitorAndroid
+import com.android.spotted.data.settings.SettingsRepositoryDataStore
+import com.android.spotted.data.settings.settingsDataStore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.auth.User
 import com.android.spotted.model.network.NetworkMonitor
+import com.android.spotted.model.settings.SettingsRepository
+import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * App-wide ViewModel: the start screen, the connection and the theme.
+ *
+ * @property settingsRepository gives the theme picked in Settings, and every later change to it.
+ */
 class MainViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val networkMonitor: NetworkMonitor,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MainUiState())
@@ -31,21 +45,31 @@ class MainViewModel(
   private var networkJob: Job? = null
 
   init {
+    // combine waits for both first values: the destination stays LOADING until the theme is read
+    // too, so the splash screen hides any flash of the wrong theme. A theme that can't be read
+    // falls back to SYSTEM, so it never stops the app from starting (catch lets cancellation
+    // through)
+    val themeMode = settingsRepository.themeMode.catch { emit(ThemeMode.SYSTEM) }
     viewModelScope.launch {
-      authRepository.currentUser.collect { user ->
-        val destination =
-            if (user == null) {
-              StartDestination.SIGNIN
-            } else {
-              val profileResult = userRepository.getUser(user.uid)
-              if (profileResult.isSuccess && profileResult.getOrNull() != null) {
-                StartDestination.HOME
-              } else {
-                StartDestination.PERSONAL_INFO
-              }
-            }
-        _uiState.update { it.copy(destination = destination) }
-      }
+      combine(authRepository.currentUser.map(::startDestinationOf), themeMode) {
+              destination,
+              themeMode ->
+            destination to themeMode
+          }
+          .collect { (destination, themeMode) ->
+            _uiState.update { it.copy(destination = destination, themeMode = themeMode) }
+          }
+    }
+  }
+
+  /** Sign in when signed out, Home when the profile exists, Personal info otherwise. */
+  private suspend fun startDestinationOf(user: User?): StartDestination {
+    if (user == null) return StartDestination.SIGNIN
+    val profileResult = userRepository.getUser(user.uid)
+    return if (profileResult.isSuccess && profileResult.getOrNull() != null) {
+      StartDestination.HOME
+    } else {
+      StartDestination.PERSONAL_INFO
     }
   }
 
@@ -78,6 +102,8 @@ class MainViewModel(
                 authRepository = AuthRepositoryProvider.authRepository,
                 userRepository = UserRepositoryFirestore(),
                 networkMonitor = NetworkMonitorAndroid(application),
+                // The app's single DataStore, shared with SettingsViewModel
+                settingsRepository = SettingsRepositoryDataStore(application.settingsDataStore),
             )
                 as T
           }

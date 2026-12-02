@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.android.spotted.model.settings.ThemeMode
 
 /** The Spotted palette of the current appearance; read it through [SpottedTheme.colors]. */
 val LocalSpottedColors = staticCompositionLocalOf { LightSpottedColors }
@@ -77,6 +78,17 @@ fun SpottedTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composabl
     )
   }
 }
+
+/**
+ * Whether this theme draws the dark palette. [systemInDarkTheme] is the phone's setting, which
+ * [ThemeMode.SYSTEM] follows; the caller reads it with `isSystemInDarkTheme()`.
+ */
+fun ThemeMode.isDarkTheme(systemInDarkTheme: Boolean): Boolean =
+    when (this) {
+      ThemeMode.SYSTEM -> systemInDarkTheme
+      ThemeMode.LIGHT -> false
+      ThemeMode.DARK -> true
+    }
 
 /** Access to the current Spotted palette, e.g. `SpottedTheme.colors.ink`. */
 object SpottedTheme {
