@@ -164,15 +164,38 @@ class FakeSightingRepositoryTest {
   }
 
   @Test
-  fun observeSightingsByReporter_keepsOnlyThe100MostRecent() = runTest {
-    // 101 sightings, seen at 0..100: the oldest one (seen at 0) is left out, like in Firestore
-    (0L..100L).forEach { repository.reportSighting(sighting(id = "s-$it", seenAtMillis = it)) }
+  fun observeSightingsByReporter_keepsOnlyTheMostRecent() = runTest {
+    // One more than the limit, seen at 0..MAX: the oldest one (seen at 0) is left out, like in
+    // Firestore
+    val max = SightingRepository.MAX_RESULTS.toLong()
+    (0L..max).forEach { repository.reportSighting(sighting(id = "s-$it", seenAtMillis = it)) }
 
     val latest = collectSightingsBy("passerby-1").last().getOrThrow()
 
-    assertEquals(100, latest.size)
-    assertEquals("s-100", latest.first().id)
+    assertEquals(SightingRepository.MAX_RESULTS, latest.size)
+    assertEquals("s-$max", latest.first().id)
     assertEquals("s-1", latest.last().id)
+  }
+
+  @Test
+  fun observeSightingsByReporter_forAnotherUser_emitsEmptyListThenFailure() = runTest {
+    repository.signedInUserId = "passerby-1"
+    repository.reportSighting(sighting(id = "s-other", reporterId = "passerby-2"))
+
+    val emissions = collectSightingsBy("passerby-2")
+
+    assertEquals(2, emissions.size)
+    assertEquals(emptyList<Sighting>(), emissions.first().getOrThrow())
+    assertTrue(emissions.last().exceptionOrNull() is SecurityException)
+  }
+
+  @Test
+  fun observeSightingsByReporter_whenSignedIn_stillListsMine() = runTest {
+    repository.signedInUserId = "passerby-1"
+    val mine = sighting(id = "s-mine")
+    repository.reportSighting(mine)
+
+    assertEquals(listOf(Result.success(listOf(mine))), collectSightingsBy("passerby-1"))
   }
 
   @Test

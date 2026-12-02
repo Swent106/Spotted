@@ -24,8 +24,9 @@ import kotlinx.coroutines.flow.update
  *   changing a status emits again. [observeFailure] and [emitObservationFailure] /
  *   [emitObservationSuccess] apply to both.
  * - Like Firestore, reporting an existing id fails once it was reviewed or moved to another alert.
- * - The fake does not know who is signed in, so it does not check that the caller owns the alert or
- *   is the reporter (the Firestore rules do).
+ * - [signedInUserId]: when set, [observeSightingsByReporter] for anyone else behaves like Firestore
+ *   (an empty list, then a [SecurityException]). Otherwise the fake does not know who is signed in,
+ *   so it checks neither the reporter nor that the caller owns the alert (the Firestore rules do).
  */
 class FakeSightingRepository : SightingRepository {
   private val sightings = MutableStateFlow<Map<String, Sighting>>(emptyMap())
@@ -36,6 +37,7 @@ class FakeSightingRepository : SightingRepository {
   var queryFailure: Throwable? = null
   var observeFailure: Throwable? = null
   var statusFailure: Throwable? = null
+  var signedInUserId: String? = null
 
   suspend fun emitObservationFailure(error: Throwable) {
     observationEvents.emit(Result.failure(error))
@@ -78,10 +80,17 @@ class FakeSightingRepository : SightingRepository {
     it.alertId == alertId
   }
 
-  override fun observeSightingsByReporter(reporterId: String): Flow<Result<List<Sighting>>> =
-      observe {
-        it.reporterId == reporterId
-      }
+  override fun observeSightingsByReporter(reporterId: String): Flow<Result<List<Sighting>>> {
+    val signedIn = signedInUserId
+    if (signedIn != null && signedIn != reporterId) {
+      // Like Firestore: the local cache may answer first (nothing), then the rules refuse
+      return flowOf(
+          Result.success(emptyList()),
+          Result.failure(SecurityException("Only $reporterId may list their sightings")),
+      )
+    }
+    return observe { it.reporterId == reporterId }
+  }
 
   /** Live sightings matching [filter], plus what the emitObservation… helpers send. */
   private fun observe(filter: (Sighting) -> Boolean): Flow<Result<List<Sighting>>> {
@@ -113,13 +122,9 @@ class FakeSightingRepository : SightingRepository {
   private fun sightingsOf(all: Map<String, Sighting>, alertId: String): List<Sighting> =
       newestFirst(all.values.filter { it.alertId == alertId })
 
-  /** Same order and limit as Firestore: most recently seen first, ties by id, at most 100. */
+  /** Same order and limit as Firestore: most recently seen first, ties by id. */
   private fun newestFirst(sightings: List<Sighting>): List<Sighting> =
       sightings
           .sortedWith(compareByDescending<Sighting> { it.seenAtMillis }.thenBy { it.id })
-          .take(MAX_RESULTS)
-
-  private companion object {
-    const val MAX_RESULTS = 100
-  }
+          .take(SightingRepository.MAX_RESULTS)
 }

@@ -15,6 +15,7 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.toList
@@ -250,35 +252,23 @@ class SightingRepositoryFirestoreTest {
   fun observeSightingsForAlert_emitsCurrentSightingsThenEveryChange() = runTest {
     // The test user owns the alert, so its sightings come from another user, written as the admin
     val alertId = seedAlertBypassingRules(ownerId = currentUserId())
-    val first =
-        sighting(
-            id = "b-${repository.getNewId()}",
-            reporterId = OTHER_REPORTER,
-            alertId = alertId,
-            seenAtMillis = 1_000L,
-        )
-    val sameTime =
-        first.copy(id = "a-${repository.getNewId()}").also { insertedSightingIds += it.id }
-    val otherAlert =
+    // On another alert: never emitted
+    seedBypassingRules(
         sighting(
             id = repository.getNewId(),
             reporterId = OTHER_REPORTER,
             alertId = repository.getNewId(),
         )
-    seedBypassingRules(first)
+    )
 
-    inRealTime {
-      val updates = repository.observeSightingsForAlert(alertId).produceIn(this)
-
-      updates.awaitSightings(listOf(first))
-      seedBypassingRules(otherAlert)
-      seedBypassingRules(sameTime)
-      updates.awaitSightings(listOf(sameTime, first))
-      repository.setSightingStatus(first.id, SightingStatus.DISMISSED).getOrThrow()
-      updates.awaitSightings(listOf(sameTime, first.copy(status = SightingStatus.DISMISSED)))
-
-      updates.cancel()
-    }
+    assertLiveNewestFirst(
+        observe = { repository.observeSightingsForAlert(alertId) },
+        sightingSeenAt = { id, seenAtMillis ->
+          sighting(id, reporterId = OTHER_REPORTER, alertId = alertId, seenAtMillis = seenAtMillis)
+        },
+        add = { seedBypassingRules(it) },
+        dismiss = { repository.setSightingStatus(it.id, SightingStatus.DISMISSED).getOrThrow() },
+    )
   }
 
   @Test
@@ -323,33 +313,29 @@ class SightingRepositoryFirestoreTest {
   fun observeSightingsByReporter_emitsMineNewestFirst_withAndWithoutAlert_thenEveryChange() =
       runTest {
         val alertId = seedAlertBypassingRules(ownerId = ALERT_OWNER)
-        val older =
-            sighting(id = "b-${repository.getNewId()}", alertId = alertId, seenAtMillis = 1_000L)
-        val sameTimeNoAlert =
-            sighting(id = "a-${repository.getNewId()}", alertId = null, seenAtMillis = 1_000L)
-        val newer = sighting(id = repository.getNewId(), alertId = null, seenAtMillis = 3_000L)
-        val otherReporter =
+        // Another reporter's sighting on the same alert: never emitted
+        seedBypassingRules(
             sighting(id = repository.getNewId(), reporterId = OTHER_REPORTER, alertId = alertId)
-        repository.reportSighting(older).getOrThrow()
-        repository.reportSighting(sameTimeNoAlert).getOrThrow()
-        seedBypassingRules(otherReporter)
+        )
 
-        inRealTime {
-          val updates = repository.observeSightingsByReporter(currentUserId()).produceIn(this)
-
-          updates.awaitSightings(listOf(sameTimeNoAlert, older))
-          repository.reportSighting(newer).getOrThrow()
-          updates.awaitSightings(listOf(newer, sameTimeNoAlert, older))
-          // The alert owner (not the test user) dismisses it: the reporter's list shows it too.
-          // HttpURLConnection has no PATCH, so the admin rewrites it with the new status.
-          emulatorRequest(method = "DELETE", path = "sightings/${older.id}")
-          seedBypassingRules(older.copy(status = SightingStatus.DISMISSED))
-          updates.awaitSightings(
-              listOf(newer, sameTimeNoAlert, older.copy(status = SightingStatus.DISMISSED))
-          )
-
-          updates.cancel()
-        }
+        assertLiveNewestFirst(
+            observe = { repository.observeSightingsByReporter(currentUserId()) },
+            // The newest has no alert, so the list mixes sightings with and without one
+            sightingSeenAt = { id, seenAtMillis ->
+              sighting(
+                  id,
+                  alertId = alertId.takeIf { seenAtMillis != NEWER_SEEN_AT },
+                  seenAtMillis = seenAtMillis,
+              )
+            },
+            add = { repository.reportSighting(it).getOrThrow() },
+            // The alert owner (not the test user) dismisses it: the reporter's list shows it too.
+            // HttpURLConnection has no PATCH, so the admin rewrites it with the new status.
+            dismiss = {
+              emulatorRequest(method = "DELETE", path = "sightings/${it.id}")
+              seedBypassingRules(it.copy(status = SightingStatus.DISMISSED))
+            },
+        )
       }
 
   @Test
@@ -361,17 +347,24 @@ class SightingRepositoryFirestoreTest {
               .also { seedBypassingRules(it) }
         }
 
-    inRealTime {
-      val loaded = repository.observeSightingsByReporter(currentUserId()).first().getOrThrow()
-      assertEquals(mine.reversed(), loaded)
-    }
+    assertEquals(mine.reversed(), loadMine())
   }
 
   @Test
-  fun observeSightingsByReporter_whenNone_emitsEmptyList() = runTest {
+  fun observeSightingsByReporter_whenNoneOfMine_emitsEmptyList_withoutOthers() = runTest {
+    seedBypassingRules(sighting(id = repository.getNewId(), reporterId = OTHER_REPORTER))
+    val mine = sighting(id = repository.getNewId())
+
     inRealTime {
-      val firstEmission = repository.observeSightingsByReporter(currentUserId()).first()
-      assertEquals(emptyList<Sighting>(), firstEmission.getOrThrow())
+      val updates = repository.observeSightingsByReporter(currentUserId()).produceIn(this)
+
+      assertEquals(emptyList<Sighting>(), updates.receive().getOrThrow())
+      // The first emission may come from the local cache. Once the list is exactly [mine], the
+      // server answered: without the reporter filter it would also hold the other sighting.
+      repository.reportSighting(mine).getOrThrow()
+      updates.awaitSightings(listOf(mine))
+
+      updates.cancel()
     }
   }
 
@@ -381,13 +374,11 @@ class SightingRepositoryFirestoreTest {
     repository.reportSighting(valid).getOrThrow()
     val invalidId = repository.getNewId()
     insertedSightingIds += invalidId
-    // The rules reject unknown species, so the old or broken document is written as an admin
+    // The rules reject unknown species, so the old or broken document is written as an admin.
+    // The helper writes it with the test user as reporter, so the query does read it.
     seedSightingBypassingRules(invalidId, repository.getNewId(), species = "PARROT")
 
-    inRealTime {
-      val loaded = repository.observeSightingsByReporter(currentUserId()).first().getOrThrow()
-      assertEquals(listOf(valid), loaded)
-    }
+    assertEquals(listOf(valid), loadMine())
   }
 
   @Test
@@ -405,7 +396,11 @@ class SightingRepositoryFirestoreTest {
               }
               .toList()
 
-      assertTrue(emissions.last().isFailure)
+      // Refused by the rules, not any other error (e.g. a missing index)
+      assertEquals(
+          FirebaseFirestoreException.Code.PERMISSION_DENIED,
+          (emissions.last().exceptionOrNull() as? FirebaseFirestoreException)?.code,
+      )
       assertTrue(emissions.dropLast(1).all { it.getOrThrow().isEmpty() })
     }
   }
@@ -481,8 +476,47 @@ class SightingRepositoryFirestoreTest {
    * Runs [block] on a real dispatcher: `runTest` skips delays, so a timeout would fire before
    * Firestore answers.
    */
-  private suspend fun inRealTime(block: suspend CoroutineScope.() -> Unit) =
+  private suspend fun <T> inRealTime(block: suspend CoroutineScope.() -> T): T =
       withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MILLIS) { block() } }
+
+  /**
+   * The test user's sightings, as [SightingRepositoryFirestore.observeSightingsByReporter] emits.
+   */
+  private suspend fun loadMine(): List<Sighting> = inRealTime {
+    repository.observeSightingsByReporter(currentUserId()).first().getOrThrow()
+  }
+
+  /**
+   * Checks a live query, the same way for both observe functions: [observe] emits the sightings
+   * right away, most recently seen first with ties broken by id, then again when one is added and
+   * when one is dismissed. [sightingSeenAt] makes a sighting the query returns, [add] saves it and
+   * [dismiss] dismisses it.
+   */
+  private suspend fun assertLiveNewestFirst(
+      observe: () -> Flow<Result<List<Sighting>>>,
+      sightingSeenAt: (id: String, seenAtMillis: Long) -> Sighting,
+      add: suspend (Sighting) -> Unit,
+      dismiss: suspend (Sighting) -> Unit,
+  ) {
+    val older = sightingSeenAt("b-${repository.getNewId()}", OLDER_SEEN_AT)
+    val sameTime = sightingSeenAt("a-${repository.getNewId()}", OLDER_SEEN_AT)
+    val newer = sightingSeenAt(repository.getNewId(), NEWER_SEEN_AT)
+    add(older)
+
+    inRealTime {
+      val updates = observe().produceIn(this)
+
+      updates.awaitSightings(listOf(older))
+      add(sameTime)
+      updates.awaitSightings(listOf(sameTime, older))
+      add(newer)
+      updates.awaitSightings(listOf(newer, sameTime, older))
+      dismiss(older)
+      updates.awaitSightings(listOf(newer, sameTime, older.copy(status = SightingStatus.DISMISSED)))
+
+      updates.cancel()
+    }
+  }
 
   /** Skips emissions until the sightings are [expected] (local writes can emit several times). */
   private suspend fun ReceiveChannel<Result<List<Sighting>>>.awaitSightings(
@@ -659,6 +693,10 @@ class SightingRepositoryFirestoreTest {
 
   private companion object {
     const val TIMEOUT_MILLIS = 10_000L
+
+    /** When the sightings of [assertLiveNewestFirst] were seen. */
+    const val OLDER_SEEN_AT = 1_000L
+    const val NEWER_SEEN_AT = 3_000L
 
     /** Owner of the alerts the test user reports on: a sighting can't be on one's own alert. */
     const val ALERT_OWNER = "alert-owner"

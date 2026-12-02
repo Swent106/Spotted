@@ -57,8 +57,9 @@ class SightingRepositoryFirestore(
 
   /** Emits the sightings of [query] right away, then after every change. */
   private fun observe(query: Query): Flow<Result<List<Sighting>>> = callbackFlow {
-    // Firestore calls the listener with the current sightings, then after every change.
-    // It runs on a background thread, so parsing the documents never blocks the UI.
+    // The listener runs on a background thread, so parsing the documents never blocks the UI.
+    // trySend only fails once the flow is closed (the buffer is conflated, so it is never full):
+    // nobody collects any more, so dropping the emission is what we want.
     val registration =
         query.addSnapshotListener(Dispatchers.Default.asExecutor()) { snapshots, error ->
           if (error != null) {
@@ -96,15 +97,15 @@ class SightingRepositoryFirestore(
       newestFirst(sightings.whereEqualTo(ALERT_ID_FIELD, alertId))
 
   /**
-   * The [MAX_RESULTS] most recently seen sightings of [query] (Firestore sorts before the limit),
-   * ties broken by id. The rules only allow listing with a limit of at most [MAX_RESULTS], and each
-   * filter needs its composite index in firebase/firestore.indexes.json
+   * The [SightingRepository.MAX_RESULTS] most recently seen sightings of [query] (Firestore sorts
+   * before the limit), ties broken by id. The rules only allow listing with a limit of at most
+   * that, and each filter needs its composite index in firebase/firestore.indexes.json
    */
   private fun newestFirst(query: Query): Query =
       query
-          .orderBy("seenAtMillis", Query.Direction.DESCENDING)
+          .orderBy(SEEN_AT_MILLIS_FIELD, Query.Direction.DESCENDING)
           .orderBy(FieldPath.documentId())
-          .limit(MAX_RESULTS)
+          .limit(SightingRepository.MAX_RESULTS.toLong())
 
   /** Invalid documents are skipped instead of being shown with default values. */
   private fun QuerySnapshot.toSightings(): List<Sighting> =
@@ -216,8 +217,8 @@ class SightingRepositoryFirestore(
 
   private companion object {
     const val SIGHTINGS_COLLECTION = "sightings"
-    const val MAX_RESULTS = 100L
     const val STATUS_FIELD = "status"
+    const val SEEN_AT_MILLIS_FIELD = "seenAtMillis"
     const val ALERT_ID_FIELD = "alertId"
     const val REPORTER_ID_FIELD = "reporterId"
     const val CONFIRM_HERE_REFUSED =
