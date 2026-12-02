@@ -8,6 +8,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,6 +69,7 @@ import com.android.spotted.ui.settings.SettingsScreen
 import com.android.spotted.ui.sighting.ReportSightingScreen
 import com.android.spotted.ui.sighting.ReportSightingViewModel
 import com.android.spotted.ui.theme.SpottedTheme
+import com.android.spotted.ui.theme.isDarkTheme
 
 object Route {
   const val SIGNIN = "signin"
@@ -147,7 +149,9 @@ class MainActivity : ComponentActivity() {
     )
     keepSplashWhileLoading()
     setContent {
-      SpottedTheme {
+      // The theme picked in Settings; the splash screen stays up until it is read
+      val mainState by mainViewModel.uiState.collectAsState()
+      SpottedTheme(darkTheme = mainState.themeMode.isDarkTheme(isSystemInDarkTheme())) {
         Surface(
             modifier = Modifier.fillMaxSize().semantics { testTag = C.Tag.main_screen_container },
             color = MaterialTheme.colorScheme.background,
@@ -172,8 +176,9 @@ class MainActivity : ComponentActivity() {
   }
 
   /**
-   * Keeps the system splash screen until [MainViewModel] knows the start screen, so a signed-in
-   * user reopening the app goes straight to Home without a glimpse of Welcome.
+   * Keeps the system splash screen until [MainViewModel] knows the start screen and the theme, so a
+   * signed-in user reopening the app goes straight to Home without a glimpse of Welcome or of the
+   * wrong theme.
    */
   private fun keepSplashWhileLoading() {
     val content = findViewById<View>(android.R.id.content)
