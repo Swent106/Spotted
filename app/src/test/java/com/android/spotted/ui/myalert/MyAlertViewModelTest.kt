@@ -230,11 +230,13 @@ class MyAlertViewModelTest {
       runTest(testDispatcher) {
         signIn()
         val alert = alert()
-        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        val hidden = sighting(status = SightingStatus.PENDING)
         val pending = sighting(id = "sighting-2", status = SightingStatus.PENDING)
         alertRepository.publishAlert(alert)
         sightingRepository.reportSighting(hidden)
         sightingRepository.reportSighting(pending)
+        // Hidden by the votes, with the reporter's penalty, so it can be restored (#500)
+        trustRepository.hideByVotes(hidden.id)
         listOf("voter-1", "voter-2", "voter-3").forEach { voteRepository.castVote(hidden.id, it) }
         val viewModel = viewModel(alert.id)
         advanceUntilIdle()
