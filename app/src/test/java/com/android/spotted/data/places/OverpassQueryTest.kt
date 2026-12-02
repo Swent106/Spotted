@@ -11,9 +11,10 @@ class OverpassQueryTest {
   private val query = overpassQuery(Location(46.5191, 6.5668), 500.0)
 
   @Test
-  fun query_asksForJson_withTheCentresAndTags() {
+  fun query_asksForJson_andTheOutlines_cutToTheSquareAroundTheCircle() {
     assertTrue(query.startsWith("[out:json][timeout:15];("))
-    assertTrue(query.endsWith(");out center tags;"))
+    // 500 m around EPFL: 0.0045° of latitude, 0.0065° of longitude (computed separately)
+    assertTrue(query.endsWith(");out geom(46.514603,6.560265,46.523597,6.573335);"))
   }
 
   @Test
@@ -35,9 +36,9 @@ class OverpassQueryTest {
     val previous = java.util.Locale.getDefault()
     try {
       java.util.Locale.setDefault(java.util.Locale.FRANCE)
-      assertTrue(
-          overpassQuery(Location(46.5, 6.5), 250.4).contains("(around:250,46.500000,6.500000)")
-      )
+      val query = overpassQuery(Location(46.5, 6.5), 250.4)
+      assertTrue(query.contains("(around:250,46.500000,6.500000)"))
+      assertTrue(query.contains("out geom(46.497748,"))
     } finally {
       java.util.Locale.setDefault(previous)
     }

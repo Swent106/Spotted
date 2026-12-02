@@ -4,6 +4,7 @@ package com.android.spotted.data.places
 import com.android.spotted.model.Location
 import com.android.spotted.model.places.PlaceKind
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -41,8 +42,31 @@ class PlacesRepositoryOverpassTest {
 
     assertEquals(listOf(overpassQuery(epfl, 500.0)), queries)
     val places = result.getOrThrow()
-    assertEquals(8, places.size)
-    assertEquals(PlaceKind.BUSY_ROAD, places.first().kind)
+    assertEquals(11, places.size)
+    assertEquals(PlaceKind.GARDEN, places.first().kind)
+  }
+
+  @Test
+  fun placesNear_overpassTimedOut_isAFailure_notAnEmptyArea() = runTest {
+    val result = repository {
+      """{ "elements": [], "remark": "runtime error: Query timed out in \"query\" at line 1 after 16 seconds." }"""
+    }
+        .placesNear(epfl, 500.0)
+
+    assertTrue(result.exceptionOrNull() is OverpassRemarkException)
+  }
+
+  @Test
+  fun placesNear_cancelled_isThrownAgain_notTurnedIntoAFailure() = runTest {
+    val cancelled = CancellationException("the screen was closed")
+
+    val thrown = runCatching { repository { throw cancelled }.placesNear(epfl, 500.0) }
+
+    // runCatching only sees it if placesNear threw it again instead of returning a failure. It
+    // may be a copy: coroutines recreate an exception crossing withContext to add a stack trace
+    val error = thrown.exceptionOrNull()
+    assertTrue("$thrown", error is CancellationException)
+    assertEquals(cancelled.message, error?.message)
   }
 
   @Test
