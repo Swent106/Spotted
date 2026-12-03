@@ -449,6 +449,7 @@ class MyAlertViewModelTest {
 
         assertEquals("offline", viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
         assertEquals(AlertStatus.OPEN, viewModel.uiState.value.alert?.status)
         // Back to idle: the owner can try again
         assertFalse(viewModel.uiState.value.isClosing)
@@ -500,6 +501,7 @@ class MyAlertViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
         assertEquals(alert, viewModel.uiState.value.alert)
       }
 
@@ -589,6 +591,7 @@ class MyAlertViewModelTest {
         assertEquals(NOW, viewModel.uiState.value.alert?.closedAtMillis)
         assertFalse(viewModel.uiState.value.isClosing)
         assertFalse(viewModel.uiState.value.canMarkFound)
+        assertTrue(viewModel.uiState.value.showFoundNextSteps)
       }
 
   @Test
