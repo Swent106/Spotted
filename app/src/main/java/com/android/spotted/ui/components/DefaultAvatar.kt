@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.theme.SpottedTheme
@@ -57,7 +58,17 @@ fun DefaultAvatar(
     contentDescription: String? = null,
 ) {
   val colors = SpottedTheme.colors
-  Box(modifier.background(colors.profileAvatar), contentAlignment = Alignment.Center) {
+  Box(
+      modifier
+          // Named: one element for TalkBack, whose name is the illustration's, so the caller's
+          // tag on this box finds the description too
+          .then(
+              if (contentDescription != null) Modifier.semantics(mergeDescendants = true) {}
+              else Modifier
+          )
+          .background(colors.profileAvatar),
+      contentAlignment = Alignment.Center,
+  ) {
     // Icon keeps the illustration's proportions inside the space it gets
     Icon(
         painterResource(kind.drawable),
