@@ -3,6 +3,8 @@ package com.android.spotted.ui.settings
 
 import android.app.Application
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import com.android.spotted.data.settings.SettingsRepositoryDataStore
 import com.android.spotted.data.settings.settingsDataStore
@@ -27,11 +29,15 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +79,8 @@ class SettingsViewModelTest {
 
   @After
   fun tearDown() {
+    // Before resetting Main: the cleared scopes still need it to finish
+    clearFactoryViewModels()
     Dispatchers.resetMain()
   }
 
@@ -636,10 +644,27 @@ class SettingsViewModelTest {
 
   // ===================== Factory =====================
 
+  /** The stores of the ViewModels built by [createWithFactory], and the jobs of their scopes. */
+  private val factoryViewModels = mutableListOf<Pair<ViewModelStore, Job>>()
+
+  /**
+   * Clears the ViewModels built by [createWithFactory] and waits for their scopes to end. Their
+   * real DataStore reads the theme on Dispatchers.IO: left running, a read could end after
+   * Dispatchers.resetMain() and crash whichever test runs next.
+   */
+  private fun clearFactoryViewModels() = runBlocking {
+    factoryViewModels.forEach { (store, job) ->
+      store.clear()
+      withTimeout(SCOPE_END_TIMEOUT_MILLIS) { job.join() }
+    }
+    factoryViewModels.clear()
+  }
+
   /**
    * Builds the ViewModel through its Factory. The Firebase singletons would crash in a unit test
    * (the repositories read them when they are created), so they are mocked; the mocked app keeps
-   * the settings file in [settingsFolder].
+   * the settings file in [settingsFolder]. The ViewModel is kept in a store, cleared after the
+   * test, like a closed screen.
    */
   private fun createWithFactory(): Pair<SettingsViewModel, Application> {
     val firebaseAuth: FirebaseAuth = mock { on { currentUser } doReturn null }
@@ -661,8 +686,12 @@ class SettingsViewModelTest {
             MutableCreationExtras().apply {
               set(ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY, application)
             }
-        return SettingsViewModel.Factory.create(SettingsViewModel::class.java, extras) to
-            application
+        val store = ViewModelStore()
+        val created =
+            ViewModelProvider.create(store, SettingsViewModel.Factory, extras)[
+                    SettingsViewModel::class.java]
+        factoryViewModels += store to created.viewModelScope.coroutineContext.job
+        return created to application
       }
     }
   }
@@ -687,5 +716,10 @@ class SettingsViewModelTest {
     val settingsRepository = privateField(created, "settingsRepository")
     assertTrue(settingsRepository is SettingsRepositoryDataStore)
     assertSame(application.settingsDataStore, privateField(settingsRepository!!, "dataStore"))
+  }
+
+  private companion object {
+    /** How long a cleared ViewModel's scope may take to end, its DataStore read included. */
+    const val SCOPE_END_TIMEOUT_MILLIS = 5_000L
   }
 }

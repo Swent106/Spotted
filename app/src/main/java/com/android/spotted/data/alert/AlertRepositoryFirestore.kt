@@ -8,6 +8,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertAlreadyOpenException
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.distanceKm
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
@@ -118,10 +119,11 @@ class AlertRepositoryFirestore(
     }
   }
 
-  override suspend fun closeAlert(alertId: String): Result<Unit> {
+  override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
     return try {
       val ref = db.collection(collectionPath).document(alertId)
       // Read and write in one transaction so two concurrent closes keep the first closing time
+      // and the first found details
       // Transactions allow you to run a series of operations that do not change any data until the
       // transaction is committed.
       db.runTransaction { transaction ->
@@ -131,7 +133,11 @@ class AlertRepositoryFirestore(
             if (snapshot.getString("status") != AlertStatus.CLOSED.name) {
               transaction.update(
                   ref,
-                  mapOf("status" to AlertStatus.CLOSED.name, "closedAtMillis" to now()),
+                  mapOf(
+                      "status" to AlertStatus.CLOSED.name,
+                      "closedAtMillis" to now(),
+                      "found" to found.toDto(),
+                  ),
               )
             }
           }
