@@ -216,12 +216,24 @@ class ReportSightingViewModel(
     val detector = animalDetector
     if (uri == null || detector == null) {
       val check = if (uri == null) PhotoCheck.NONE else PhotoCheck.ANIMAL
-      _uiState.update { it.copy(photoUri = uri, photoCheck = check, detectedSpecies = null) }
+      _uiState.update {
+        it.copy(
+            photoUri = uri,
+            photoCheck = check,
+            detectedSpecies = null,
+            cameraUnavailable = false,
+        )
+      }
       refreshNearbyAlertOptions()
       return
     }
     _uiState.update {
-      it.copy(photoUri = uri, photoCheck = PhotoCheck.CHECKING, detectedSpecies = null)
+      it.copy(
+          photoUri = uri,
+          photoCheck = PhotoCheck.CHECKING,
+          detectedSpecies = null,
+          cameraUnavailable = false,
+      )
     }
     refreshNearbyAlertOptions()
     photoCheckJob = viewModelScope.launch {
@@ -240,6 +252,11 @@ class ReportSightingViewModel(
               onFailure = { _uiState.update { it.copy(photoCheck = PhotoCheck.ANIMAL) } },
           )
     }
+  }
+
+  /** The camera app could not open: tells the user to pick from the gallery instead. */
+  fun onCameraUnavailable() {
+    _uiState.update { it.copy(cameraUnavailable = true) }
   }
 
   fun selectAlert(alertId: String) {
