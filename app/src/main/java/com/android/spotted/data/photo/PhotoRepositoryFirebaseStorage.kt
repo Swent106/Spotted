@@ -31,10 +31,12 @@ class PhotoRepositoryFirebaseStorage(
       upload(petPhotoPath(ownerId, petId, fileName = "${UUID.randomUUID()}.jpg"), localUri)
 
   override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
-    // The last segment of a download URL is the whole Storage path, encoded. The Storage rules
-    // refuse the path of another owner.
+    // The last segment of a download URL is the whole Storage path, encoded
     val path = Uri.parse(photoUrl).lastPathSegment
     if (path == null || !path.startsWith("$PETS_FOLDER/")) return Result.success(Unit)
+    if (!path.startsWith("$PETS_FOLDER/$ownerId/")) {
+      return Result.failure(SecurityException("Photo $path belongs to another owner"))
+    }
     return delete(path)
   }
 

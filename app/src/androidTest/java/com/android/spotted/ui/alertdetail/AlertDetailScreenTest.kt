@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -132,6 +133,7 @@ class AlertDetailScreenTest {
 
     slider.performTouchInput { swipeLeft() }
     photo(1).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna, 2 of 3")
+    photo(0).assertIsNotDisplayed()
 
     slider.performTouchInput { swipeRight() }
     photo(0).assertIsDisplayed()
