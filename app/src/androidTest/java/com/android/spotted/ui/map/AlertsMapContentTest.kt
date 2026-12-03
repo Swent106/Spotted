@@ -16,8 +16,15 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.FakePetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.user.FakeUserRepository
+import com.android.spotted.model.user.UserProfile
+import com.android.spotted.ui.home.HomeViewModel
+import com.android.spotted.utils.FakeOpenAlertsRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,13 +39,16 @@ class AlertsMapContentTest {
   /** Alerts opened with "See alert". */
   private val openedAlerts = mutableListOf<String>()
 
-  private fun setMap(alert: Alert = NALA) {
+  private fun setMap(
+      alerts: List<Alert> = listOf(NALA),
+      distanceTexts: Map<String, String> = mapOf(NALA.id to "600 m away"),
+  ) {
     composeTestRule.setContent {
       AlertsMapContent(
-          alerts = listOf(alert),
+          alerts = alerts,
           onAlertClick = { openedAlerts += it },
           nowMillis = NOW,
-          distanceTexts = mapOf(alert.id to "600 m away"),
+          distanceTexts = distanceTexts,
       )
     }
     composeTestRule.waitForIdle()
@@ -48,10 +58,11 @@ class AlertsMapContentTest {
       composeTestRule.onAllNodesWithTag(AlertsMapTestTags.SHEET).fetchSemanticsNodes().isNotEmpty()
 
   /**
-   * Taps Nala's pin. The map is centred on her, and her red pin (36 dp, its tip on that point) is
-   * drawn just above the centre.
+   * Taps the pin in the centre of the map. The map is centred on the first alert, and its red pin
+   * (36 dp, its tip on that point) is drawn just above the centre. When pins overlap, the last one
+   * is drawn on top and gets the tap.
    */
-  private fun tapNalasPin() {
+  private fun tapTheCentrePin() {
     composeTestRule.onNodeWithTag(AlertsMapTestTags.MAP).performTouchInput {
       click(Offset(center.x, center.y - 18.dp.toPx()))
     }
@@ -94,7 +105,7 @@ class AlertsMapContentTest {
   fun tappingAPin_opensItsSheet_insteadOfTheAlert() {
     setMap()
 
-    tapNalasPin()
+    tapTheCentrePin()
 
     composeTestRule.onNodeWithTag(AlertsMapTestTags.SHEET).assertIsDisplayed()
     inSheet("Nala").assertIsDisplayed()
@@ -107,9 +118,9 @@ class AlertsMapContentTest {
 
   @Test
   fun sheet_saysWhenThePetWasLastSeen() {
-    setMap(NALA.copy(lastSeenAtMillis = NOW - 20 * MINUTE))
+    setMap(listOf(NALA.copy(lastSeenAtMillis = NOW - 20 * MINUTE)))
 
-    tapNalasPin()
+    tapTheCentrePin()
 
     inSheet("Lost 2 h ago · last seen 20 min ago").assertIsDisplayed()
   }
@@ -117,7 +128,7 @@ class AlertsMapContentTest {
   @Test
   fun seeAlert_opensTheAlertOnce_andClosesTheSheet() {
     setMap()
-    tapNalasPin()
+    tapTheCentrePin()
 
     composeTestRule.onNodeWithTag(AlertsMapTestTags.SEE_ALERT).performClick()
 
@@ -128,12 +139,59 @@ class AlertsMapContentTest {
   @Test
   fun swipingTheSheetDown_closesIt_withoutOpeningTheAlert() {
     setMap()
-    tapNalasPin()
+    tapTheCentrePin()
 
     composeTestRule.onNodeWithTag(AlertsMapTestTags.SHEET).performTouchInput { swipeDown() }
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) { !sheetShown() }
     assertTrue(openedAlerts.isEmpty())
+  }
+
+  @Test
+  fun tappingThePinThatIsNotFirst_showsAndOpensThatPet() {
+    // Both at the same place: Milo, last in the list, is drawn on top and gets the tap
+    setMap(
+        listOf(NALA, MILO),
+        distanceTexts = mapOf(NALA.id to "600 m away", MILO.id to "1.2 km away"),
+    )
+
+    tapTheCentrePin()
+
+    inSheet("Milo").assertIsDisplayed()
+    inSheet("1.2 km away").assertIsDisplayed()
+    inSheet("Nala").assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertsMapTestTags.SEE_ALERT).performClick()
+    assertEquals(listOf("milo"), openedAlerts)
+  }
+
+  @Test
+  fun screen_showsTheTimeAndDistanceThatHomeComputes() {
+    val auth = FakeAuthRepository()
+    val users = FakeUserRepository()
+    runBlocking {
+      val uid = auth.signInWithGoogle("token").getOrThrow().uid
+      // No GPS position in this test, so the distance is measured from home, 600 m north of Nala
+      val home = NALA.lastKnownLocation.let { Location(it.latitude + 0.0054, it.longitude) }
+      users.saveUser(UserProfile(uid = uid, name = "Sam", email = "sam@x.ch", homeLocation = home))
+    }
+    val viewModel =
+        HomeViewModel(
+            authRepository = auth,
+            userRepository = users,
+            petRepository = FakePetRepository(),
+            alertRepository =
+                FakeOpenAlertsRepository(listOf(NALA.copy(lastSeenAtMillis = NOW - 20 * MINUTE))),
+            now = { NOW },
+        )
+    composeTestRule.setContent { AlertsMapScreen(viewModel = viewModel) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.distanceTexts.isNotEmpty()
+    }
+
+    tapTheCentrePin()
+
+    inSheet("Lost 2 h ago · last seen 20 min ago").assertIsDisplayed()
+    inSheet("600 m away").assertIsDisplayed()
   }
 
   private companion object {
@@ -150,5 +208,6 @@ class AlertsMapContentTest {
             petName = "Nala",
             petSpecies = Species.CAT,
         )
+    val MILO = NALA.copy(id = "milo", petId = "milo", petName = "Milo", petSpecies = Species.DOG)
   }
 }
