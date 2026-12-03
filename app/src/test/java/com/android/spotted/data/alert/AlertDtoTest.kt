@@ -207,6 +207,13 @@ class AlertDtoTest {
   }
 
   @Test
+  fun toDto_dropsNegativeDuration_butKeepsZeroAndPositive() {
+    assertNull(found.copy(durationMillis = -1L).toDto().durationMillis)
+    assertEquals(0L, found.copy(durationMillis = 0L).toDto().durationMillis)
+    assertEquals(3_600_000L, found.copy(durationMillis = 3_600_000L).toDto().durationMillis)
+  }
+
+  @Test
   fun toDomain_unknownHowOrCondition_readsAsUnknown_keepingTheRest() {
     val dto = closed.toDto().copy(found = found.toDto().copy(how = "BY_MAGIC", condition = "SICK"))
 

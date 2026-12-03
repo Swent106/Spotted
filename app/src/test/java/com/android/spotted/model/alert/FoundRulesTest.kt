@@ -23,6 +23,7 @@ class FoundRulesTest {
   fun foundDistance_missingPosition_returnsNull() {
     assertNull(foundDistanceKm(null, Location(46.0, 6.0)))
     assertNull(foundDistanceKm(Location(46.0, 6.0), null))
+    assertNull(foundDistanceKm(null, null))
   }
 
   @Test
@@ -36,6 +37,8 @@ class FoundRulesTest {
     assertNull(lostDurationMillis(null, 100L))
     assertNull(lostDurationMillis(100L, null))
     assertNull(lostDurationMillis(0L, 100L))
+    assertNull(lostDurationMillis(100L, 0L))
+    assertNull(lostDurationMillis(-1L, 100L))
     assertEquals(0L, lostDurationMillis(200L, 100L))
   }
 }
