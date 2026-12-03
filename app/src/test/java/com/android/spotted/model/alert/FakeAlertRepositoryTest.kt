@@ -327,6 +327,37 @@ class FakeAlertRepositoryTest {
     assertTrue(result.exceptionOrNull() is NoSuchElementException)
   }
 
+  @Test
+  fun updatePetPhotos_onOpenAlert_replacesOnlyThePhotos() = runTest {
+    val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
+    repository.publishAlert(alert.copy(petPhotoUrls = listOf("fake://old")))
+
+    repository.updatePetPhotos("alert-1", listOf("fake://1", "fake://2")).getOrThrow()
+
+    assertEquals(
+        alert.copy(petPhotoUrls = listOf("fake://1", "fake://2")),
+        repository.getAlertById("alert-1").getOrThrow(),
+    )
+  }
+
+  @Test
+  fun updatePetPhotos_onClosedAlert_leavesTheAlert() = runTest {
+    repository.publishAlert(alert(id = "alert-1", latitude = 0.0, longitude = 0.0))
+    repository.closeAlert("alert-1")
+    val closed = repository.getAlertById("alert-1").getOrThrow()
+
+    assertTrue(repository.updatePetPhotos("alert-1", listOf("fake://1")).isSuccess)
+
+    assertEquals(closed, repository.getAlertById("alert-1").getOrThrow())
+  }
+
+  @Test
+  fun updatePetPhotos_onMissingAlert_failsWithNoSuchElement() = runTest {
+    val result = repository.updatePetPhotos("missing", listOf("fake://1"))
+
+    assertTrue(result.exceptionOrNull() is NoSuchElementException)
+  }
+
   private fun alert(
       id: String,
       lostAtMillis: Long = 1L,

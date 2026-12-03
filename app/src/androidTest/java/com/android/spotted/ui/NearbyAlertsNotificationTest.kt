@@ -144,6 +144,8 @@ class NearbyAlertsNotificationTest {
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         error("unused")
 
+    override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>) = error("unused")
+
     override suspend fun getOpenAlertsNear(center: Location, radiusKm: Double) = error("unused")
 
     override suspend fun getCachedOpenAlertsNear(center: Location, radiusKm: Double, limit: Int) =

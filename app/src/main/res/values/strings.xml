@@ -42,7 +42,7 @@
     <string name="loss_environment_suburb">Suburb</string>
     <string name="loss_environment_village_or_rural">Village or countryside</string>
     <string name="loss_environment_forest_or_mountain">Forest or mountain</string>
-    <string name="add_pets_photo_section">PHOTO</string>
+    <string name="add_pets_photo_section">PHOTOS</string>
     <string name="add_pets_description_section">DESCRIPTION</string>
     <string name="add_pets_description_placeholder">Colour, size, collar…</string>
     <string name="add_pets_age_section">AGE</string>
@@ -74,7 +74,7 @@
     <string name="add_pets_save_and_continue">Save &amp; continue</string>
     <string name="add_pets_add_another">Add another pet</string>
     <string name="add_pets_not_signed_in">You need to be signed in to add a pet</string>
-    <string name="add_pets_photo_upload_error">The photo couldn\'t be uploaded: the pet was saved without it</string>
+    <string name="add_pets_photo_upload_error">Not all photos could be uploaded: the pet was saved without the missing ones</string>
     <string name="add_pets_save_error">Unable to save the pet</string>
     <string name="edit_pet_load_error">Unable to load the pet</string>
     <string name="edit_pet_save_error">Unable to save changes to the pet</string>
@@ -84,6 +84,7 @@
     <string name="edit_pet_future_birth_year_error">Birth year cannot be in the future</string>
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
+    <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
     <string name="edit_pet_open_alert_error">Close this pet\'s open alert before deleting it</string>
@@ -125,7 +126,9 @@
     <string name="personal_info_create_profile">Create profile</string>
     <string name="personal_info_save_changes">Save changes</string>
     <string name="photo_camera_unavailable">Unable to open the camera. Choose a photo from your gallery instead.</string>
-    <string name="pet_photo_description">Pet photo</string>
+    <string name="pet_photo_description">Pet photo %1$d of %2$d</string>
+    <string name="pet_photo_remove">Remove photo %1$d</string>
+    <string name="pet_photo_limit_reached">You\'ve added the most photos a pet can have. Remove one to add another.</string>
     <string name="pet_photo_upload">Upload a photo</string>
     <string name="photo_take">Take a photo</string>
     <string name="photo_change">Change photo</string>

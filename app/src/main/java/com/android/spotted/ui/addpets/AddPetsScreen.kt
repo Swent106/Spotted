@@ -118,7 +118,8 @@ fun AddPetsContent(
     onSkipClick: () -> Unit,
     onNameChange: (String) -> Unit,
     onSpeciesSelect: (Species) -> Unit,
-    onPhotoChange: (String?) -> Unit,
+    onPhotoAdd: (String) -> Unit,
+    onPhotoRemove: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onAgeChange: (String) -> Unit,
     onBehaviorToggle: (Behavior) -> Unit,
@@ -172,8 +173,10 @@ fun AddPetsContent(
         FormCard {
           SectionLabel(R.string.add_pets_photo_section)
           PetPhotoPicker(
-              photoUri = state.photoUri,
-              onPhotoSelected = onPhotoChange,
+              photoUris = state.photoUris,
+              canAddPhoto = state.canAddPhoto,
+              onPhotoAdded = onPhotoAdd,
+              onPhotoRemoved = onPhotoRemove,
               onPhotoError = onPhotoError,
               isSaving = state.isSaving,
           )
@@ -525,7 +528,8 @@ fun AddPetsScreen(
       onSkipClick = viewModel::skip,
       onNameChange = viewModel::onNameChanged,
       onSpeciesSelect = viewModel::onSpeciesChanged,
-      onPhotoChange = viewModel::onPhotoChanged,
+      onPhotoAdd = viewModel::onPhotoAdded,
+      onPhotoRemove = viewModel::onPhotoRemoved,
       onDescriptionChange = viewModel::onDescriptionChanged,
       onAgeChange = viewModel::onAgeChanged,
       onBehaviorToggle = viewModel::onBehaviorToggled,

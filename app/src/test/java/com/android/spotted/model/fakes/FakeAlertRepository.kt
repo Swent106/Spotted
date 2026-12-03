@@ -98,6 +98,18 @@ class FakeAlertRepository(private val now: () -> Long = { 0L }) : AlertRepositor
     return Result.success(true)
   }
 
+  override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    val alert =
+        alerts.value[alertId]
+            ?: return Result.failure(NoSuchElementException("No alert with id $alertId"))
+    if (alert.status == AlertStatus.CLOSED) return Result.success(Unit)
+    alerts.update { it + (alertId to alert.copy(petPhotoUrls = photoUrls)) }
+    return Result.success(Unit)
+  }
+
   override suspend fun getOpenAlertsByOwner(ownerId: String): Result<List<Alert>> {
     failure?.let {
       return Result.failure(it)

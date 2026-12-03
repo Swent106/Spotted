@@ -52,7 +52,8 @@ class AddPetsScreenTest {
           onSkipClick = { skipClicks++ },
           onNameChange = { names += it },
           onSpeciesSelect = { speciesSelected += it },
-          onPhotoChange = {},
+          onPhotoAdd = {},
+          onPhotoRemove = {},
           onDescriptionChange = { descriptions += it },
           onAgeChange = { ages += it },
           onBehaviorToggle = { behaviorsToggled += it },
@@ -219,10 +220,19 @@ class AddPetsScreenTest {
   }
 
   @Test
-  fun photo_isShownWhenChosen() {
-    setContent(completeForm.copy(photoUri = "content://test/photo.jpg"))
+  fun photos_areAllShownWhenChosen() {
+    setContent(completeForm.copy(photoUris = listOf("content://test/1", "content://test/2")))
 
-    node(PetPhotoPickerTestTags.PREVIEW).performScrollTo().assertIsDisplayed()
+    node(PetPhotoPickerTestTags.preview(0)).performScrollTo().assertIsDisplayed()
+    node(PetPhotoPickerTestTags.preview(1)).assertIsDisplayed()
+    node(PetPhotoPickerTestTags.ADD_BUTTON).assertExists()
+  }
+
+  @Test
+  fun photos_atTheLimit_hideTheAddButton() {
+    setContent(completeForm.copy(photoUris = List(Pet.MAX_PHOTOS) { "content://test/$it" }))
+
+    node(PetPhotoPickerTestTags.LIMIT_MESSAGE).performScrollTo().assertIsDisplayed()
     node(PetPhotoPickerTestTags.ADD_BUTTON).assertDoesNotExist()
   }
 
@@ -234,6 +244,21 @@ class AddPetsScreenTest {
 
   /** Names of the pets saved so far: the ViewModel only lists a pet once the save succeeded. */
   private fun AddPetsViewModel.savedNames() = uiState.value.addedPets.map { it.name }
+
+  @Test
+  fun addPetsScreen_withViewModel_removesTheChosenPhoto() {
+    val viewModel = viewModel()
+    composeTestRule.setContent { AddPetsScreen(viewModel = viewModel) }
+    composeTestRule.runOnIdle {
+      viewModel.onPhotoAdded("content://test/1")
+      viewModel.onPhotoAdded("content://test/2")
+    }
+
+    node(PetPhotoPickerTestTags.removeButton(0)).performScrollTo().performClick()
+
+    node(PetPhotoPickerTestTags.preview(1)).assertDoesNotExist()
+    assertEquals(listOf("content://test/2"), viewModel.uiState.value.photoUris)
+  }
 
   @Test
   fun addPetsScreen_withViewModel_addsSeveralPets() {
@@ -285,7 +310,8 @@ class AddPetsScreenTest {
           onSkipClick = {},
           onNameChange = {},
           onSpeciesSelect = {},
-          onPhotoChange = {},
+          onPhotoAdd = {},
+          onPhotoRemove = {},
           onDescriptionChange = {},
           onAgeChange = {},
           onBehaviorToggle = {},
