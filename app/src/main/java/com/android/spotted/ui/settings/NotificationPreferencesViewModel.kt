@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -42,14 +43,22 @@ class NotificationPreferencesViewModel(
   private val _uiState = MutableStateFlow(NotificationPreferencesUiState())
   val uiState: StateFlow<NotificationPreferencesUiState> = _uiState.asStateFlow()
 
-  /**
-   * The preferences of the last change still being saved, or null when no save is running. Quick
-   * changes build on it, not on the state, so a second tap doesn't undo a first one not saved yet.
-   */
-  private var pending: NotificationPreferences? = null
+  /** A change being saved: whose it is, the preferences it saves, and which save it is. */
+  private data class PendingChange(
+      val uid: String,
+      val preferences: NotificationPreferences,
+      val saveId: Long,
+  )
 
-  /** How many saves are running; [pending] is cleared when the last one ends. */
-  private var runningSaves = 0
+  /**
+   * The last change still being saved, or null when none is. Quick changes of the same user build
+   * on it, not on the state, so a second tap doesn't undo a first one not saved yet. Only the save
+   * that made it clears it, so an older save ending, even failed, never drops a newer change.
+   */
+  private var pending: PendingChange? = null
+
+  /** The id of the last save asked for; each save gets the next one. */
+  private var lastSaveId = 0L
 
   init {
     observeSignedInUser()
@@ -61,6 +70,12 @@ class NotificationPreferencesViewModel(
       authRepository.currentUser
           .map { it?.uid }
           .distinctUntilChanged()
+          .onEach {
+            // Another user (or none): forget the previous one's changes, and load again, so
+            // nothing can be changed from the previous user's preferences
+            pending = null
+            _uiState.value = NotificationPreferencesUiState()
+          }
           .flatMapLatest { uid ->
             // Signed out: nothing to show or save
             if (uid == null) flowOf(Result.failure(IllegalStateException("Signed out")))
@@ -112,7 +127,8 @@ class NotificationPreferencesViewModel(
    * with [QUIET_HOURS_SAME_TIME], and nothing is saved.
    */
   private fun changeQuietHours(change: (Bounds) -> Bounds) {
-    val current = (pending ?: _uiState.value.preferences).quietHours ?: return
+    val uid = authRepository.currentUser.value?.uid ?: return
+    val current = latestPreferences(uid).quietHours ?: return
     val bounds = change(Bounds(current.startMinute, current.endMinute))
     val quietHours = QuietHours.of(bounds.start, bounds.end)
     if (quietHours == null) {
@@ -124,22 +140,32 @@ class NotificationPreferencesViewModel(
   }
 
   /**
+   * The preferences of [uid] with every change asked for: the pending change if it is theirs,
+   * otherwise what is saved.
+   */
+  private fun latestPreferences(uid: String): NotificationPreferences =
+      pending?.takeIf { it.uid == uid }?.preferences ?: _uiState.value.preferences
+
+  /**
    * Saves the preferences changed by [change]. Ignored while they can't be edited (loading, load
-   * error or signed out). A failed save keeps what is saved and shows [SAVE_FAILED]; the next
-   * successful save clears it.
+   * error or signed out). The last save asked for decides the error: [SAVE_FAILED] if it failed,
+   * none if it worked, since it includes every earlier change. A save of a user who has since
+   * signed out shows nothing.
    */
   private fun save(change: (NotificationPreferences) -> NotificationPreferences) {
-    val state = _uiState.value
     val uid = authRepository.currentUser.value?.uid
-    if (!state.canEdit || uid == null) return
-    val updated = change(pending ?: state.preferences)
-    pending = updated
-    runningSaves++
+    if (!_uiState.value.canEdit || uid == null) return
+    val updated = change(latestPreferences(uid))
+    val saveId = ++lastSaveId
+    pending = PendingChange(uid, updated, saveId)
     viewModelScope.launch {
       val result = preferencesRepository.savePreferences(uid, updated)
-      runningSaves--
-      if (runningSaves == 0 || result.isFailure) pending = null
-      _uiState.update { it.copy(saveErrorMessage = if (result.isSuccess) null else SAVE_FAILED) }
+      // Only the last change ends the series: an older save ending, even failed, keeps it
+      if (pending?.saveId == saveId) pending = null
+      val stillTheirs = authRepository.currentUser.value?.uid == uid
+      if (saveId == lastSaveId && stillTheirs) {
+        _uiState.update { it.copy(saveErrorMessage = if (result.isSuccess) null else SAVE_FAILED) }
+      }
     }
   }
 
