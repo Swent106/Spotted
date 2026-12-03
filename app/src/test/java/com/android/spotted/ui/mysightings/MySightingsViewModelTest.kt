@@ -151,6 +151,69 @@ class MySightingsViewModelTest {
         assertNull(vm.uiState.value.destinationAlertId)
       }
 
+  @Test
+  fun addressFailure_fallsBackToCoordinates() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        addresses.failure = IllegalStateException("offline")
+        sightings.reportSighting(sighting("coordinate-row", uid, null, 1L))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            "${PLACE.latitude}, ${PLACE.longitude}",
+            vm.uiState.value.sightings.single().place,
+        )
+      }
+
+  @Test
+  fun alertLookupFailure_keepsTheSightingWithoutPetName() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.reportSighting(sighting("alert-row", uid, "missing-alert", 1L))
+        alerts.failure = IllegalStateException("offline")
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val row = vm.uiState.value.sightings.single()
+        assertEquals("alert-row", row.id)
+        assertNull(row.petName)
+        assertFalse(row.isAlertOpen)
+      }
+
+  @Test
+  fun openUnknownSighting_isIgnored() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.reportSighting(sighting("known", uid, null, 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.open("unknown")
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
+  @Test
+  fun openAlertLookupFailure_showsAnAlertError() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        alerts.publishAlert(alert("open", "Milo", AlertStatus.OPEN))
+        sightings.reportSighting(sighting("open-sighting", uid, "open", 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        alerts.failure = IllegalStateException("offline")
+        vm.open("open-sighting")
+        advanceUntilIdle()
+
+        assertEquals(MySightingsViewModel.ALERT_LOAD_FAILED, vm.uiState.value.errorMessage)
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
   private fun alert(id: String, petName: String, status: AlertStatus) =
       Alert(
           id = id,
