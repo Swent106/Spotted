@@ -101,7 +101,7 @@ fun DirectionPickerContent(
   Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(28.dp),
-      color = Color.White,
+      color = SpottedTheme.colors.surface,
   ) {
     Column(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
@@ -123,8 +123,8 @@ fun DirectionPickerContent(
                     onClick = { onDirectionSelected(null) },
                     modifier = Modifier.weight(1f).height(60.dp).testTag("sighting_noIdea"),
                     shape = RoundedCornerShape(22.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.5.dp, Color(0xFFD8D8D8)),
+                    color = SpottedTheme.colors.surface,
+                    border = BorderStroke(1.5.dp, SpottedTheme.colors.buttonBorder),
                 ) {
                   Box(
                       modifier = Modifier.fillMaxSize(),
@@ -145,7 +145,9 @@ fun DirectionPickerContent(
                             .height(60.dp)
                             .testTag("sighting_direction_${label.lowercase()}"),
                     shape = RoundedCornerShape(22.dp),
-                    color = if (isSelected) SpottedTheme.colors.blue else Color(0xFFF3F4F6),
+                    color =
+                        if (isSelected) SpottedTheme.colors.blue
+                        else SpottedTheme.colors.inputBackground,
                 ) {
                   Box(
                       modifier = Modifier.fillMaxSize(),

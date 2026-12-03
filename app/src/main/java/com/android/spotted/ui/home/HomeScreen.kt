@@ -107,6 +107,7 @@ object HomeScreenTestTags {
   const val ALERTS_ERROR = "home_alertsError"
   const val ALERTS_RETRY = "home_alertsRetry"
   const val ALERTS_EMPTY = "home_alertsEmpty"
+  const val ALERT_CAROUSEL = "home_alertCarousel"
   const val OFFLINE_BANNER = "home_offlineBanner"
   const val OFFLINE_RETRY = "home_offlineRetry"
   const val REPORT_MISSING_BUTTON = "home_reportMissingButton"
@@ -118,6 +119,14 @@ object HomeScreenTestTags {
   const val TAB_MAP = "home_tabMap"
   const val TAB_CAMERA = "home_tabCamera"
   const val TAB_PROFILE = "home_tabProfile"
+  const val WAITING_BANNER = "home_waitingBanner"
+  const val WAITING_SHEET = "home_waitingSheet"
+  const val WAITING_CLOSE = "home_waitingClose"
+  const val WAITING_ERROR = "home_waitingError"
+  const val DELETE_DIALOG = "home_deleteDialog"
+  const val DELETE_CONFIRM = "home_deleteConfirm"
+  const val DELETE_CANCEL = "home_deleteCancel"
+  const val SENT_SNACKBAR = "home_sentSnackbar"
 
   fun petCard(petId: String) = "home_pet_$petId"
 
@@ -127,7 +136,9 @@ object HomeScreenTestTags {
 
   fun alertDistance(alertId: String) = "home_alertDistance_$alertId"
 
-  fun seenButton(alertId: String) = "home_seenButton_$alertId"
+  fun waitingRow(sightingId: String) = "home_waitingRow_$sightingId"
+
+  fun waitingDelete(sightingId: String) = "home_waitingDelete_$sightingId"
 }
 
 /** Texts of the Home screen that tests check. */
@@ -148,7 +159,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
     onMissingPetClick: (alertId: String) -> Unit = {},
@@ -177,9 +187,14 @@ fun HomeScreen(
       onProfileClick = onProfileClick,
       onScanTagClick = onScanTagClick,
       onAlertClick = onAlertClick,
-      onSeenPetClick = onSeenPetClick,
       onRetryClick = viewModel::refresh,
       onNotificationsClick = onNotificationsClick,
+      onWaitingBannerClick = viewModel::openWaitingSheet,
+      onWaitingSheetClose = viewModel::closeWaitingSheet,
+      onWaitingDeleteClick = viewModel::askToDeleteWaiting,
+      onWaitingDeleteConfirm = viewModel::confirmDeleteWaiting,
+      onWaitingDeleteCancel = viewModel::cancelDeleteWaiting,
+      onSentSightingShown = viewModel::sentSightingShown,
       onSettingsClick = onSettingsClick,
   )
 }
@@ -190,7 +205,6 @@ fun HomeScreenContent(
     state: HomeUiState,
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
@@ -201,6 +215,12 @@ fun HomeScreenContent(
     onCameraClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onScanTagClick: () -> Unit = {},
+    onWaitingBannerClick: () -> Unit = {},
+    onWaitingSheetClose: () -> Unit = {},
+    onWaitingDeleteClick: (sightingId: String) -> Unit = {},
+    onWaitingDeleteConfirm: () -> Unit = {},
+    onWaitingDeleteCancel: () -> Unit = {},
+    onSentSightingShown: () -> Unit = {},
 ) {
   var isOpeningPetProfile by remember { mutableStateOf(false) }
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -212,6 +232,16 @@ fun HomeScreenContent(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
   val snackbarHostState = remember { SnackbarHostState() }
+  // "Your sighting of Milo was sent": marked as shown once it is gone, as a new state would cancel
+  // it. It waits for the "Waiting to send" sheet to close, as it would be hidden behind it.
+  val sentMessage = state.sentSighting?.let { sentMessage(it) }
+  LaunchedEffect(state.sentSighting, state.isWaitingSheetOpen) {
+    if (sentMessage != null && !state.isWaitingSheetOpen) {
+      snackbarHostState.currentSnackbarData?.dismiss()
+      snackbarHostState.showSnackbar(SentSnackbarVisuals(sentMessage))
+      onSentSightingShown()
+    }
+  }
 
   Box(
       Modifier.fillMaxSize()
@@ -231,7 +261,10 @@ fun HomeScreenContent(
     Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = {
-          SnackbarHost(snackbarHostState, Modifier.testTag(HomeScreenTestTags.SNACKBAR))
+          // The "sighting sent" message is the only snackbar on Home
+          SnackbarHost(snackbarHostState, Modifier.testTag(HomeScreenTestTags.SNACKBAR)) { data ->
+            SentSnackbar(data.visuals.message)
+          }
         },
         bottomBar = {
           Box(Modifier.fillMaxWidth().navigationBarsPadding(), Alignment.Center) {
@@ -243,7 +276,6 @@ fun HomeScreenContent(
           state = state,
           onReportMissingClick = onReportMissingClick,
           onAlertClick = onAlertClick,
-          onSeenPetClick = onSeenPetClick,
           onRetryClick = onRetryClick,
           onAddPetClick = onAddPetClick,
           onPetClick = { petId ->
@@ -262,9 +294,22 @@ fun HomeScreenContent(
           onSettingsClick = onSettingsClick,
           onNotificationsClick = onNotificationsClick,
           onScanTagClick = onScanTagClick,
+          onWaitingBannerClick = onWaitingBannerClick,
           modifier = Modifier.padding(innerPadding),
       )
     }
+  }
+
+  if (state.isWaitingSheetOpen) {
+    WaitingSightingsSheet(
+        sightings = state.waitingSightings,
+        errorMessage = state.waitingErrorMessage,
+        onDeleteClick = onWaitingDeleteClick,
+        onClose = onWaitingSheetClose,
+    )
+  }
+  if (state.waitingDeleteId != null) {
+    DeleteWaitingDialog(onConfirm = onWaitingDeleteConfirm, onCancel = onWaitingDeleteCancel)
   }
 }
 
@@ -274,7 +319,6 @@ private fun HomeList(
     state: HomeUiState,
     onReportMissingClick: () -> Unit,
     onAlertClick: (alertId: String) -> Unit,
-    onSeenPetClick: (alertId: String) -> Unit,
     onRetryClick: () -> Unit,
     onAddPetClick: () -> Unit,
     onPetClick: (petId: String) -> Unit,
@@ -282,6 +326,7 @@ private fun HomeList(
     onSettingsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onScanTagClick: () -> Unit,
+    onWaitingBannerClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   // Lazy, so that a long list of lost pets only composes what is on screen
@@ -311,7 +356,9 @@ private fun HomeList(
 
     petsSection(state, onRetryClick, onAddPetClick, onPetClick, onMissingPetClick)
 
-    lostPetsSection(state, onAlertClick, onSeenPetClick, onRetryClick)
+    waitingBanner(state, onWaitingBannerClick)
+
+    lostPetsSection(state, onAlertClick, onRetryClick)
 
     // Report a pet missing: at the end of the scroll, as in Figma
     item(key = "reportMissing") {
@@ -866,7 +913,7 @@ private val previewState =
                     petPhotoUrl = "preview://milo",
                 )
             ),
-        lostPetsNearby =
+        carouselAlerts =
             HomeSection(
                 listOf(
                     Alert(
@@ -891,12 +938,26 @@ private val previewState =
                     ),
                 )
             ),
+        lostPetsCount = 2,
         nowMillis = PREVIEW_NOW,
     )
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenContentPreview() {
+  HomeScreenContent(state = previewState)
+}
+
+/** Larger system font: the carousel cards grow and keep their distance chip. */
+@Preview(
+    name = "Font scale 1.3",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    fontScale = 1.3f,
+)
+@Composable
+private fun HomeScreenContentLargeFontPreview() {
   HomeScreenContent(state = previewState)
 }
 
@@ -914,7 +975,7 @@ private fun HomeScreenContentLoadingPreview() {
           HomeUiState(
               userName = "Rayen",
               pets = HomeSection(isLoading = true),
-              lostPetsNearby = HomeSection(isLoading = true),
+              carouselAlerts = HomeSection(isLoading = true),
           )
   )
 }

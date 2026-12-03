@@ -3,23 +3,27 @@
 package com.android.spotted.ui.alertdetail
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.buildAlertLink
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.distanceKm
@@ -54,16 +58,22 @@ class AlertDetailScreenWiringTest {
           petSpecies = Species.CAT,
       )
 
-  /** Keeps the activities the screen starts instead of starting them. */
-  private class RecordingContext(base: Context) : ContextWrapper(base) {
+  /**
+   * Keeps the activities the screen starts instead of starting them. With [noAppToOpen], it fails
+   * like a phone where no app can open them, after keeping the attempt.
+   */
+  private class RecordingContext(base: Context, private val noAppToOpen: Boolean = false) :
+      ContextWrapper(base) {
     val started = mutableListOf<Intent>()
 
     override fun startActivity(intent: Intent) {
       started += intent
+      if (noAppToOpen) throw ActivityNotFoundException()
     }
   }
 
-  private val context = RecordingContext(InstrumentationRegistry.getInstrumentation().targetContext)
+  private val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+  private val context = RecordingContext(targetContext)
 
   /** Granted beforehand, so the system permission dialog never covers the screen. */
   @Before
@@ -77,13 +87,14 @@ class AlertDetailScreenWiringTest {
   private fun setScreen(
       onBack: () -> Unit = {},
       viewModel: AlertDetailViewModel = AlertDetailViewModel(SingleAlertRepository(alert)),
+      screenContext: Context = context,
   ) {
     composeTestRule.setContent {
       // The recording context is not an activity: keep the activity's result registry, which the
       // location permission request needs
       val registryOwner = checkNotNull(LocalActivityResultRegistryOwner.current)
       CompositionLocalProvider(
-          LocalContext provides context,
+          LocalContext provides screenContext,
           LocalActivityResultRegistryOwner provides registryOwner,
       ) {
         AlertDetailScreen(
@@ -126,6 +137,36 @@ class AlertDetailScreenWiringTest {
     assertEquals("text/plain", send.type)
     val text = send.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
     assertTrue(text, text.startsWith("Luna is missing near 46.5197, 6.6323."))
+    assertTrue(text, text.endsWith(buildAlertLink(alert.id).getOrThrow()))
+  }
+
+  @Test
+  fun lastSeenMap_opensTheLocationInTheMapsApp() {
+    setScreen()
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
+    composeTestRule.waitForIdle()
+
+    val view = context.started.single()
+    assertEquals(Intent.ACTION_VIEW, view.action)
+    assertEquals("geo:46.5197,6.6323?q=46.5197,6.6323", view.dataString)
+  }
+
+  @Test
+  fun lastSeenMap_withoutAMapsApp_triesToOpenIt_andDoesNotCrash() {
+    val noMapsApp = RecordingContext(targetContext, noAppToOpen = true)
+    setScreen(screenContext = noMapsApp)
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
+    composeTestRule.waitForIdle()
+
+    // The tap did try to open the location: only the missing app stopped it
+    val attempt = noMapsApp.started.single()
+    assertEquals(Intent.ACTION_VIEW, attempt.action)
+    assertEquals("geo:46.5197,6.6323?q=46.5197,6.6323", attempt.dataString)
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).assertIsDisplayed()
   }
 
   @Test

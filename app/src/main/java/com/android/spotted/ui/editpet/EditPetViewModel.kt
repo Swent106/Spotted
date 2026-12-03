@@ -12,6 +12,7 @@ import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
@@ -42,12 +43,17 @@ class EditPetViewModel(
     loadPet()
   }
 
+  /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name, errorMessage = null) }
+    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
+  /** A breed of the previous species is cleared, so a dog breed is never saved on a cat. */
   fun onSpeciesChanged(species: Species) {
-    _uiState.update { it.copy(species = species, errorMessage = null) }
+    _uiState.update {
+      if (species == it.species) it.copy(errorMessage = null)
+      else it.copy(species = species, breed = "", breedId = null, errorMessage = null)
+    }
   }
 
   fun onBreedChanged(breed: String) {
@@ -62,16 +68,26 @@ class EditPetViewModel(
     _uiState.update { it.copy(photoUri = photoUri, errorMessage = null) }
   }
 
+  /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
-    _uiState.update { it.copy(description = description, errorMessage = null) }
+    _uiState.update {
+      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+    }
   }
 
+  /**
+   * Sets the birth year, or clears it with null. A year before [MIN_BIRTH_YEAR] or in the future is
+   * kept on screen, so what was typed doesn't vanish, but [EditPetUiState.birthYearError] blocks
+   * saving until it is fixed.
+   */
   fun onBirthYearChanged(birthYear: Int?) {
-    if (birthYear != null && birthYear > currentYear()) {
-      _uiState.update { it.copy(errorMessage = R.string.edit_pet_future_birth_year_error) }
-      return
-    }
-    _uiState.update { it.copy(birthYear = birthYear, errorMessage = null) }
+    val error =
+        if (birthYear != null && birthYear !in MIN_BIRTH_YEAR..currentYear()) {
+          R.string.edit_pet_birth_year_invalid
+        } else {
+          null
+        }
+    _uiState.update { it.copy(birthYear = birthYear, birthYearError = error, errorMessage = null) }
   }
 
   /** Sets the optional details: sex, neutered, size, lifestyle and microchip. */

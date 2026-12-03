@@ -3,7 +3,9 @@
 package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -27,6 +29,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.ui.components.PetDetailsChipsTestTags
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +43,7 @@ class AlertDetailScreenTest {
   @Test
   fun openAlert_showsPetDetailsHighlightedNeedsAndReportAction() {
     var reportClicked = false
+    var shareClicked = false
     val alert =
         Alert(
             id = "alert-1",
@@ -58,6 +62,7 @@ class AlertDetailScreenTest {
       AlertDetailContent(
           state = AlertDetailUiState(alert = alert),
           onReportSighting = { reportClicked = true },
+          onShare = { shareClicked = true },
       )
     }
 
@@ -94,10 +99,45 @@ class AlertDetailScreenTest {
         .assertIsDisplayed()
         .performClick()
     assertTrue(reportClicked)
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
+    assertTrue(shareClicked)
+  }
+
+  @Test
+  fun tappingTheLastSeenMap_opensTheLastKnownLocation() {
+    var opened: Location? = null
+    val alert =
+        Alert(
+            id = "alert-map",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5197, 6.6323),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = alert),
+          onOpenLocation = { opened = it },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    // Named for TalkBack, and the target of the tap
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
+        .assertContentDescriptionEquals(OPEN_MAP_DESCRIPTION)
+        .assertHasClickAction()
+        .performClick()
+
+    assertEquals(Location(46.5197, 6.6323), opened)
   }
 
   @Test
   fun closedAlert_showsFoundMessageAndHidesReportAction() {
+    var shareClicked = false
     val alert =
         Alert(
             id = "alert-closed",
@@ -112,13 +152,49 @@ class AlertDetailScreenTest {
         )
     val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = alert),
+          onShare = { shareClicked = true },
+      )
+    }
 
     composeTestRule
         .onNodeWithTag(AlertDetailTestTags.FOUND_MESSAGE)
         .assertIsDisplayed()
         .assertTextEquals(context.getString(R.string.alert_detail_found_message, "Milo"))
     composeTestRule.onNodeWithTag(AlertDetailTestTags.REPORT_SIGHTING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
+    assertTrue(shareClicked)
+  }
+
+  @Test
+  fun shareError_isShownUnderAlertActions() {
+    val alert =
+        Alert(
+            id = "alert-1",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5, 6.6),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state =
+              AlertDetailUiState(
+                  alert = alert,
+                  shareErrorMessage = AlertDetailViewModel.SHARE_FAILED,
+              )
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.ERROR)
+        .assertIsDisplayed()
+        .assertTextEquals(AlertDetailViewModel.SHARE_FAILED)
   }
 
   @Test

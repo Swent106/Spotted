@@ -223,6 +223,8 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertEquals(nearby.take(10), viewModel.uiState.value.carouselAlerts.items)
+        // The title counts all 12 nearby alerts, not only the 10 cards
+        assertEquals(12, viewModel.uiState.value.lostPetsCount)
         assertNull(viewModel.uiState.value.carouselAlerts.errorMessage)
       }
 

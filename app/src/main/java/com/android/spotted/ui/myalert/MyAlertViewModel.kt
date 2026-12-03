@@ -182,10 +182,13 @@ class MyAlertViewModel(
           failedMessage = DISMISS_FAILED,
       )
 
-  /** Restores a sighting hidden by votes to the owner's review queue. */
+  /**
+   * Restores the sighting [id], hidden by votes, to the owner's review queue, and cancels the false
+   * verdict its reporter took when it was hidden. Votes can never hide it again.
+   */
   fun restore(id: String) =
       review(
-          update = { sightingRepository.setSightingStatus(id, SightingStatus.PENDING) },
+          update = { trustRepository.restoreSighting(id) },
           failedMessage = RESTORE_FAILED,
       )
 

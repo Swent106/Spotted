@@ -4,6 +4,7 @@ package com.android.spotted.ui.addpets
 
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
 import com.android.spotted.model.Pet.Microchipped
 import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
@@ -135,6 +136,46 @@ class AddPetsViewModelTest {
 
     assertFalse(viewModel.uiState.value.canSave)
   }
+
+  // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
+  @Test
+  fun inputs_atThePetLimits_areKept() {
+    val name = "n".repeat(Pet.MAX_NAME_LENGTH)
+    val description = "d".repeat(Pet.MAX_NOTE_LENGTH)
+    val allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" }
+
+    viewModel.onNameChanged(name)
+    viewModel.onDescriptionChanged(description)
+    viewModel.onAllergiesChanged(allergies)
+
+    val state = viewModel.uiState.value
+    assertEquals(name, state.name)
+    assertEquals(description, state.description)
+    assertEquals(allergies, state.allergies)
+  }
+
+  @Test
+  fun inputs_overThePetLimits_areCut() {
+    viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH) + "extra")
+    viewModel.onDescriptionChanged("d".repeat(Pet.MAX_NOTE_LENGTH) + "extra")
+    viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+    val state = viewModel.uiState.value
+    assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
+    assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
+    assertEquals(List(Pet.MAX_ALLERGIES) { "allergy $it" }, state.allergies)
+  }
+
+  @Test
+  fun savePet_withAPastedNameOverTheLimit_savesItCut() =
+      runTest(testDispatcher) {
+        fillForm("n".repeat(Pet.MAX_NAME_LENGTH + 20), Species.DOG)
+
+        viewModel.savePet()
+        advanceUntilIdle()
+
+        assertEquals(listOf("n".repeat(Pet.MAX_NAME_LENGTH)), savedPets().map { it.name })
+      }
 
   @Test
   fun canSave_isFalseWithoutSpecies() {
@@ -514,7 +555,7 @@ class AddPetsViewModelTest {
     assertEquals(
         AddPetsMessage.Resource(
             com.android.spotted.R.string.add_pets_birth_year_invalid,
-            listOf(AddPetsViewModel.MIN_BIRTH_YEAR, 2035),
+            listOf(MIN_BIRTH_YEAR, 2035),
         ),
         state.birthYearError,
     )
@@ -529,7 +570,7 @@ class AddPetsViewModelTest {
   fun birthYear_beforeTheMinimum_isRefused() {
     fillForm(name = "Rex", species = Species.DOG)
 
-    viewModel.onBirthYearChanged(AddPetsViewModel.MIN_BIRTH_YEAR - 1)
+    viewModel.onBirthYearChanged(MIN_BIRTH_YEAR - 1)
 
     assertNotNull(viewModel.uiState.value.birthYearError)
     assertFalse(viewModel.uiState.value.canSave)
@@ -537,7 +578,7 @@ class AddPetsViewModelTest {
 
   @Test
   fun birthYear_atTheBounds_isAccepted() {
-    viewModel.onBirthYearChanged(AddPetsViewModel.MIN_BIRTH_YEAR)
+    viewModel.onBirthYearChanged(MIN_BIRTH_YEAR)
     assertNull(viewModel.uiState.value.birthYearError)
 
     viewModel.onBirthYearChanged(2035)

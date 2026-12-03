@@ -4,6 +4,7 @@ package com.android.spotted.ui.editpet
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -15,13 +16,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.FakePetRepository
+import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.Microchipped
+import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
+import com.android.spotted.model.Pet.PetSize
+import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.ui.addpets.PetDetailsSectionTestTags
+import com.android.spotted.ui.addpets.counterTag
+import com.android.spotted.ui.components.BreedPickerTestTags
+import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.utils.FakeOpenAlertsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,6 +75,7 @@ class EditPetContentTest {
   private val descriptions = mutableListOf<String>()
   private val allergies = mutableListOf<List<String>>()
   private val behaviorsToggled = mutableListOf<Behavior>()
+  private val breedsSelected = mutableListOf<Pair<String, String>>()
   private var backs = 0
   private var saves = 0
 
@@ -80,8 +92,73 @@ class EditPetContentTest {
           onAllergiesChange = { allergies += it },
           onBehaviorToggle = { behaviorsToggled += it },
           onSave = { saves++ },
+          onBreedSelect = { id, name -> breedsSelected += id to name },
       )
     }
+  }
+
+  private fun detailChip(value: Enum<*>) =
+      composeTestRule
+          .onNodeWithTag(PetDetailsSectionTestTags.chip(EditPetScreenTestTags.DETAILS, value))
+          .performScrollTo()
+
+  // --- Details (Figma 21e) ---
+
+  @Test
+  fun detailsInTheState_areShownSelected() {
+    setContent(
+        filled.copy(
+            birthYear = 2022,
+            details =
+                PetDetailsInput(
+                    sex = Sex.FEMALE,
+                    neutered = Neutered.YES,
+                    size = PetSize.MEDIUM,
+                    lifestyle = Lifestyle.INDOOR_ONLY,
+                    microchipped = Microchipped.NO,
+                ),
+        )
+    )
+
+    composeTestRule
+        .onNodeWithTag(PetDetailsSectionTestTags.birthYearInput(EditPetScreenTestTags.DETAILS))
+        .performScrollTo()
+        .assertTextEquals("2022")
+    // One selected and one not selected per row, so a row highlighting every chip fails
+    detailChip(Sex.FEMALE).assertIsSelected()
+    detailChip(Sex.UNKNOWN).assertIsNotSelected()
+    detailChip(PetSize.MEDIUM).assertIsSelected()
+    detailChip(PetSize.UNKNOWN).assertIsNotSelected()
+    detailChip(Neutered.YES).assertIsSelected()
+    detailChip(Neutered.UNKNOWN).assertIsNotSelected()
+    detailChip(Microchipped.NO).assertIsSelected()
+    detailChip(Microchipped.UNKNOWN).assertIsNotSelected()
+    detailChip(Lifestyle.INDOOR_ONLY).assertIsSelected()
+    detailChip(Lifestyle.UNKNOWN).assertIsNotSelected()
+  }
+
+  @Test
+  fun anOldBreedTypedByHand_isShownAsTyped() {
+    setContent(filled.copy(breed = "Persian mix", breedId = null))
+
+    // Built from the resource, so a new wording or a translation doesn't break the test
+    val typed =
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.breed_picker_typed, "Persian mix")
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.FIELD).performScrollTo()
+    composeTestRule.onNodeWithText(typed).assertIsDisplayed()
+  }
+
+  @Test
+  fun pickingABreed_sendsItsIdAndItsName() {
+    setContent(filled)
+
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.FIELD).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(BreedPickerTestTags.item("bengal")).performClick()
+
+    // The ViewModel saves the name as the pet's breed: the id there would show "bengal"
+    assertEquals(listOf("bengal" to "Bengal"), breedsSelected)
   }
 
   // --- Content ---
@@ -147,6 +224,28 @@ class EditPetContentTest {
 
     assertEquals(1, saves)
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun tooManyAllergies_saysWhyAndDisablesSave() {
+    // The name and description are cut while typing (#533), the allergies are not
+    setContent(filled.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }))
+
+    composeTestRule
+        .onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR)
+        .assertTextEquals("Too many allergies: ${Pet.MAX_ALLERGIES} at most")
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+  }
+
+  @Test
+  fun withinTheLimits_noAllergiesErrorIsShown() {
+    setContent(filled)
+
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(counterTag(EditPetScreenTestTags.DESCRIPTION_FIELD))
+        .performScrollTo()
+        .assertTextEquals("${filled.description.length}/${Pet.MAX_NOTE_LENGTH}")
   }
 
   @Test
@@ -229,6 +328,18 @@ class EditPetContentTest {
     composeTestRule.waitUntil { savedCalls == 1 }
 
     assertEquals("Lulu", runBlocking { repository.getPet(luna.id).getOrThrow().name })
+  }
+
+  @Test
+  fun screen_save_keepsAChangedDetail() {
+    val repository = FakePetRepository().apply { runBlocking { addPet(luna) } }
+    setScreen(repository)
+
+    detailChip(PetSize.LARGE).performClick()
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitUntil { savedCalls == 1 }
+
+    assertEquals(PetSize.LARGE, runBlocking { repository.getPet(luna.id).getOrThrow().size })
   }
 
   @Test

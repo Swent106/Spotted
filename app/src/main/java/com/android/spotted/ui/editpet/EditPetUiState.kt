@@ -4,6 +4,7 @@ package com.android.spotted.ui.editpet
 
 import androidx.annotation.StringRes
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 
@@ -15,6 +16,8 @@ data class EditPetUiState(
     val photoUri: String? = null,
     val description: String = "",
     val birthYear: Int? = null,
+    /** Why [birthYear] is refused (before 1950 or in the future); null when valid. */
+    @StringRes val birthYearError: Int? = null,
     val details: PetDetailsInput = PetDetailsInput(),
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
@@ -28,5 +31,20 @@ data class EditPetUiState(
     @StringRes val errorMessage: Int? = null,
 ) {
   val canSave: Boolean
-    get() = !isLoading && !loadFailed && !saving && !deleted && name.isNotBlank() && species != null
+    get() =
+        !isLoading &&
+            !loadFailed &&
+            !saving &&
+            !deleted &&
+            name.isNotBlank() &&
+            species != null &&
+            birthYearError == null &&
+            !tooManyAllergies
+
+  /**
+   * More allergies than [Pet.MAX_ALLERGIES], which the Firestore rules refuse. The name and
+   * description are cut while typing, but the allergies are not, so the owner must remove some.
+   */
+  val tooManyAllergies: Boolean
+    get() = allergies.size > Pet.MAX_ALLERGIES
 }
