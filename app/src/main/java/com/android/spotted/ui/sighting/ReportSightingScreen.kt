@@ -54,7 +54,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
@@ -346,13 +348,17 @@ fun ReportSightingContent(
                     .padding(16.dp)
                     .testTag(ReportSightingScreenTestTags.NO_MATCH_OPTION),
         ) {
-          Box(
-              modifier =
-                  Modifier.size(44.dp)
-                      .background(SpottedTheme.colors.inputBackground, RoundedCornerShape(12.dp)),
-              contentAlignment = Alignment.Center,
-          ) {
-            Text("?", style = jakarta(20, 24f, 700, SpottedTheme.colors.inkSoft))
+          Box(modifier = Modifier.size(44.dp).clip(CircleShape)) {
+            // The species' illustration (#546), covered by the photo once loaded
+            DefaultAvatar(alert.species.avatarKind(), Modifier.matchParentSize())
+            if (alert.photoUrl != null) {
+              AsyncImage(
+                  model = alert.photoUrl,
+                  contentDescription = alert.petName,
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier.matchParentSize(),
+              )
+            }
           }
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {

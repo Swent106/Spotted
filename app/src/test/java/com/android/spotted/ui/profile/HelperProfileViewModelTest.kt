@@ -62,7 +62,6 @@ class HelperProfileViewModelTest {
     assertEquals("Rayen", state.name)
     assertEquals("rayen", state.username)
     assertEquals("Lausanne", state.homeArea)
-    assertEquals("R", state.initial)
     assertFalse(state.isLoading)
   }
 
@@ -181,6 +180,9 @@ class HelperProfileViewModelTest {
         CompletableDeferred<Result<TrustScore>>().also { pendingReads += it }.await()
 
     override suspend fun confirmSighting(sightingId: String): Result<Unit> =
+        error("Not used by the profile")
+
+    override suspend fun restoreSighting(sightingId: String): Result<Unit> =
         error("Not used by the profile")
   }
 }

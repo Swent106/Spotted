@@ -43,8 +43,9 @@ class EditPetViewModel(
     loadPet()
   }
 
+  /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name, errorMessage = null) }
+    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
   /** A breed of the previous species is cleared, so a dog breed is never saved on a cat. */
@@ -67,8 +68,11 @@ class EditPetViewModel(
     _uiState.update { it.copy(photoUri = photoUri, errorMessage = null) }
   }
 
+  /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
-    _uiState.update { it.copy(description = description, errorMessage = null) }
+    _uiState.update {
+      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+    }
   }
 
   /**

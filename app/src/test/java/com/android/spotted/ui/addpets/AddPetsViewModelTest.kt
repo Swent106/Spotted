@@ -90,25 +90,78 @@ class AddPetsViewModelTest {
     assertTrue(state.canSave)
   }
 
+  // ---------- The two pages of the form ----------
+
   @Test
-  fun onAgeChanged_isKeptOnScreenAndClearedAfterSaving() = runTest {
+  fun continueToDetails_withACompletePet_opensTheDetailsWithoutSaving() = runTest {
     fillForm(name = "Rex", species = Species.DOG)
-    viewModel.onAgeChanged("4 years")
-    assertEquals("4 years", viewModel.uiState.value.age)
+
+    viewModel.continueToDetails()
+    advanceUntilIdle()
+
+    assertEquals(AddPetsStep.DETAILS, viewModel.uiState.value.step)
+    // Saved only on the details page, so its details are part of the pet
+    assertTrue(savedPets().isEmpty())
+    assertFalse(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun continueToDetails_withAnIncompletePet_staysOnTheFirstPage() {
+    viewModel.onNameChanged("Rex")
+
+    viewModel.continueToDetails()
+
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
+  }
+
+  @Test
+  fun continueToDetails_withAnEmptyForm_endsTheStep() {
+    viewModel.continueToDetails()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
+  }
+
+  @Test
+  fun backToBasics_showsTheFirstPageWithWhatWasTyped() {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onDetailsChanged(PetDetailsInput(size = PetSize.LARGE))
+
+    viewModel.backToBasics()
+
+    val state = viewModel.uiState.value
+    assertEquals(AddPetsStep.BASICS, state.step)
+    assertEquals("Rex", state.name)
+    assertEquals(PetSize.LARGE, state.details.size)
+  }
+
+  @Test
+  fun refusedBirthYear_backOnTheFirstPage_canStillContinueToFixIt() {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onBirthYearChanged(1800)
+    viewModel.backToBasics()
+
+    viewModel.continueToDetails()
+
+    // The year is fixed on the details page, so it must not lock the first one
+    val state = viewModel.uiState.value
+    assertEquals(AddPetsStep.DETAILS, state.step)
+    assertTrue(state.birthYearError != null)
+  }
+
+  @Test
+  fun addAnother_fromTheDetails_savesThePetAndStartsTheNextOnTheFirstPage() = runTest {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.continueToDetails()
+    viewModel.onDetailsChanged(PetDetailsInput(size = PetSize.LARGE))
 
     viewModel.savePet()
     advanceUntilIdle()
 
-    assertEquals("", viewModel.uiState.value.age)
-    assertEquals("Rex", savedPets().single().name)
-  }
-
-  @Test
-  fun canFinish_isFalseWithOnlyAnAge() {
-    viewModel.onAgeChanged("4 years")
-
-    assertTrue(viewModel.uiState.value.hasFormInput)
-    assertFalse(viewModel.uiState.value.canFinish)
+    assertEquals(PetSize.LARGE, savedPets().single().size)
+    assertEquals(AddPetsStep.BASICS, viewModel.uiState.value.step)
   }
 
   @Test
@@ -136,6 +189,46 @@ class AddPetsViewModelTest {
 
     assertFalse(viewModel.uiState.value.canSave)
   }
+
+  // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
+  @Test
+  fun inputs_atThePetLimits_areKept() {
+    val name = "n".repeat(Pet.MAX_NAME_LENGTH)
+    val description = "d".repeat(Pet.MAX_NOTE_LENGTH)
+    val allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" }
+
+    viewModel.onNameChanged(name)
+    viewModel.onDescriptionChanged(description)
+    viewModel.onAllergiesChanged(allergies)
+
+    val state = viewModel.uiState.value
+    assertEquals(name, state.name)
+    assertEquals(description, state.description)
+    assertEquals(allergies, state.allergies)
+  }
+
+  @Test
+  fun inputs_overThePetLimits_areCut() {
+    viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH) + "extra")
+    viewModel.onDescriptionChanged("d".repeat(Pet.MAX_NOTE_LENGTH) + "extra")
+    viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+    val state = viewModel.uiState.value
+    assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
+    assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
+    assertEquals(List(Pet.MAX_ALLERGIES) { "allergy $it" }, state.allergies)
+  }
+
+  @Test
+  fun savePet_withAPastedNameOverTheLimit_savesItCut() =
+      runTest(testDispatcher) {
+        fillForm("n".repeat(Pet.MAX_NAME_LENGTH + 20), Species.DOG)
+
+        viewModel.savePet()
+        advanceUntilIdle()
+
+        assertEquals(listOf("n".repeat(Pet.MAX_NAME_LENGTH)), savedPets().map { it.name })
+      }
 
   @Test
   fun canSave_isFalseWithoutSpecies() {

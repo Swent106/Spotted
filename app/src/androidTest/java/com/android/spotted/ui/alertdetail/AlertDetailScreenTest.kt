@@ -3,9 +3,13 @@
 package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildAt
@@ -14,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
@@ -26,7 +32,9 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
+import com.android.spotted.ui.components.FullScreenPhotoTestTags
 import com.android.spotted.ui.components.PetDetailsChipsTestTags
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +44,61 @@ import org.junit.runner.RunWith
 class AlertDetailScreenTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  @Test
+  fun tappingThePhoto_opensItFullScreen_withZoom_andClosesIt() {
+    val alert = photoAlert(petPhotoUrl = "https://example.com/luna.jpg")
+    composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
+
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).performClick()
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertIsDisplayed()
+
+    val image = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE)
+    val atRest = image.fetchSemanticsNode().boundsInRoot
+
+    // Pinch out: the photo grows past the screen
+    image.performTouchInput {
+      pinch(
+          center - Offset(10f, 0f),
+          center - Offset(200f, 0f),
+          center + Offset(10f, 0f),
+          center + Offset(200f, 0f),
+      )
+    }
+    val zoomed = image.fetchSemanticsNode().boundsInRoot
+    assertTrue("$zoomed should be wider than $atRest", zoomed.width > atRest.width)
+    assertTrue("$zoomed should start left of $atRest", zoomed.left < atRest.left)
+
+    // Double tap: back to the whole photo, centred
+    image.performTouchInput { doubleClick() }
+    assertEquals(atRest, image.fetchSemanticsNode().boundsInRoot)
+
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.CLOSE).performClick()
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
+  }
+
+  @Test
+  fun withoutPhoto_thePlaceholderOpensNothing() {
+    composeTestRule.setContent {
+      AlertDetailContent(state = AlertDetailUiState(alert = photoAlert(petPhotoUrl = null)))
+    }
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_PLACEHOLDER).performClick()
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
+  }
+
+  private fun photoAlert(petPhotoUrl: String?) =
+      Alert(
+          id = "alert-photo",
+          petId = "pet-photo",
+          ownerId = "owner-1",
+          lastKnownLocation = Location(46.5197, 6.6323),
+          lostAtMillis = 1_700_000_000_000L,
+          petName = "Luna",
+          petSpecies = Species.CAT,
+          petPhotoUrl = petPhotoUrl,
+      )
 
   @Test
   fun openAlert_showsPetDetailsHighlightedNeedsAndReportAction() {
@@ -98,6 +161,38 @@ class AlertDetailScreenTest {
     assertTrue(reportClicked)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
     assertTrue(shareClicked)
+  }
+
+  @Test
+  fun tappingTheLastSeenMap_opensTheLastKnownLocation() {
+    var opened: Location? = null
+    val alert =
+        Alert(
+            id = "alert-map",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5197, 6.6323),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = alert),
+          onOpenLocation = { opened = it },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    // Named for TalkBack, and the target of the tap
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
+        .assertContentDescriptionEquals(OPEN_MAP_DESCRIPTION)
+        .assertHasClickAction()
+        .performClick()
+
+    assertEquals(Location(46.5197, 6.6323), opened)
   }
 
   @Test

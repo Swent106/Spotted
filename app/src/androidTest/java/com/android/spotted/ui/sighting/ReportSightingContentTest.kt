@@ -457,22 +457,7 @@ class ReportSightingContentTest {
   @Test
   fun reportSightingScreen_wrapper_fullInteraction_triggersSubmittedCallback() = runBlocking {
     var submittedCalled = false
-    val sightingRepo =
-        object : SightingRepository {
-          override fun getNewId(): String = "id_1"
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
-        }
+    val sightingRepo = InMemorySightingRepository()
     val photoRepo = FakePhotoRepository()
     val authRepo = FakeAuthRepository()
     authRepo.signInWithGoogle("token")
@@ -720,6 +705,9 @@ class ReportSightingContentTest {
 
     override fun observeSightingsForAlert(alertId: String) =
         flowOf(Result.success(sightings.filter { it.alertId == alertId }))
+
+    override fun observeSightingsByReporter(reporterId: String) =
+        flowOf(Result.success(sightings.filter { it.reporterId == reporterId }))
 
     override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
         Result.success(Unit)

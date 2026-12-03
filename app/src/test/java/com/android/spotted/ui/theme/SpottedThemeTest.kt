@@ -7,7 +7,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.settings.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -83,5 +85,25 @@ class SpottedThemeTest {
     assertEquals(PlusJakartaSans, typography.bodyLarge.fontFamily)
     assertEquals(PlusJakartaSans, typography.titleLarge.fontFamily)
     assertEquals(PlusJakartaSans, typography.labelLarge.fontFamily)
+  }
+
+  // ===================== ThemeMode.isDarkTheme =====================
+
+  @Test
+  fun systemTheme_followsThePhone() {
+    assertTrue(ThemeMode.SYSTEM.isDarkTheme(systemInDarkTheme = true))
+    assertFalse(ThemeMode.SYSTEM.isDarkTheme(systemInDarkTheme = false))
+  }
+
+  @Test
+  fun lightTheme_isLight_whateverThePhoneSetting() {
+    assertFalse(ThemeMode.LIGHT.isDarkTheme(systemInDarkTheme = true))
+    assertFalse(ThemeMode.LIGHT.isDarkTheme(systemInDarkTheme = false))
+  }
+
+  @Test
+  fun darkTheme_isDark_whateverThePhoneSetting() {
+    assertTrue(ThemeMode.DARK.isDarkTheme(systemInDarkTheme = true))
+    assertTrue(ThemeMode.DARK.isDarkTheme(systemInDarkTheme = false))
   }
 }

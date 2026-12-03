@@ -83,7 +83,10 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.ui.components.AvatarKind
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -107,6 +110,7 @@ object HomeScreenTestTags {
   const val ALERTS_ERROR = "home_alertsError"
   const val ALERTS_RETRY = "home_alertsRetry"
   const val ALERTS_EMPTY = "home_alertsEmpty"
+  const val ALERT_CAROUSEL = "home_alertCarousel"
   const val OFFLINE_BANNER = "home_offlineBanner"
   const val OFFLINE_RETRY = "home_offlineRetry"
   const val REPORT_MISSING_BUTTON = "home_reportMissingButton"
@@ -135,8 +139,6 @@ object HomeScreenTestTags {
 
   fun alertDistance(alertId: String) = "home_alertDistance_$alertId"
 
-  fun seenButton(alertId: String) = "home_seenButton_$alertId"
-
   fun waitingRow(sightingId: String) = "home_waitingRow_$sightingId"
 
   fun waitingDelete(sightingId: String) = "home_waitingDelete_$sightingId"
@@ -160,7 +162,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
     onMissingPetClick: (alertId: String) -> Unit = {},
@@ -189,7 +190,6 @@ fun HomeScreen(
       onProfileClick = onProfileClick,
       onScanTagClick = onScanTagClick,
       onAlertClick = onAlertClick,
-      onSeenPetClick = onSeenPetClick,
       onRetryClick = viewModel::refresh,
       onNotificationsClick = onNotificationsClick,
       onWaitingBannerClick = viewModel::openWaitingSheet,
@@ -208,7 +208,6 @@ fun HomeScreenContent(
     state: HomeUiState,
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
-    onSeenPetClick: (alertId: String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
@@ -280,7 +279,6 @@ fun HomeScreenContent(
           state = state,
           onReportMissingClick = onReportMissingClick,
           onAlertClick = onAlertClick,
-          onSeenPetClick = onSeenPetClick,
           onRetryClick = onRetryClick,
           onAddPetClick = onAddPetClick,
           onPetClick = { petId ->
@@ -324,7 +322,6 @@ private fun HomeList(
     state: HomeUiState,
     onReportMissingClick: () -> Unit,
     onAlertClick: (alertId: String) -> Unit,
-    onSeenPetClick: (alertId: String) -> Unit,
     onRetryClick: () -> Unit,
     onAddPetClick: () -> Unit,
     onPetClick: (petId: String) -> Unit,
@@ -364,7 +361,7 @@ private fun HomeList(
 
     waitingBanner(state, onWaitingBannerClick)
 
-    lostPetsSection(state, onAlertClick, onSeenPetClick, onRetryClick)
+    lostPetsSection(state, onAlertClick, onRetryClick)
 
     // Report a pet missing: at the end of the scroll, as in Figma
     item(key = "reportMissing") {
@@ -418,13 +415,14 @@ private fun Header(
     onNotificationsClick: () -> Unit,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-    // Avatar: the profile photo, or empty while there is none
+    // Avatar: the profile photo, or the default one while there is none
     PetPhoto(
         photoUrl,
         Modifier.size(58.dp)
             .clip(CircleShape)
             .background(SpottedTheme.colors.avatarBackground)
             .testTag(HomeScreenTestTags.AVATAR),
+        kind = AvatarKind.USER,
     )
     Spacer(Modifier.width(9.dp))
     Text(
@@ -565,13 +563,20 @@ private fun LazyListScope.petsSection(
         ) {
           items(pets.items, key = { "pet_${it.id}" }) { pet ->
             val alert = state.alertByPetId[pet.id]
-            PetCard(pet.id, pet.name, pet.photoUrl, alert, state.nowMillis) {
+            PetCard(pet.id, pet.name, pet.photoUrl, pet.species, alert, state.nowMillis) {
               if (alert != null) onMissingPetClick(alert.id) else onPetClick(pet.id)
             }
           }
           // A missing pet whose profile is not loaded still gets its card, drawn from its alert
           items(state.lostPetsNotListed, key = { "lost_${it.id}" }) { alert ->
-            PetCard(alert.petId, alert.petName, alert.petPhotoUrl, alert, state.nowMillis) {
+            PetCard(
+                alert.petId,
+                alert.petName,
+                alert.petPhotoUrl,
+                alert.petSpecies,
+                alert,
+                state.nowMillis,
+            ) {
               onMissingPetClick(alert.id)
             }
           }
@@ -619,6 +624,7 @@ private fun PetCard(
     petId: String,
     name: String,
     photoUrl: String?,
+    species: Species,
     alert: Alert?,
     nowMillis: Long,
     onClick: () -> Unit,
@@ -647,6 +653,7 @@ private fun PetCard(
     PetPhoto(
         photoUrl,
         Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(colors.avatarBackground),
+        kind = species.avatarKind(),
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Text(
@@ -845,12 +852,15 @@ internal fun TabBar(
 }
 
 /**
- * Photo loaded from its URL with Coil. Null shows only the background. Coil loads nothing in
- * Android Studio previews, so the fake "preview://" URLs use local drawables there.
+ * Photo loaded from its URL with Coil, over the [kind]'s default avatar (#546), which shows alone
+ * when [url] is null, and while the photo loads or if it fails. Without [kind] (a sighting's photo,
+ * not someone's), only the background shows then. Coil loads nothing in Android Studio previews, so
+ * the fake "preview://" URLs use local drawables there.
  */
 @Composable
-internal fun PetPhoto(url: String?, modifier: Modifier) {
+internal fun PetPhoto(url: String?, modifier: Modifier, kind: AvatarKind? = null) {
   Box(modifier) {
+    kind?.let { DefaultAvatar(it, Modifier.matchParentSize()) }
     val previewRes = if (LocalInspectionMode.current) PREVIEW_PHOTOS[url] else null
     if (previewRes != null) {
       Image(
@@ -919,7 +929,7 @@ private val previewState =
                     petPhotoUrl = "preview://milo",
                 )
             ),
-        lostPetsNearby =
+        carouselAlerts =
             HomeSection(
                 listOf(
                     Alert(
@@ -944,12 +954,26 @@ private val previewState =
                     ),
                 )
             ),
+        lostPetsCount = 2,
         nowMillis = PREVIEW_NOW,
     )
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenContentPreview() {
+  HomeScreenContent(state = previewState)
+}
+
+/** Larger system font: the carousel cards grow and keep their distance chip. */
+@Preview(
+    name = "Font scale 1.3",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    fontScale = 1.3f,
+)
+@Composable
+private fun HomeScreenContentLargeFontPreview() {
   HomeScreenContent(state = previewState)
 }
 
@@ -967,7 +991,7 @@ private fun HomeScreenContentLoadingPreview() {
           HomeUiState(
               userName = "Rayen",
               pets = HomeSection(isLoading = true),
-              lostPetsNearby = HomeSection(isLoading = true),
+              carouselAlerts = HomeSection(isLoading = true),
           )
   )
 }

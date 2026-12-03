@@ -8,6 +8,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,6 +69,7 @@ import com.android.spotted.ui.settings.SettingsScreen
 import com.android.spotted.ui.sighting.ReportSightingScreen
 import com.android.spotted.ui.sighting.ReportSightingViewModel
 import com.android.spotted.ui.theme.SpottedTheme
+import com.android.spotted.ui.theme.isDarkTheme
 
 object Route {
   const val SIGNIN = "signin"
@@ -147,7 +149,9 @@ class MainActivity : ComponentActivity() {
     )
     keepSplashWhileLoading()
     setContent {
-      SpottedTheme {
+      // The theme picked in Settings; the splash screen stays up until it is read
+      val mainState by mainViewModel.uiState.collectAsState()
+      SpottedTheme(darkTheme = mainState.themeMode.isDarkTheme(isSystemInDarkTheme())) {
         Surface(
             modifier = Modifier.fillMaxSize().semantics { testTag = C.Tag.main_screen_container },
             color = MaterialTheme.colorScheme.background,
@@ -172,8 +176,9 @@ class MainActivity : ComponentActivity() {
   }
 
   /**
-   * Keeps the system splash screen until [MainViewModel] knows the start screen, so a signed-in
-   * user reopening the app goes straight to Home without a glimpse of Welcome.
+   * Keeps the system splash screen until [MainViewModel] knows the start screen and the theme, so a
+   * signed-in user reopening the app goes straight to Home without a glimpse of Welcome or of the
+   * wrong theme.
    */
   private fun keepSplashWhileLoading() {
     val content = findViewById<View>(android.R.id.content)
@@ -341,7 +346,6 @@ fun NavGraphBuilder.homeDestinations(
       HomeScreen(
           onReportMissingClick = navigation.onReportMissingClick,
           onAlertClick = navigation.onAlertClick,
-          onSeenPetClick = navigation.onSeenPetClick,
           onAddPetClick = navigation.onAddPetClick,
           onPetClick = navigation.onPetClick,
           onMissingPetClick = navigation.onMissingPetClick,
@@ -459,9 +463,6 @@ fun NavGraphBuilder.homeDestinations(
             onAlertClick = { alertId ->
               if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
             },
-            onSeenPetClick = { alertId ->
-              if (entry.isResumed()) navController.navigate(Route.reportSighting(alertId))
-            },
             onAddPetClick = dropUnlessResumed { navController.navigate(Route.ADD_PET) },
             onPetClick = { petId ->
               if (entry.isResumed()) navController.navigate(Route.petProfile(petId))
@@ -567,7 +568,6 @@ fun NavGraphBuilder.homeDestinations(
 data class HomeNavigation(
     val onReportMissingClick: () -> Unit,
     val onAlertClick: (alertId: String) -> Unit,
-    val onSeenPetClick: (alertId: String) -> Unit,
     val onAddPetClick: () -> Unit = {},
     val onPetClick: (petId: String) -> Unit = {},
     /** Opens My alert for one of the user's missing pets. */
