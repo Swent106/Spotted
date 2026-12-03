@@ -62,7 +62,6 @@ class HelperProfileViewModelTest {
     assertEquals("Rayen", state.name)
     assertEquals("rayen", state.username)
     assertEquals("Lausanne", state.homeArea)
-    assertEquals("R", state.initial)
     assertFalse(state.isLoading)
   }
 

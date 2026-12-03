@@ -41,6 +41,8 @@ import coil.compose.AsyncImage
 import com.android.spotted.R
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
+import com.android.spotted.ui.components.AvatarKind
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.home.TabBar
 import com.android.spotted.ui.home.TabIndex
 import com.android.spotted.ui.theme.SpottedTheme
@@ -152,16 +154,9 @@ private fun Header(state: HelperProfileUiState) {
                 .background(SpottedTheme.colors.surface)
                 .padding(end = 16.dp),
     ) {
-      Box(
-          contentAlignment = Alignment.Center,
-          modifier =
-              Modifier.size(56.dp).clip(CircleShape).background(SpottedTheme.colors.profileAvatar),
-      ) {
-        Text(
-            state.initial,
-            style = jakarta(22, 29f, FontWeight.ExtraBold, SpottedTheme.colors.profileInitial),
-        )
-        // Covers the initial once loaded; if there is no photo, the initial stays visible
+      Box(modifier = Modifier.size(56.dp).clip(CircleShape)) {
+        // The default avatar (#546): covered by the photo once loaded, alone without one
+        DefaultAvatar(AvatarKind.USER, Modifier.matchParentSize())
         state.photoUrl?.let { url ->
           AsyncImage(
               model = url,
