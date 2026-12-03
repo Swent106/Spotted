@@ -54,10 +54,11 @@ import com.android.spotted.ui.addpets.ChipFlow
 import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
 import com.android.spotted.ui.addpets.labelRes
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.PetDetailsChips
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.editpet.EditPetViewModel
 import com.android.spotted.ui.editpet.PetScreenHeader
-import com.android.spotted.ui.theme.LightSpottedColors
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -312,32 +313,33 @@ internal fun TexturedBackground() {
 private fun PetDetails(pet: Pet, ageYears: Int?, onPhotoClick: () -> Unit) {
   FormCard(spacing = 12.dp) {
     val photoModifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(18.dp))
-    if (pet.photoUrl != null) {
-      AsyncImage(
-          model = pet.photoUrl,
-          contentDescription = stringResource(R.string.pet_profile_photo_description),
+    Box(photoModifier) {
+      // The species' illustration, under the photo while it loads, and alone without one (#546)
+      DefaultAvatar(
+          kind = pet.species.avatarKind(),
+          illustrationFraction = 0.5f,
+          contentDescription =
+              if (pet.photoUrl == null) stringResource(R.string.pet_profile_no_photo) else null,
           modifier =
-              photoModifier
-                  .background(SpottedIllustration.bubbleBeige)
-                  .clickable(
-                      onClickLabel = stringResource(R.string.pet_profile_view_photo),
-                      onClick = onPhotoClick,
-                  )
-                  .testTag(PetProfileScreenTestTags.IMAGE),
-          contentScale = ContentScale.Crop,
+              Modifier.matchParentSize()
+                  .then(
+                      if (pet.photoUrl == null)
+                          Modifier.testTag(PetProfileScreenTestTags.IMAGE_PLACEHOLDER)
+                      else Modifier
+                  ),
       )
-    } else {
-      Box(
-          modifier =
-              photoModifier
-                  .background(SpottedIllustration.bubbleBeige)
-                  .testTag(PetProfileScreenTestTags.IMAGE_PLACEHOLDER),
-          contentAlignment = Alignment.Center,
-      ) {
-        // On the beige illustration colour, the same in both modes, so the text stays dark too
-        Text(
-            stringResource(R.string.pet_profile_no_photo),
-            style = jakarta(12, 15f, 600, LightSpottedColors.textSecondary),
+      if (pet.photoUrl != null) {
+        AsyncImage(
+            model = pet.photoUrl,
+            contentDescription = stringResource(R.string.pet_profile_photo_description),
+            modifier =
+                Modifier.matchParentSize()
+                    .clickable(
+                        onClickLabel = stringResource(R.string.pet_profile_view_photo),
+                        onClick = onPhotoClick,
+                    )
+                    .testTag(PetProfileScreenTestTags.IMAGE),
+            contentScale = ContentScale.Crop,
         )
       }
     }

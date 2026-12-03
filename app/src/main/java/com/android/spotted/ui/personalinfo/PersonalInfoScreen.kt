@@ -69,7 +69,9 @@ import coil.imageLoader
 import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
+import com.android.spotted.ui.components.AvatarKind
 import com.android.spotted.ui.components.CameraPhotoFile
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.rememberPhotoPickerActions
@@ -255,6 +257,11 @@ private fun Avatar(photoUri: String?, onChangePhotoClick: () -> Unit, enabled: B
               .background(SpottedTheme.colors.avatarBackground)
               .border(4.dp, SpottedTheme.colors.surface, CircleShape)
       ) {
+        // The default avatar (#546), inside the white ring, covered by the photo once loaded
+        DefaultAvatar(
+            AvatarKind.USER,
+            Modifier.matchParentSize().padding(4.dp).clip(CircleShape),
+        )
         if (photoUri != null) {
           AsyncImage(
               model = photoUri,
@@ -384,6 +391,7 @@ private fun HomeLocationCard(
         location = state.homeLocation,
         radiusKm = state.alertRadiusKm,
         onLocationChange = onHomeLocationChange,
+        title = stringResource(R.string.personal_info_map_title),
         modifier = Modifier.fillMaxWidth().height(MapPickerHeight),
         hint = stringResource(R.string.personal_info_map_hint),
         radiusLabel = { alertsWithinKm.format(it) },

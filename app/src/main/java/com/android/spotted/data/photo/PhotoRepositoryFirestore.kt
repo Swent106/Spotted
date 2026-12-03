@@ -158,7 +158,8 @@ class PhotoRepositoryFirestore(
     const val PHOTOS_COLLECTION = "photos"
     const val SCHEME = "firestore"
     private const val CONTENT_TYPE = "image/jpeg"
-    private const val MAX_SIDE_PX = 640
+    /** Sharp in full screen on a tablet, and when zooming on a phone (#544). */
+    private const val MAX_SIDE_PX = 1280
     /** Leaves room for base64 (4/3 larger) under Firestore's 1 MiB document limit. */
     private const val MAX_BYTES = 500_000
     private const val START_QUALITY = 80
