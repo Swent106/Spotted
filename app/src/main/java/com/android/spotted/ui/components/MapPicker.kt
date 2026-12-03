@@ -1,18 +1,33 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,18 +35,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.ui.theme.PlusJakartaSans
 import com.android.spotted.ui.theme.SpottedTheme
+import com.android.spotted.ui.theme.jakarta
 import java.io.File
 import kotlin.math.log2
+import kotlin.math.round
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -44,23 +66,33 @@ import org.osmdroid.views.overlay.Polygon
 
 /** Test tags used by UI tests to find the elements of the [MapPicker]. */
 object MapPickerTestTags {
+  /** The preview shown in the form. */
   const val MAP = "mapPicker_map"
   const val HINT = "mapPicker_hint"
   const val RADIUS_LABEL = "mapPicker_radiusLabel"
+  /** The map opened in full screen from the preview. */
+  const val FULL_SCREEN = "mapPicker_fullScreen"
+  const val FULL_SCREEN_TITLE = "mapPicker_fullScreenTitle"
+  const val FULL_SCREEN_HINT = "mapPicker_fullScreenHint"
+  const val DONE = "mapPicker_done"
 }
 
 /** Where the map is centred while no location is chosen yet: Lausanne. */
 val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
 
 /**
- * Reusable OpenStreetMap map on which the user places a pin by tapping, with a circle of [radiusKm]
- * around it. No API key is needed.
+ * Reusable OpenStreetMap map on which the user places a pin, with a circle of [radiusKm] around it.
+ * No API key is needed.
+ *
+ * In the form it is only a preview: a drag on it scrolls the page, and a tap opens the map in full
+ * screen (Figma 04b), where one finger moves the map, a tap places the pin and Done closes it.
  *
  * Stateless: the chosen [location] comes from the caller, and each tap is reported through
- * [onLocationChange]. Used by Personal info (home location) and meant for Report missing (last
- * known location of the pet). The caller sets the size through [modifier].
+ * [onLocationChange]. Used by Personal info (home location) and Report missing (last known location
+ * of the pet). The caller sets the size of the preview through [modifier].
  *
- * @param hint shown while no location is chosen.
+ * @param title shown above the full-screen map.
+ * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
  */
 @Composable
@@ -68,13 +100,138 @@ fun MapPicker(
     location: Location?,
     radiusKm: Int,
     onLocationChange: (Location) -> Unit,
+    title: String,
     modifier: Modifier = Modifier,
     hint: String = "Tap the map to place a pin",
     radiusLabel: (Int) -> String = { "Within $it km" },
 ) {
+  var isFullScreen by rememberSaveable { mutableStateOf(false) }
+  val openLabel = stringResource(R.string.map_picker_open_full_screen)
+  val label = if (location == null) null else radiusLabel(radiusKm)
+  Box(
+      modifier
+          .clip(RoundedCornerShape(16.dp))
+          .background(SpottedTheme.colors.mapBackground)
+          .testTag(MapPickerTestTags.MAP)
+  ) {
+    PinMap(location, radiusKm, zoomFor(radiusKm), onTap = null, Modifier.matchParentSize())
+    val corner = Modifier.align(Alignment.BottomStart).padding(10.dp)
+    if (label == null) MapLabel(hint, MapPickerTestTags.HINT, corner)
+    else MapLabel(label, MapPickerTestTags.RADIUS_LABEL, corner)
+    ExpandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+    // Covers the map, so a drag scrolls the page instead of moving the page and the map at once
+    Box(
+        Modifier.matchParentSize().clickable(onClickLabel = openLabel, role = Role.Button) {
+          isFullScreen = true
+        }
+    )
+  }
+  if (isFullScreen) {
+    FullScreenMap(
+        location = location,
+        radiusKm = radiusKm,
+        onLocationChange = onLocationChange,
+        title = title,
+        hint = hint,
+        label = label,
+        onDone = { isFullScreen = false },
+    )
+  }
+}
+
+/**
+ * The map in full screen (Figma 04b). A dialog rather than a new screen, so the caller needs no
+ * route and keeps receiving each tap; the system Back closes it like [onDone].
+ */
+@Composable
+private fun FullScreenMap(
+    location: Location?,
+    radiusKm: Int,
+    onLocationChange: (Location) -> Unit,
+    title: String,
+    hint: String,
+    label: String?,
+    onDone: () -> Unit,
+) {
+  val colors = SpottedTheme.colors
+  Dialog(
+      onDismissRequest = onDone,
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(colors.mapBackground)
+            .testTag(MapPickerTestTags.FULL_SCREEN)
+    ) {
+      PinMap(
+          location,
+          radiusKm,
+          fullScreenZoomFor(radiusKm),
+          onTap = onLocationChange,
+          Modifier.fillMaxSize(),
+      )
+      Column(
+          Modifier.align(Alignment.TopCenter)
+              .fillMaxWidth()
+              .padding(20.dp)
+              .clip(RoundedCornerShape(18.dp))
+              .background(colors.surface)
+              .padding(horizontal = 16.dp, vertical = 8.dp)
+      ) {
+        Text(
+            title,
+            style = jakarta(17, 22f, FontWeight.ExtraBold, colors.ink),
+            modifier = Modifier.testTag(MapPickerTestTags.FULL_SCREEN_TITLE),
+        )
+        Text(
+            hint,
+            style = jakarta(12, 16f, FontWeight.Medium, colors.textSecondary),
+            modifier = Modifier.testTag(MapPickerTestTags.FULL_SCREEN_HINT),
+        )
+      }
+      Column(
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(20.dp),
+      ) {
+        label?.let { MapLabel(it, testTag = null, Modifier) }
+        Button(
+            onClick = onDone,
+            shape = RoundedCornerShape(14.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = colors.blue,
+                    contentColor = colors.onAccent,
+                ),
+            modifier = Modifier.fillMaxWidth().height(52.dp).testTag(MapPickerTestTags.DONE),
+        ) {
+          Text(
+              stringResource(R.string.map_picker_done),
+              style = jakarta(15, 20f, FontWeight.Bold, colors.onAccent),
+          )
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The map itself, with the pin and its circle, shown at [zoom]; [onTap] receives each tapped point,
+ * when given.
+ */
+@Composable
+private fun PinMap(
+    location: Location?,
+    radiusKm: Int,
+    zoom: Float,
+    onTap: ((Location) -> Unit)?,
+    modifier: Modifier,
+) {
   val context = LocalContext.current
-  val currentOnLocationChange by rememberUpdatedState(onLocationChange)
-  val mapView = remember { createMapView(context) { tapped -> currentOnLocationChange(tapped) } }
+  val currentOnTap by rememberUpdatedState(onTap)
+  val mapView = remember {
+    if (onTap == null) createPreviewMapView(context)
+    else createMapView(context) { tapped -> currentOnTap?.invoke(tapped) }
+  }
   DisposableEffect(mapView) {
     mapView.onResume()
     onDispose {
@@ -82,47 +239,62 @@ fun MapPicker(
       mapView.onDetach()
     }
   }
-  // Keep the pin and the whole circle in view when the location or the radius changes, but not
-  // on other recompositions, so the user's panning is not undone.
+  // The preview follows the location and the radius, so the pin and the whole circle stay in
+  // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
+  // the user's zoom and panning.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
-  LaunchedEffect(center, radiusKm) {
-    mapView.controller.setZoom(zoomFor(radiusKm).toDouble())
+  LaunchedEffect(if (onTap == null) center else null, zoom) {
+    mapView.controller.setZoom(zoom.toDouble())
     mapView.controller.setCenter(center)
   }
-
   // Read here: the circle is drawn by osmdroid, outside of Compose
   val circleColor = SpottedTheme.colors.blue
+  AndroidView(
+      factory = { mapView },
+      modifier = modifier,
+      update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
+  )
+}
+
+/** A map that ignores touches: the preview's tap is handled by the Compose box above it. */
+@SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
+private fun createPreviewMapView(context: Context): MapView =
+    createMapView(context).apply { setOnTouchListener { _, _ -> true } }
+
+/** The hint or the radius in a small pill over the map. */
+@Composable
+private fun MapLabel(text: String, testTag: String?, modifier: Modifier) {
+  Text(
+      text,
+      style =
+          TextStyle(
+              fontSize = 11.sp,
+              lineHeight = 14.sp,
+              fontFamily = PlusJakartaSans,
+              fontWeight = FontWeight.SemiBold,
+              color = SpottedTheme.colors.ink,
+          ),
+      modifier =
+          modifier
+              .clip(RoundedCornerShape(100.dp))
+              .background(SpottedTheme.colors.surface.copy(alpha = 0.95f))
+              .padding(horizontal = 10.dp, vertical = 5.dp)
+              .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
+  )
+}
+
+/** Shows that the preview opens in full screen; the tap itself is handled by the preview. */
+@Composable
+private fun ExpandBadge(modifier: Modifier) {
   Box(
-      modifier
-          .clip(RoundedCornerShape(16.dp))
-          .background(SpottedTheme.colors.mapBackground)
-          .testTag(MapPickerTestTags.MAP)
+      modifier.size(32.dp).clip(CircleShape).background(SpottedTheme.colors.surface),
+      contentAlignment = Alignment.Center,
   ) {
-    AndroidView(
-        factory = { mapView },
-        modifier = Modifier.matchParentSize(),
-        update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
-    )
-    val (text, tag) =
-        if (location == null) hint to MapPickerTestTags.HINT
-        else radiusLabel(radiusKm) to MapPickerTestTags.RADIUS_LABEL
-    Text(
-        text,
-        style =
-            TextStyle(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.SemiBold,
-                color = SpottedTheme.colors.ink,
-            ),
-        modifier =
-            Modifier.align(Alignment.BottomStart)
-                .padding(10.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .background(SpottedTheme.colors.surface.copy(alpha = 0.95f))
-                .padding(horizontal = 10.dp, vertical = 5.dp)
-                .testTag(tag),
+    Icon(
+        painterResource(R.drawable.ic_open_in_full),
+        contentDescription = null,
+        tint = SpottedTheme.colors.ink,
+        modifier = Modifier.size(16.dp),
     )
   }
 }
@@ -137,6 +309,13 @@ internal const val MIN_MAP_ZOOM = 3.0
 
 /** Zoom level that fits a circle of [radiusKm] in a small map; one level per doubling. */
 internal fun zoomFor(radiusKm: Int): Float = (12.0 - log2(radiusKm.toDouble())).toFloat()
+
+/**
+ * Zoom level of the full-screen map: 1.5 levels closer than [zoomFor], so the circle fills about
+ * half its width (Figma 04b), rounded to a whole level because osmdroid stretches the tiles of the
+ * level below for the fraction (11.9 drew level 11 at x1.9, blurry).
+ */
+internal fun fullScreenZoomFor(radiusKm: Int): Float = round(zoomFor(radiusKm) + 1.5f)
 
 private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
 

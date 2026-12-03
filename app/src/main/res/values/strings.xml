@@ -40,6 +40,11 @@
     <string name="loss_environment_suburb">Suburb</string>
     <string name="loss_environment_village_or_rural">Village or countryside</string>
     <string name="loss_environment_forest_or_mountain">Forest or mountain</string>
+
+    <!-- Map tab: the sheet of a tapped pet (Figma 19b) -->
+    <string name="alerts_map_last_seen">%1$s · last seen %2$s</string>
+    <string name="alerts_map_see_alert">See alert</string>
+
     <string name="add_pets_photo_section">PHOTO</string>
     <string name="add_pets_description_section">DESCRIPTION</string>
     <string name="add_pets_description_placeholder">Colour, size, collar…</string>
@@ -121,6 +126,7 @@
     <string name="personal_info_no_place_found">No place found</string>
     <string name="personal_info_home_explanation">Used to alert you about pets missing near your home.</string>
     <string name="personal_info_map_hint">Tap the map to place your home</string>
+    <string name="personal_info_map_title">Home location</string>
     <string name="personal_info_alerts_within_km">Alerts within %1$d km</string>
     <string name="personal_info_radius_km">%1$d km</string>
     <string name="personal_info_create_profile">Create profile</string>
@@ -229,6 +235,7 @@
     <string name="report_missing_unknown">Unknown</string>
     <string name="report_missing_skip">Skip and publish</string>
     <string name="report_missing_next">Next</string>
+    <string name="report_missing_map_title">Last seen here</string>
     <string name="report_missing_publish">Publish alert</string>
 
     <!-- Breed picker -->
@@ -240,4 +247,8 @@
     <string name="breed_picker_title">Choose a breed</string>
     <string name="breed_picker_search_placeholder">Labrador</string>
     <string name="breed_picker_no_match">No breed matches \"%1$s\"</string>
+
+    <!-- Map picker: the preview in a form opens the map in full screen (Figma 04 and 04b) -->
+    <string name="map_picker_open_full_screen">Open the map in full screen</string>
+    <string name="map_picker_done">Done</string>
 </resources>

@@ -1,3 +1,4 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.utils
 
 import android.Manifest
@@ -18,6 +19,7 @@ import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.ui.authentification.CredentialManagerProvider
 import com.android.spotted.ui.components.DefaultMapCenter
+import com.android.spotted.ui.components.MapPickerTestTags
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -82,6 +84,18 @@ abstract class EndToEndTest {
   protected fun waitFor(tag: String, message: String) {
     waitUntil(message) { exists(tag) }
     node(tag).assertIsDisplayed()
+  }
+
+  /**
+   * Places the pin of the form's map in its middle: the small map only opens the full-screen one
+   * (#540), where the tap places the pin, then Done closes it. [message] explains a missing pin.
+   */
+  protected fun placePinInTheMiddleOfTheMap(message: String) {
+    node(MapPickerTestTags.MAP).scrollToAndClick()
+    waitFor(MapPickerTestTags.FULL_SCREEN, "Tapping the map should open it in full screen")
+    node(MapPickerTestTags.FULL_SCREEN).performClick()
+    waitFor(MapPickerTestTags.RADIUS_LABEL, message)
+    node(MapPickerTestTags.DONE).performClick()
   }
 
   protected fun waitUntil(message: String, condition: () -> Boolean) {

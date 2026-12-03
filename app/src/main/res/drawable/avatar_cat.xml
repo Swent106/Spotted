@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Default photo of a cat without one (#546): head with pointed ears; eyes and nose are holes.
+     One colour, tinted with the theme where it is shown. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:fillType="evenOdd"
+      android:pathData="M5,2.8 L9.4,7.1 C10.2,6.9 11.1,6.8 12,6.8 C12.9,6.8 13.8,6.9 14.6,7.1 L19,2.8 L19,10.4 C20.2,11.7 20.8,13.2 20.8,14.8 C20.8,18.9 16.9,21.5 12,21.5 C7.1,21.5 3.2,18.9 3.2,14.8 C3.2,13.2 3.8,11.7 5,10.4 Z M7.9,13.4 a1.1,1.45 0 1,0 2.2,0 a1.1,1.45 0 1,0 -2.2,0 Z M13.9,13.4 a1.1,1.45 0 1,0 2.2,0 a1.1,1.45 0 1,0 -2.2,0 Z M10.9,16.4 L13.1,16.4 L12,17.6 Z" />
+</vector>
