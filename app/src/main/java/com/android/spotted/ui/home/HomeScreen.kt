@@ -83,7 +83,10 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.ui.components.AvatarKind
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -412,13 +415,14 @@ private fun Header(
     onNotificationsClick: () -> Unit,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-    // Avatar: the profile photo, or empty while there is none
+    // Avatar: the profile photo, or the default one while there is none
     PetPhoto(
         photoUrl,
         Modifier.size(58.dp)
             .clip(CircleShape)
             .background(SpottedTheme.colors.avatarBackground)
             .testTag(HomeScreenTestTags.AVATAR),
+        kind = AvatarKind.USER,
     )
     Spacer(Modifier.width(9.dp))
     Text(
@@ -559,13 +563,20 @@ private fun LazyListScope.petsSection(
         ) {
           items(pets.items, key = { "pet_${it.id}" }) { pet ->
             val alert = state.alertByPetId[pet.id]
-            PetCard(pet.id, pet.name, pet.photoUrl, alert, state.nowMillis) {
+            PetCard(pet.id, pet.name, pet.photoUrl, pet.species, alert, state.nowMillis) {
               if (alert != null) onMissingPetClick(alert.id) else onPetClick(pet.id)
             }
           }
           // A missing pet whose profile is not loaded still gets its card, drawn from its alert
           items(state.lostPetsNotListed, key = { "lost_${it.id}" }) { alert ->
-            PetCard(alert.petId, alert.petName, alert.petPhotoUrl, alert, state.nowMillis) {
+            PetCard(
+                alert.petId,
+                alert.petName,
+                alert.petPhotoUrl,
+                alert.petSpecies,
+                alert,
+                state.nowMillis,
+            ) {
               onMissingPetClick(alert.id)
             }
           }
@@ -613,6 +624,7 @@ private fun PetCard(
     petId: String,
     name: String,
     photoUrl: String?,
+    species: Species,
     alert: Alert?,
     nowMillis: Long,
     onClick: () -> Unit,
@@ -641,6 +653,7 @@ private fun PetCard(
     PetPhoto(
         photoUrl,
         Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(colors.avatarBackground),
+        kind = species.avatarKind(),
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Text(
@@ -839,12 +852,15 @@ internal fun TabBar(
 }
 
 /**
- * Photo loaded from its URL with Coil. Null shows only the background. Coil loads nothing in
- * Android Studio previews, so the fake "preview://" URLs use local drawables there.
+ * Photo loaded from its URL with Coil, over the [kind]'s default avatar (#546), which shows alone
+ * when [url] is null, and while the photo loads or if it fails. Without [kind] (a sighting's photo,
+ * not someone's), only the background shows then. Coil loads nothing in Android Studio previews, so
+ * the fake "preview://" URLs use local drawables there.
  */
 @Composable
-internal fun PetPhoto(url: String?, modifier: Modifier) {
+internal fun PetPhoto(url: String?, modifier: Modifier, kind: AvatarKind? = null) {
   Box(modifier) {
+    kind?.let { DefaultAvatar(it, Modifier.matchParentSize()) }
     val previewRes = if (LocalInspectionMode.current) PREVIEW_PHOTOS[url] else null
     if (previewRes != null) {
       Image(

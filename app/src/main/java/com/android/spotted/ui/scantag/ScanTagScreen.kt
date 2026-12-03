@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.scantag
 
 import android.content.ActivityNotFoundException
@@ -56,8 +57,10 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.ScannedTag
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.NfcTagScanEffect
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.theme.SpottedTheme
@@ -431,26 +434,28 @@ private fun FoundPetContent(
       verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (state.photoUrl != null) {
-      AsyncImage(
-          model = state.photoUrl,
-          contentDescription = state.petName?.let { "$it’s photo" } ?: "Pet photo",
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp)),
-      )
-    } else {
-      Box(
-          Modifier.fillMaxWidth()
-              .height(150.dp)
-              .clip(RoundedCornerShape(24.dp))
-              .background(SpottedTheme.colors.featuredPhotoBackground),
-          contentAlignment = Alignment.Center,
-      ) {
-        Text(
-            "Photo unavailable",
-            style = jakarta(24, 30f, FontWeight.Bold, SpottedTheme.colors.ink),
-            modifier = Modifier.testTag(ScanTagScreenTestTags.PHOTO_PLACEHOLDER),
+      Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp))) {
+        // Shows while the photo loads, or if it fails (#546)
+        DefaultAvatar(state.species.avatarKind(), Modifier.matchParentSize(), 0.55f)
+        AsyncImage(
+            model = state.photoUrl,
+            contentDescription = state.petName?.let { "$it’s photo" } ?: "Pet photo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
         )
       }
+    } else {
+      // The species' illustration instead of a text (#546), still named for TalkBack
+      DefaultAvatar(
+          kind = state.species.avatarKind(),
+          illustrationFraction = 0.55f,
+          contentDescription = PHOTO_UNAVAILABLE,
+          modifier =
+              Modifier.fillMaxWidth()
+                  .height(150.dp)
+                  .clip(RoundedCornerShape(24.dp))
+                  .testTag(ScanTagScreenTestTags.PHOTO_PLACEHOLDER),
+      )
     }
     Text(
         state.petName ?: "Pet found",
@@ -649,3 +654,6 @@ private fun ScanTagPreview(
     ScanTagContent(state = state, nfcAvailability = nfcAvailability)
   }
 }
+
+/** Read by TalkBack for the illustration shown when the pet has no photo. */
+internal const val PHOTO_UNAVAILABLE = "Photo unavailable"

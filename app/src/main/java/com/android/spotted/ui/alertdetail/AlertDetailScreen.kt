@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -66,11 +65,13 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.FullScreenPhoto
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.theme.SpottedIllustration
@@ -273,28 +274,22 @@ private fun AlertDetails(
 
 @Composable
 private fun PetPhotoHeader(alert: Alert, onBack: () -> Unit) {
-  Box(
-      modifier =
-          Modifier.fillMaxWidth()
-              .height(255.dp)
-              .background(
-                  Brush.verticalGradient(
-                      listOf(
-                          SpottedIllustration.photoPlaceholderStart,
-                          SpottedIllustration.photoPlaceholderEnd,
-                      ),
-                  )
-              ),
-  ) {
+  Box(modifier = Modifier.fillMaxWidth().height(255.dp)) {
+    // The species' illustration, under the photos while they load, and alone without one (#546)
+    DefaultAvatar(
+        kind = alert.petSpecies.avatarKind(),
+        illustrationFraction = 0.42f,
+        modifier =
+            Modifier.fillMaxSize()
+                .then(
+                    if (alert.petPhotoUrls.isEmpty())
+                        Modifier.testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER)
+                    else Modifier
+                ),
+    )
     if (alert.petPhotoUrls.isNotEmpty()) {
+      // #564: each photo opens full screen; without a photo, the default avatar above stays
       PhotoSlider(alert.petPhotoUrls, alert.petName)
-    } else {
-      Text(
-          "[ PHOTO OF THE PET ]",
-          style = jakarta(13, 18f, 700, SpottedTheme.colors.onAccent),
-          modifier =
-              Modifier.align(Alignment.Center).testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER),
-      )
     }
     SpottedBackButton(
         onClick = onBack,
