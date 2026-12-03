@@ -2,7 +2,10 @@
 // Portions of this code were generated with the help of GitHub Copilot.
 package com.android.spotted.ui.alertdetail
 
-import androidx.compose.foundation.Canvas
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,26 +30,32 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.android.spotted.R
 import com.android.spotted.model.Location
@@ -55,14 +64,19 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.ui.components.FullScreenPhoto
+import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.util.Locale
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 object AlertDetailTestTags {
   const val SCREEN = "alertDetail_screen"
@@ -78,6 +92,8 @@ object AlertDetailTestTags {
   const val LOST_AT = "alertDetail_lostAt"
   const val LOSS_SUMMARY = "alertDetail_lossSummary"
   const val MAP = "alertDetail_map"
+  /** The tappable layer over the map, which opens the location in the phone's maps app. */
+  const val OPEN_MAP = "alertDetail_openMap"
   const val LOCATION = "alertDetail_location"
   const val PLACE = "alertDetail_place"
   const val DISTANCE = "alertDetail_distance"
@@ -111,6 +127,8 @@ fun AlertDetailScreen(
       onBack = onBack,
       // The system share sheet, launched from the View
       onShare = { alert -> viewModel.prepareShare(alert).onSuccess(context::shareText) },
+      // The phone's maps app, launched from the View
+      onOpenLocation = context::openInMaps,
   )
 }
 
@@ -121,6 +139,7 @@ fun AlertDetailContent(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onShare: (Alert) -> Unit = {},
+    onOpenLocation: (Location) -> Unit = {},
 ) {
   when {
     state.isLoading || (state.alert == null && !state.notFound && state.errorMessage == null) ->
@@ -153,6 +172,7 @@ fun AlertDetailContent(
             onBack = onBack,
             shareErrorMessage = state.shareErrorMessage,
             onShare = { onShare(state.alert) },
+            onOpenLocation = { onOpenLocation(state.alert.lastKnownLocation) },
             modifier = modifier,
         )
   }
@@ -192,6 +212,7 @@ private fun AlertDetails(
     onBack: () -> Unit,
     shareErrorMessage: String?,
     onShare: () -> Unit,
+    onOpenLocation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   Column(
@@ -221,7 +242,7 @@ private fun AlertDetails(
       }
       PetSummary(alert, ageYears, distanceText, placeName)
       PetWarnings(alert)
-      LastSeenArea(alert.lastKnownLocation, placeName)
+      LastSeenArea(alert.lastKnownLocation, placeName, onOpenLocation)
     }
     BottomActions(
         canReportSighting = canReportSighting,
@@ -463,8 +484,12 @@ private fun WarningCard(
   }
 }
 
+/**
+ * A small OpenStreetMap map centred on the last known location, with a pin. Tapping it calls
+ * [onOpen]: the map itself doesn't pan, so scrolling the page over it still scrolls the page.
+ */
 @Composable
-private fun LastSeenArea(location: Location, placeName: String?) {
+private fun LastSeenArea(location: Location, placeName: String?, onOpen: () -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text("LAST SEEN AREA", style = jakarta(11, 14f, 600, SpottedTheme.colors.textSecondary))
     Box(
@@ -475,31 +500,17 @@ private fun LastSeenArea(location: Location, placeName: String?) {
                 .background(SpottedTheme.colors.mapBackground)
                 .testTag(AlertDetailTestTags.MAP),
     ) {
-      // Read before drawing: the Canvas lambda is not composable
-      val areaColor = SpottedTheme.colors.error
-      Canvas(Modifier.fillMaxSize()) {
-        val center = Offset(size.width * 0.5f, size.height * 0.43f)
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(areaColor.copy(alpha = 0.33f), areaColor.copy(alpha = 0f)),
-                    center = center,
-                    radius = size.minDimension * 0.4f,
-                ),
-            radius = size.minDimension * 0.4f,
-            center = center,
-        )
-        drawCircle(
-            color = areaColor,
-            radius = 12.dp.toPx(),
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
+      // The Android map view can't be drawn in Studio previews
+      if (!LocalInspectionMode.current) {
+        LastSeenMap(location, Modifier.fillMaxSize())
       }
-      Text(
-          "[ MAP ]",
-          modifier = Modifier.align(Alignment.TopStart).padding(11.dp),
-          style = jakarta(9, 12f, 700, SpottedTheme.colors.textSecondary),
+      // On top of the map, so it gets the taps instead of the map. Named for TalkBack, which has
+      // no text to read on a map
+      Box(
+          Modifier.fillMaxSize()
+              .semantics { contentDescription = OPEN_MAP_DESCRIPTION }
+              .clickable(onClickLabel = "Open in maps", role = Role.Button, onClick = onOpen)
+              .testTag(AlertDetailTestTags.OPEN_MAP),
       )
       Column(
           modifier =
@@ -523,6 +534,59 @@ private fun LastSeenArea(location: Location, placeName: String?) {
     }
   }
 }
+
+/** The map view behind [LastSeenArea], set up like the app's other maps ([createMapView]). */
+@Composable
+private fun LastSeenMap(location: Location, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val mapView = remember { createMapView(context) }
+  DisposableEffect(mapView) {
+    mapView.onResume()
+    onDispose {
+      mapView.onPause()
+      mapView.onDetach()
+    }
+  }
+  val point = GeoPoint(location.latitude, location.longitude)
+  // Centre when the location changes, not on every recomposition
+  LaunchedEffect(location) {
+    mapView.controller.setZoom(LAST_SEEN_ZOOM)
+    mapView.controller.setCenter(point)
+  }
+  AndroidView(factory = { mapView }, modifier = modifier, update = { it.showPin(point) })
+}
+
+/** Replaces the pin with one at [point]. */
+private fun MapView.showPin(point: GeoPoint) {
+  overlays.removeAll { it is Marker }
+  overlays.add(
+      Marker(this).apply {
+        position = point
+        icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
+        setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
+        infoWindow = null
+      }
+  )
+  invalidate()
+}
+
+/**
+ * Opens [location] in the phone's maps app (Google Maps or another one), with a pin on it. Does
+ * nothing if no app can open it.
+ */
+private fun Context.openInMaps(location: Location) {
+  val coordinates = "${location.latitude},${location.longitude}"
+  try {
+    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coordinates?q=$coordinates")))
+  } catch (e: ActivityNotFoundException) {
+    // No maps app on this phone: the coordinates stay shown under the map
+  }
+}
+
+private const val LAST_SEEN_ZOOM = 15.0
+
+/** What TalkBack reads for the map of the last seen area. */
+internal const val OPEN_MAP_DESCRIPTION = "Map of the last seen area. Opens in your maps app."
 
 /**
  * The actions at the bottom (Figma "07 · Alert detail"): "I have seen this pet" while the alert is

@@ -333,6 +333,61 @@ class ReportMissingViewModelTest {
         assertEquals(1, alertRepository.publishedAlerts.size)
       }
 
+  // ===================== Pet limits (#533) =====================
+
+  @Test
+  fun publish_petAtTheLimits_isPublished() =
+      runTest(testDispatcher) {
+        val atLimits =
+            LUNA.copy(
+                name = "x".repeat(Pet.MAX_NAME_LENGTH),
+                allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" },
+            )
+        val viewModel = loadedViewModel(atLimits)
+        viewModel.setLocation(PARC_BERTRAND)
+
+        viewModel.publish()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.published)
+        assertEquals(atLimits.name, alertRepository.publishedAlerts.single().petName)
+      }
+
+  @Test
+  fun publish_nameOverTheLimit_saysWhyAndPublishesNothing() =
+      runTest(testDispatcher) {
+        // Saved before the forms cut the name: the alert rules would refuse it
+        val viewModel = loadedViewModel(LUNA.copy(name = "x".repeat(Pet.MAX_NAME_LENGTH + 1)))
+        viewModel.setLocation(PARC_BERTRAND)
+
+        viewModel.publish()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(ReportMissingViewModel.NAME_TOO_LONG, state.errorMessage)
+        assertFalse(state.isPublishing)
+        assertFalse(state.published)
+        assertTrue(alertRepository.publishedAlerts.isEmpty())
+      }
+
+  @Test
+  fun publish_tooManyAllergies_saysWhyAndPublishesNothing() =
+      runTest(testDispatcher) {
+        val allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }
+        val viewModel = loadedViewModel(LUNA.copy(allergies = allergies))
+        viewModel.setLocation(PARC_BERTRAND)
+
+        viewModel.publish()
+        advanceUntilIdle()
+
+        assertEquals(
+            ReportMissingViewModel.TOO_MANY_ALLERGIES,
+            viewModel.uiState.value.errorMessage,
+        )
+        assertFalse(viewModel.uiState.value.published)
+        assertTrue(alertRepository.publishedAlerts.isEmpty())
+      }
+
   @Test
   fun publish_afterSigningOut_showsErrorAndPublishesNothing() =
       runTest(testDispatcher) {

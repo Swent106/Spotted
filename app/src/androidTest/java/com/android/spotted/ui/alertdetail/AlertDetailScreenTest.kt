@@ -4,7 +4,9 @@ package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
@@ -159,6 +161,38 @@ class AlertDetailScreenTest {
     assertTrue(reportClicked)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
     assertTrue(shareClicked)
+  }
+
+  @Test
+  fun tappingTheLastSeenMap_opensTheLastKnownLocation() {
+    var opened: Location? = null
+    val alert =
+        Alert(
+            id = "alert-map",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5197, 6.6323),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = alert),
+          onOpenLocation = { opened = it },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
+    // Named for TalkBack, and the target of the tap
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
+        .assertContentDescriptionEquals(OPEN_MAP_DESCRIPTION)
+        .assertHasClickAction()
+        .performClick()
+
+    assertEquals(Location(46.5197, 6.6323), opened)
   }
 
   @Test

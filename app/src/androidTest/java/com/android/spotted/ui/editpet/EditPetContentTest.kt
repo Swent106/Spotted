@@ -30,6 +30,7 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.ui.addpets.PetDetailsSectionTestTags
+import com.android.spotted.ui.addpets.counterTag
 import com.android.spotted.ui.components.BreedPickerTestTags
 import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.utils.FakeOpenAlertsRepository
@@ -223,6 +224,28 @@ class EditPetContentTest {
 
     assertEquals(1, saves)
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun tooManyAllergies_saysWhyAndDisablesSave() {
+    // The name and description are cut while typing (#533), the allergies are not
+    setContent(filled.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" }))
+
+    composeTestRule
+        .onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR)
+        .assertTextEquals("Too many allergies: ${Pet.MAX_ALLERGIES} at most")
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+  }
+
+  @Test
+  fun withinTheLimits_noAllergiesErrorIsShown() {
+    setContent(filled)
+
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.ALLERGIES_ERROR).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(counterTag(EditPetScreenTestTags.DESCRIPTION_FIELD))
+        .performScrollTo()
+        .assertTextEquals("${filled.description.length}/${Pet.MAX_NOTE_LENGTH}")
   }
 
   @Test
