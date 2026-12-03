@@ -17,7 +17,8 @@ data class HelperProfileUiState(
     val username: String = "",
     val homeArea: String = "",
     /**
-     * The user's profile photo; the avatar shows [initial] behind it, and alone when there is none.
+     * The user's profile photo; the avatar shows the default one behind it, and alone when there is
+     * none (#546).
      */
     val photoUrl: String? = null,
     val alertRadiusKm: Int = PersonalInfoUiState.DEFAULT_ALERT_RADIUS_KM,

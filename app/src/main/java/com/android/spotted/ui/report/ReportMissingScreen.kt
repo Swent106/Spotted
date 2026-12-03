@@ -51,8 +51,10 @@ import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.ui.addpets.ChipFlow
 import com.android.spotted.ui.addpets.FormChip
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -404,22 +406,16 @@ private fun PetOption(pet: Pet, selected: Boolean, alreadyMissing: Boolean, onCl
               .padding(12.dp)
               .testTag("${ReportMissingScreenTestTags.PET_OPTION_PREFIX}${pet.id}"),
   ) {
-    Box(
-        modifier =
-            Modifier.size(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SpottedTheme.colors.avatarBackground),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) {
+      // The species' illustration (#546), covered by the photo once loaded
+      DefaultAvatar(pet.species.avatarKind(), Modifier.matchParentSize())
       if (pet.photoUrl != null) {
         AsyncImage(
             model = pet.photoUrl,
             contentDescription = pet.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.matchParentSize(),
         )
-      } else {
-        Text(pet.name.take(1), style = jakarta(18, 22f, 700, SpottedTheme.colors.ink))
       }
     }
     Spacer(Modifier.width(12.dp))

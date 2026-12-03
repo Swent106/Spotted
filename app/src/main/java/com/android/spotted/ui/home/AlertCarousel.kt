@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -79,6 +80,7 @@ private fun AlertCarouselCard(
               .height(112.dp)
               .clip(RoundedCornerShape(18.dp))
               .background(SpottedTheme.colors.featuredPhotoBackground),
+          kind = alert.petSpecies.avatarKind(),
       )
       Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(

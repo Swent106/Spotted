@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.scantag
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -70,7 +71,7 @@ class ScanTagContentTest {
     composeTestRule.onNodeWithTag(ScanTagScreenTestTags.PET_NAME).assertTextEquals("Luna")
     composeTestRule
         .onNodeWithTag(ScanTagScreenTestTags.PHOTO_PLACEHOLDER)
-        .assertTextEquals("Photo unavailable")
+        .assertContentDescriptionEquals("Photo unavailable")
     composeTestRule.onNodeWithTag(ScanTagScreenTestTags.ALLERGIES).assertTextContains("Chicken")
     composeTestRule
         .onNodeWithTag(ScanTagScreenTestTags.BEHAVIORS)
