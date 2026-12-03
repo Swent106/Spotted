@@ -402,6 +402,15 @@ private fun HomeList(
   }
 }
 
+/**
+ * "Hey Rayen": the first word of [userName], the full profile name (e.g. "Rayen ELAFRIT"), or just
+ * "Hey" while there is no name.
+ */
+internal fun greeting(userName: String): String {
+  val firstName = userName.trim().split(Regex("\\s+")).first()
+  return if (firstName.isEmpty()) "Hey" else "Hey $firstName"
+}
+
 /** "Hey Rayen", settings and notifications. */
 @Composable
 private fun Header(
@@ -422,7 +431,7 @@ private fun Header(
     )
     Spacer(Modifier.width(9.dp))
     Text(
-        if (userName.isBlank()) "Hey" else "Hey $userName",
+        greeting(userName),
         style = jakarta(19, 24f, FontWeight.SemiBold, SpottedTheme.colors.ink),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
