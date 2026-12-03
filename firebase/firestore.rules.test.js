@@ -18,6 +18,7 @@ const {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -1423,6 +1424,52 @@ describe("Firestore sighting access rules", () => {
 
     await assertFails(
       getDocs(query(collection(db, "sightings"), where("alertId", "==", "alert-1"), limit(100))),
+    );
+  });
+
+  it("sighting list: a reporter lists the sightings they reported, with or without an alert", async () => {
+    await seedSighting("sighting-1", "user-1", { seenAtMillis: 1000 });
+    await seedSighting("sighting-2", "user-1", { alertId: null, seenAtMillis: 2000 });
+    await seedSighting("sighting-3", "user-2");
+    const db = firestoreForUser("user-1");
+    const mySightings = query(
+      collection(db, "sightings"),
+      where("reporterId", "==", "user-1"),
+      orderBy("seenAtMillis", "desc"),
+      limit(100),
+    );
+
+    const results = await assertSucceeds(getDocs(mySightings));
+    assert.deepEqual(results.docs.map((snapshot) => snapshot.id), ["sighting-2", "sighting-1"]);
+  });
+
+  it("sighting list: listing the sightings of another reporter is denied", async () => {
+    await seedSighting("sighting-1", "user-1");
+    const sightings = collection(firestoreForUser("user-2"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(100))));
+    // Without a filter, the results could include other reporters' sightings without an alert
+    await assertFails(getDocs(query(sightings, limit(100))));
+  });
+
+  it("sighting list: listing one's own sightings needs a limit of at most 100", async () => {
+    const sightings = collection(firestoreForUser("user-1"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"))));
+    await assertFails(
+      getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(101))),
+    );
+  });
+
+  it("sighting list: anonymous users cannot list sightings by reporter", async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(firestoreForUser(null), "sightings"),
+          where("reporterId", "==", "user-1"),
+          limit(100),
+        ),
+      ),
     );
   });
 

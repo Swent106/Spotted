@@ -121,10 +121,81 @@ class FakeSightingRepositoryTest {
     repository.observeFailure = error
 
     val emissions = collectSightingsOf("alert-1")
+    val reporterEmissions = collectSightingsBy("passerby-1")
 
     assertEquals(listOf(Result.failure<List<Sighting>>(error)), emissions)
+    assertEquals(listOf(Result.failure<List<Sighting>>(error)), reporterEmissions)
     assertTrue(repository.reportSighting(sighting(id = "s1")).isSuccess)
     assertTrue(repository.getSightingsForAlert("alert-1").isSuccess)
+  }
+
+  @Test
+  fun observeSightingsByReporter_emitsCurrentListThenEveryChange_withAndWithoutAlert() = runTest {
+    val emissions = collectSightingsBy("passerby-1")
+    val older = sighting(id = "s-b", alertId = "alert-1", seenAtMillis = 1L)
+    val sameTimeNoAlert = sighting(id = "s-a", alertId = null, seenAtMillis = 1L)
+    val newerOtherAlert = sighting(id = "s-new", alertId = "alert-2", seenAtMillis = 2L)
+
+    repository.reportSighting(older)
+    repository.reportSighting(sameTimeNoAlert)
+    repository.reportSighting(newerOtherAlert)
+    repository.setSightingStatus("s-b", SightingStatus.DISMISSED)
+
+    assertEquals(
+        listOf(
+            emptyList(),
+            listOf(older),
+            listOf(sameTimeNoAlert, older),
+            listOf(newerOtherAlert, sameTimeNoAlert, older),
+            listOf(newerOtherAlert, sameTimeNoAlert, older.copy(status = SightingStatus.DISMISSED)),
+        ),
+        emissions.map { it.getOrThrow() },
+    )
+  }
+
+  @Test
+  fun observeSightingsByReporter_ignoresOtherReporters() = runTest {
+    val emissions = collectSightingsBy("passerby-1")
+
+    repository.reportSighting(sighting(id = "s-other", reporterId = "passerby-2"))
+    repository.setSightingStatus("s-other", SightingStatus.DISMISSED)
+
+    assertEquals(listOf(Result.success(emptyList<Sighting>())), emissions)
+  }
+
+  @Test
+  fun observeSightingsByReporter_keepsOnlyTheMostRecent() = runTest {
+    // One more than the limit, seen at 0..MAX: the oldest one (seen at 0) is left out, like in
+    // Firestore
+    val max = SightingRepository.MAX_RESULTS.toLong()
+    (0L..max).forEach { repository.reportSighting(sighting(id = "s-$it", seenAtMillis = it)) }
+
+    val latest = collectSightingsBy("passerby-1").last().getOrThrow()
+
+    assertEquals(SightingRepository.MAX_RESULTS, latest.size)
+    assertEquals("s-$max", latest.first().id)
+    assertEquals("s-1", latest.last().id)
+  }
+
+  @Test
+  fun observeSightingsByReporter_forAnotherUser_emitsEmptyListThenFailure() = runTest {
+    repository.signedInUserId = "passerby-1"
+    repository.reportSighting(sighting(id = "s-other", reporterId = "passerby-2"))
+
+    val emissions = collectSightingsBy("passerby-2")
+
+    assertEquals(2, emissions.size)
+    assertEquals(emptyList<Sighting>(), emissions.first().getOrThrow())
+    assertTrue(emissions.last().exceptionOrNull() is SecurityException)
+  }
+
+  @Test
+  fun observeSightingsByReporter_whenSignedIn_stillListsMine() = runTest {
+    repository.signedInUserId = "passerby-1"
+    val mine = sighting(id = "s-mine")
+    repository.reportSighting(mine)
+
+    assertEquals(listOf(Result.success(listOf(mine))), collectSightingsBy("passerby-1"))
   }
 
   @Test
@@ -207,14 +278,25 @@ class FakeSightingRepositoryTest {
     return emissions
   }
 
+  /** Collects [FakeSightingRepository.observeSightingsByReporter] until the test ends. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun TestScope.collectSightingsBy(reporterId: String): List<Result<List<Sighting>>> {
+    val emissions = mutableListOf<Result<List<Sighting>>>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      repository.observeSightingsByReporter(reporterId).toList(emissions)
+    }
+    return emissions
+  }
+
   private fun sighting(
       id: String,
       alertId: String? = "alert-1",
       seenAtMillis: Long = 1L,
+      reporterId: String = "passerby-1",
   ) =
       Sighting(
           id = id,
-          reporterId = "passerby-1",
+          reporterId = reporterId,
           location = Location(latitude = 46.5197, longitude = 6.6323),
           seenAtMillis = seenAtMillis,
           species = Species.DOG,

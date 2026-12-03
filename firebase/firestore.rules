@@ -437,7 +437,11 @@ service cloud.firestore {
       }
 
       allow get: if request.auth != null;
-      allow list: if request.auth != null && request.query.limit <= 100;
+      // Lists are capped at 100. The sightings of an alert are listed by everyone (its owner, and
+      // the users who vote on them); otherwise a user may only list the ones they reported
+      // (My sightings), not those of another reporter.
+      allow list: if request.auth != null && request.query.limit <= 100
+          && (resource.data.alertId is string || resource.data.reporterId == request.auth.uid);
 
       // Sightings saved before the status existed have none: they count as PENDING.
       function statusOf(d) {
