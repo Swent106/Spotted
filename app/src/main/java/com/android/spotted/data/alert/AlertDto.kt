@@ -47,7 +47,7 @@ internal fun FoundDetails.toDto() =
         location = location?.toDto(),
         how = how.name,
         condition = condition.name,
-        distanceKm = distanceKm?.takeIf { it.isFinite() && it in 0.0..MAX_FOUND_DISTANCE_KM },
+        distanceKm = distanceKm?.takeIf { it in 0.0..MAX_FOUND_DISTANCE_KM },
     )
 
 internal data class AlertDto(

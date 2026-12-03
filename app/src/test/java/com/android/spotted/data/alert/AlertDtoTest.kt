@@ -174,7 +174,7 @@ class AlertDtoTest {
   }
 
   @Test
-  fun toDomain_olderClosedAlert_readsHowThePetWasFoundAsUnknown() {
+  fun toDomain_olderClosedAlert_readsFoundAsUnknown_andLostPlaceAsLastKnown() {
     // Stored before #469: neither how it was found nor where it got lost
     val legacy = closed.toDto().copy(found = null, lostLocation = null)
 
