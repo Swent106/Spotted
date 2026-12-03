@@ -127,6 +127,9 @@ fun MapPicker(
   }
 }
 
+// Converts a kilometre radius from user-facing units to map units.
+// The conversion keeps the circle drawing calculation consistent.
+// METERS_PER_KM is local to the map implementation.
 private const val METERS_PER_KM = 1000.0
 private const val PIN_PICKER_ZOOM = 15.0
 
