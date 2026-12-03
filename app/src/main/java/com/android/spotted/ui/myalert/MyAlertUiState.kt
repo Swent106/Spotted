@@ -25,6 +25,8 @@ import com.android.spotted.model.trust.TrustLevel
  * @property streetNames The street of each sighting, e.g. "Rue de Veyrier", by sighting ID; absent
  *   while unknown or when the geocoder has none.
  * @property nowMillis Time of the last sightings update, for "20 min ago".
+ * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
+ *   optional thank-found-steps dialog is shown.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -47,6 +49,8 @@ data class MyAlertUiState(
     val hiddenVoteCounts: Map<String, Int> = emptyMap(),
     val streetNames: Map<String, String> = emptyMap(),
     val nowMillis: Long = 0L,
+    /** True after a successful close, so the optional next-steps dialog can be shown. */
+    val showFoundNextSteps: Boolean = false,
 ) {
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>

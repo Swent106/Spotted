@@ -4,6 +4,7 @@ package com.android.spotted.ui.report
 
 import android.app.Application
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.test.core.app.ApplicationProvider
@@ -27,6 +30,7 @@ import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.model.auth.FakeAuthRepository
@@ -86,7 +90,8 @@ class ReportMissingContentTest {
         Result.success(published.filter { it.ownerId == ownerId })
 
     // Not used in this test
-    override suspend fun closeAlert(alertId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> =
+        Result.success(Unit)
 
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         Result.success(false)
@@ -234,6 +239,23 @@ class ReportMissingContentTest {
         .onNodeWithTag(ReportMissingScreenTestTags.NEXT_BUTTON)
         .performScrollTo()
         .assertIsNotEnabled()
+  }
+
+  @Test
+  fun aLongPetName_isShownOnOneLine() {
+    val longName = "Ziggy ".repeat(16).trim()
+    composeTestRule.setContent {
+      ReportMissingContent(state = ReportMissingUiState(pets = listOf(milo.copy(name = longName))))
+    }
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule.onNodeWithText(longName).performSemanticsAction(
+        SemanticsActions.GetTextLayoutResult
+    ) {
+      it(layouts)
+    }
+    assertEquals(1, layouts.single().lineCount)
+    assertTrue(layouts.single().hasVisualOverflow)
   }
 
   @Test

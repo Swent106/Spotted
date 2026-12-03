@@ -4,6 +4,7 @@ package com.android.spotted.ui.myalert
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
@@ -50,6 +52,9 @@ class MyAlertContentTest {
       onConfirm: (String) -> Unit = {},
       onDismiss: (String) -> Unit = {},
       onMarkFound: () -> Unit = {},
+      onThankHelpers: () -> Unit = {},
+      onHowFound: () -> Unit = {},
+      onSkipFoundNextSteps: () -> Unit = {},
       onBack: () -> Unit = {},
       onShare: () -> Unit = {},
   ) {
@@ -60,6 +65,9 @@ class MyAlertContentTest {
           onConfirm = onConfirm,
           onDismiss = onDismiss,
           onMarkFound = onMarkFound,
+          onThankHelpers = onThankHelpers,
+          onHowFound = onHowFound,
+          onSkipFoundNextSteps = onSkipFoundNextSteps,
           onShare = onShare,
           map = { markers, likelyArea, center, modifier ->
             drawnMarkers = markers
@@ -242,6 +250,69 @@ class MyAlertContentTest {
     setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT))
 
     node(MyAlertScreenTestTags.PET_HOME_BUTTON).performScrollTo().assertIsEnabled()
+  }
+
+  @Test
+  fun foundNextSteps_eachButtonReportsItsOwnTap() {
+    var thankTaps = 0
+    var howFoundTaps = 0
+    var skipTaps = 0
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            isClosed = true,
+            showFoundNextSteps = true,
+        ),
+        onThankHelpers = { thankTaps++ },
+        onHowFound = { howFoundTaps++ },
+        onSkipFoundNextSteps = { skipTaps++ },
+    )
+
+    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).performClick()
+    assertEquals(1, thankTaps)
+    assertEquals(0, howFoundTaps)
+    assertEquals(0, skipTaps)
+
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).performClick()
+    assertEquals(1, thankTaps)
+    assertEquals(1, howFoundTaps)
+    assertEquals(0, skipTaps)
+
+    node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
+    assertEquals(1, thankTaps)
+    assertEquals(1, howFoundTaps)
+    assertEquals(1, skipTaps)
+  }
+
+  @Test
+  fun foundNextSteps_longPetName_keepsTheFullNameVisible() {
+    val longName = "M".repeat(com.android.spotted.model.Pet.Pet.MAX_NAME_LENGTH)
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT.copy(petName = longName),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    composeTestRule
+        .onNodeWithText("$longName is home! \uD83C\uDF89", useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("How was $longName found?", useUnmergedTree = true)
+        .assertIsDisplayed()
+
+    val layoutResults = mutableListOf<TextLayoutResult>()
+    val node = composeTestRule.onNodeWithText("How was $longName found?", useUnmergedTree = true)
+    val layoutCallback =
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
+    assertTrue(layoutCallback != null)
+    layoutCallback?.invoke(layoutResults)
+    assertEquals(1, layoutResults.size)
+    assertFalse(layoutResults.single().hasVisualOverflow)
   }
 
   @Test

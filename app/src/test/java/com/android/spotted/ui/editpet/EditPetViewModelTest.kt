@@ -118,6 +118,44 @@ class EditPetViewModelTest {
         assertFalse(viewModel.uiState.value.canSave)
       }
 
+  // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
+  @Test
+  fun inputs_overThePetLimits_areCut() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH) + "extra")
+        viewModel.onDescriptionChanged("d".repeat(Pet.MAX_NOTE_LENGTH) + "extra")
+
+        val state = viewModel.uiState.value
+        assertEquals("n".repeat(Pet.MAX_NAME_LENGTH), state.name)
+        assertEquals("d".repeat(Pet.MAX_NOTE_LENGTH), state.description)
+        assertTrue(state.canSave)
+      }
+
+  @Test
+  fun tooManyAllergies_blocksSaving_butTheExactLimitIsAccepted() {
+    val form = EditPetUiState(name = "Milo", species = Species.DOG, isLoading = false)
+    val atLimit = form.copy(allergies = List(Pet.MAX_ALLERGIES) { "allergy $it" })
+    val overLimit = form.copy(allergies = List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+    assertFalse(atLimit.tooManyAllergies)
+    assertTrue(atLimit.canSave)
+    assertTrue(overLimit.tooManyAllergies)
+    assertFalse(overLimit.canSave)
+  }
+
+  @Test
+  fun onAllergiesChanged_overTheLimit_blocksSaving() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onAllergiesChanged(List(Pet.MAX_ALLERGIES + 1) { "allergy $it" })
+
+        assertTrue(viewModel.uiState.value.tooManyAllergies)
+        assertFalse(viewModel.uiState.value.canSave)
+      }
+
   @Test
   fun canSave_requiresLoadedIdleUndeletedCompleteForm() {
     val completeForm = EditPetUiState(name = "Milo", species = Species.DOG, isLoading = false)

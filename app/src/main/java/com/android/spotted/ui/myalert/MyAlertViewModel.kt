@@ -308,6 +308,7 @@ class MyAlertViewModel(
                           ),
                       isClosed = true,
                       isClosing = false,
+                      showFoundNextSteps = true,
                   )
                 }
               },
