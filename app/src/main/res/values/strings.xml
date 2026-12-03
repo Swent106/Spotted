@@ -40,6 +40,11 @@
     <string name="loss_environment_suburb">Suburb</string>
     <string name="loss_environment_village_or_rural">Village or countryside</string>
     <string name="loss_environment_forest_or_mountain">Forest or mountain</string>
+
+    <!-- Map tab: the sheet of a tapped pet (Figma 19b) -->
+    <string name="alerts_map_last_seen">%1$s · last seen %2$s</string>
+    <string name="alerts_map_see_alert">See alert</string>
+
     <string name="add_pets_photo_section">PHOTO</string>
     <string name="add_pets_description_section">DESCRIPTION</string>
     <string name="add_pets_description_placeholder">Colour, size, collar…</string>
