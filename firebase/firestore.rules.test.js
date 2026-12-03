@@ -18,6 +18,7 @@ const {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -266,6 +267,54 @@ describe("Firestore security rules", () => {
 
     for (const breedId of ["", "x".repeat(101), 42]) {
       await assertFails(setDoc(doc(db, "pets", "pet-1"), petWith({ breedId })));
+    }
+  });
+
+  // Limits (#533): the same as on the alert that copies the pet, so publishing it can't fail
+  const allergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("limits: a name of 1 to 100 characters is accepted on create and update", async () => {
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-1"), petWith({ name: "x".repeat(100) })));
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ name: "x" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-2"), { name: "y".repeat(100) }));
+  });
+
+  it("limits: a missing, empty, too long or non-string name is denied on create and update", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(setDoc(doc(db, "pets", "pet-new"), { ownerId: "owner-1" }));
+    // ["x"] has a size, so only the `is string` check refuses it
+    for (const name of ["", "x".repeat(101), 42, null, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    }
+    await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name: deleteField() }));
+  });
+
+  it("limits: a note of up to 500 characters is accepted, a longer one is denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ note: "" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { note: "x".repeat(500) }));
+    for (const note of ["x".repeat(501), 42, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ note })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { note }));
+    }
+  });
+
+  it("limits: up to 50 allergies are accepted, more are denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ allergies: [] })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { allergies: allergyList(50) }));
+    for (const allergies of [allergyList(51), "Chicken"]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies }));
     }
   });
 
@@ -1143,6 +1192,20 @@ describe("Firestore alert access rules", () => {
     await assertSucceeds(publish("alert-no-year", "pet-no-year", { petBirthYear: null }));
   });
 
+  // Limits (#533): a pet the pet rules accept can always be published
+  const petAllergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("pet limits: a name of 100 characters and 50 allergies are accepted when publishing", async () => {
+    await assertSucceeds(
+      publish("alert-long", "pet-long", { petName: "x".repeat(100), petAllergies: petAllergyList(50) }),
+    );
+  });
+
+  it("pet limits: a longer name or more allergies are denied when publishing", async () => {
+    await assertFails(publish("alert-name", "pet-name", { petName: "x".repeat(101) }));
+    await assertFails(publish("alert-allergies", "pet-allergies", { petAllergies: petAllergyList(51) }));
+  });
+
   it("pet details: unknown values or a future birth year are denied", async () => {
     const nextYear = new Date().getUTCFullYear() + 1;
     for (const [i, overrides] of [
@@ -1166,6 +1229,97 @@ describe("Firestore alert access rules", () => {
     await assertFails(updateDoc(alert, { petSex: "FEMALE" }));
     await assertFails(updateDoc(alert, { petSize: "LARGE" }));
     await assertSucceeds(updateDoc(alert, closing));
+  });
+
+  // Where the pet got lost (#469): sightings move lastKnownLocation, never this
+  const lostPlace = { latitude: 46.5, longitude: 6.6 };
+
+  it("lost place: an alert is published where its pet got lost", async () => {
+    await assertSucceeds(publish("alert-lost", "pet-lost", { lostLocation: lostPlace }));
+    await assertFails(
+      publish("alert-lost-far", "pet-lost-far", { lostLocation: { latitude: 47, longitude: 7 } }),
+    );
+  });
+
+  it("lost place: the owner can't move it after publishing", async () => {
+    await seedAlert({ lostLocation: lostPlace });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { lostLocation: { latitude: 47, longitude: 7 } }));
+  });
+
+  // How the pet was found (#469): written by the owner in the update that closes the alert
+  // Both lists must match FoundHow and FoundCondition in the app, and validFound in the rules
+  const FOUND_HOWS = [
+    "CAME_HOME_ALONE", "APP_SIGHTING", "TAG_SCAN", "NEIGHBOUR_OR_POSTER", "SHELTER_OR_VET",
+    "OTHER", "UNKNOWN",
+  ];
+  const FOUND_CONDITIONS = ["FINE", "INJURED", "UNKNOWN"];
+  const MAX_FOUND_DISTANCE_KM = 20040;
+  const found = (overrides = {}) => ({
+    location: { latitude: 46.52, longitude: 6.63 },
+    how: "APP_SIGHTING",
+    condition: "FINE",
+    distanceKm: 2.4,
+    ...overrides,
+  });
+
+  /** Seeds a new open alert-1, then its owner closes it with [foundData]. */
+  async function closeWith(foundData) {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    return updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: foundData });
+  }
+
+  it("found: the owner can close with every allowed how and condition", async () => {
+    for (const how of FOUND_HOWS) {
+      await assertSucceeds(closeWith(found({ how })));
+    }
+    for (const condition of FOUND_CONDITIONS) {
+      await assertSucceeds(closeWith(found({ condition })));
+    }
+  });
+
+  it("found: a skipped form (no place, all unknown) still closes the alert", async () => {
+    await assertSucceeds(
+      closeWith({ location: null, how: "UNKNOWN", condition: "UNKNOWN", distanceKm: null }),
+    );
+  });
+
+  it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
+    for (const distanceKm of [0, MAX_FOUND_DISTANCE_KM]) {
+      await assertSucceeds(closeWith(found({ distanceKm })));
+    }
+  });
+
+  it("found: unknown values, a bad place or an impossible distance are denied", async () => {
+    for (const overrides of [
+      { how: "BY_MAGIC" },
+      { how: "app_sighting" },
+      { how: null },
+      { condition: "SICK" },
+      { location: { latitude: 91, longitude: 6.6 } },
+      { distanceKm: -0.1 },
+      { distanceKm: MAX_FOUND_DISTANCE_KM + 0.1 },
+      { distanceKm: "2.4" },
+      { extra: true },
+    ]) {
+      await assertFails(closeWith(found(overrides)));
+    }
+  });
+
+  it("found: a user who does not own the alert can't close it with found", async () => {
+    await seedAlert();
+    const db = firestoreForUser("other-user");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: found() }));
+  });
+
+  it("found: an open alert can't say how its pet was found", async () => {
+    // Neither when it is published, nor in an update that doesn't close it
+    await assertFails(publish("alert-found-open", "pet-found-open", { found: found() }));
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
   });
 
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
@@ -1361,6 +1515,52 @@ describe("Firestore sighting access rules", () => {
 
     await assertFails(
       getDocs(query(collection(db, "sightings"), where("alertId", "==", "alert-1"), limit(100))),
+    );
+  });
+
+  it("sighting list: a reporter lists the sightings they reported, with or without an alert", async () => {
+    await seedSighting("sighting-1", "user-1", { seenAtMillis: 1000 });
+    await seedSighting("sighting-2", "user-1", { alertId: null, seenAtMillis: 2000 });
+    await seedSighting("sighting-3", "user-2");
+    const db = firestoreForUser("user-1");
+    const mySightings = query(
+      collection(db, "sightings"),
+      where("reporterId", "==", "user-1"),
+      orderBy("seenAtMillis", "desc"),
+      limit(100),
+    );
+
+    const results = await assertSucceeds(getDocs(mySightings));
+    assert.deepEqual(results.docs.map((snapshot) => snapshot.id), ["sighting-2", "sighting-1"]);
+  });
+
+  it("sighting list: listing the sightings of another reporter is denied", async () => {
+    await seedSighting("sighting-1", "user-1");
+    const sightings = collection(firestoreForUser("user-2"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(100))));
+    // Without a filter, the results could include other reporters' sightings without an alert
+    await assertFails(getDocs(query(sightings, limit(100))));
+  });
+
+  it("sighting list: listing one's own sightings needs a limit of at most 100", async () => {
+    const sightings = collection(firestoreForUser("user-1"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"))));
+    await assertFails(
+      getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(101))),
+    );
+  });
+
+  it("sighting list: anonymous users cannot list sightings by reporter", async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(firestoreForUser(null), "sightings"),
+          where("reporterId", "==", "user-1"),
+          limit(100),
+        ),
+      ),
     );
   });
 

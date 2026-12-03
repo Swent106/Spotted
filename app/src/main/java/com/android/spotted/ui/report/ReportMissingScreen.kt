@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -423,7 +424,13 @@ private fun PetOption(pet: Pet, selected: Boolean, alreadyMissing: Boolean, onCl
     }
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(pet.name, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+      // One line: a long name must not push the rest of the list down (#533)
+      Text(
+          pet.name,
+          style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+      )
       if (alreadyMissing) {
         Text(
             "Already reported missing",

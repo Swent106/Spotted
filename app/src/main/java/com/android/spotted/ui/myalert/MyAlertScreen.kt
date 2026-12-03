@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -98,6 +101,10 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
+  const val FOUND_NEXT_STEPS_DIALOG = "myAlertFoundNextStepsDialog"
+  const val FOUND_THANK_HELPERS = "myAlertFoundThankHelpers"
+  const val FOUND_HOW_FOUND = "myAlertFoundHowFound"
+  const val FOUND_SKIP = "myAlertFoundSkip"
 
   fun sighting(id: String) = "$SIGHTING_PREFIX$id"
 
@@ -126,7 +133,9 @@ data class SightingMarker(val number: Int, val location: Location)
 fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
-  LaunchedEffect(state.isClosed) { if (state.isClosed) onBack() }
+  LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
+    if (state.isClosed && !state.showFoundNextSteps) onBack()
+  }
   MyAlertContent(
       state = state,
       onBack = onBack,
@@ -134,6 +143,7 @@ fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
       onMarkFound = viewModel::markFound,
+      onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
         state.alert?.let { alertShareText(it, state.placeName).onSuccess(context::shareText) }
@@ -156,6 +166,9 @@ fun MyAlertContent(
     onDismiss: (sightingId: String) -> Unit = {},
     onRestore: (sightingId: String) -> Unit = {},
     onMarkFound: () -> Unit = {},
+    onThankHelpers: () -> Unit = {},
+    onHowFound: () -> Unit = {},
+    onSkipFoundNextSteps: () -> Unit = {},
     onShare: () -> Unit = {},
     map:
         @Composable
@@ -280,10 +293,23 @@ fun MyAlertContent(
   }
 
   if (askPetHome) {
+    val petName = state.alert?.petName ?: "Your pet"
     AlertDialog(
         onDismissRequest = { askPetHome = false },
-        title = { Text("Is your pet home?") },
-        text = { Text("The alert will be closed and nearby users will stop looking.") },
+        title = {
+          Text(
+              "Is $petName home?",
+              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        text = {
+          Text(
+              "We'll close the alert and tell the people helping that $petName was found. You can't reopen it.",
+              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
         confirmButton = {
           TextButton(
               onClick = {
@@ -292,7 +318,7 @@ fun MyAlertContent(
               },
               modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_CONFIRM),
           ) {
-            Text("Yes, close the alert")
+            Text("Yes, $petName is home")
           }
         },
         dismissButton = {
@@ -304,6 +330,74 @@ fun MyAlertContent(
           }
         },
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
+    )
+  }
+
+  if (state.showFoundNextSteps) {
+    val petName = state.alert?.petName ?: "Your pet"
+    AlertDialog(
+        onDismissRequest = onSkipFoundNextSteps,
+        title = {
+          Text(
+              "$petName is home! \uD83C\uDF89",
+              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        text = {
+          Text(
+              "The alert is closed. Two optional steps help the community. You can skip them.",
+              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        confirmButton = {
+          Column(
+              modifier = Modifier.fillMaxWidth(),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Button(
+                onClick = onThankHelpers,
+                colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
+                shape = RoundedCornerShape(12.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(49.dp)
+                        .testTag(MyAlertScreenTestTags.FOUND_THANK_HELPERS),
+            ) {
+              Text(
+                  "Thank your helpers",
+                  style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
+              )
+            }
+            OutlinedButton(
+                onClick = onHowFound,
+                shape = RoundedCornerShape(12.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 49.dp)
+                        .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
+            ) {
+              Text(
+                  "How was $petName found?",
+                  style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+                  textAlign = TextAlign.Center,
+                  softWrap = true,
+                  overflow = TextOverflow.Visible,
+                  modifier = Modifier.fillMaxWidth(),
+              )
+            }
+            TextButton(
+                onClick = onSkipFoundNextSteps,
+                modifier =
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .testTag(MyAlertScreenTestTags.FOUND_SKIP),
+            ) {
+              Text("Skip for now")
+            }
+          }
+        },
+        modifier = Modifier.testTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG),
     )
   }
 }
