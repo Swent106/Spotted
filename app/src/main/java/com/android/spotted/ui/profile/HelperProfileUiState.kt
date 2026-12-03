@@ -32,10 +32,6 @@ data class HelperProfileUiState(
   val trustLevel: TrustLevel?
     get() = trust?.level
 
-  /** Letter shown in the avatar while there is no profile photo. */
-  val initial: String
-    get() = name.trim().firstOrNull()?.uppercase().orEmpty()
-
   /** "First find" badge: at least one pet brought home. */
   val hasFirstFind: Boolean
     get() = petsBroughtHome >= 1
