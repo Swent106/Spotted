@@ -8,12 +8,14 @@ service cloud.firestore {
     // Assumed data model:
     // users/{uid}: uid, name, phone, email, and homeArea are required strings;
     // username is an optional string (see isValidUser), createdAt a required
-    // server timestamp (see createdAtSetOnce).
+    // server timestamp (see createdAtSetOnce), notificationPrefs an optional map
+    // (see validNotificationPrefs).
     // phone and homeArea may be empty; all fields have size limits below.
     // The document ID and uid field identify the authenticated profile owner.
     // pets/{petId}: ownerId, name, species, breed, photoUrl, allergies,
     // behaviors, and note; optional birthYear, breedId, sex, neutered, size,
-    // lifestyle and microchipped, checked by validPetDetails when present.
+    // lifestyle and microchipped, checked by validPet when present, as are the
+    // name, note and allergies limits.
     // sightings/{sightingId}: id, reporterId, location, seenAtMillis, species,
     // and optional photoUrl, alertId, status and headingDegrees (null or 0..359);
     // only the reporter may change or delete them until the alert owner reviews it.
@@ -24,6 +26,21 @@ service cloud.firestore {
     // model/vote/VoteRules.kt. VoteRulesTest fails if the two differ.
     function voteThreshold() {
       return 2.0;
+    }
+
+    // Limits of a pet (#533), also checked on the alert that copies them:
+    // Pet.MAX_NAME_LENGTH, MAX_NOTE_LENGTH and MAX_ALLERGIES in model/Pet/Pet.kt.
+    // PetLimitsTest fails if they differ.
+    function maxPetNameLength() {
+      return 100;
+    }
+
+    function maxPetNoteLength() {
+      return 500;
+    }
+
+    function maxPetAllergies() {
+      return 50;
     }
 
     function isAuthenticated() {
@@ -47,7 +64,8 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'name', 'phone', 'email', 'homeArea'])
           && data.keys().hasOnly([
                 'uid', 'name', 'username', 'phone', 'email', 'homeArea',
-                'homeLatitude', 'homeLongitude', 'alertRadiusKm', 'createdAt'])
+                'homeLatitude', 'homeLongitude', 'alertRadiusKm', 'createdAt',
+                'notificationPrefs'])
           && data.uid is string
           && data.uid.size() > 0
           && data.uid.size() <= 128
@@ -75,7 +93,31 @@ service cloud.firestore {
           && (!('homeLongitude' in data) || data.homeLongitude == null
               || (data.homeLongitude is number
                   && data.homeLongitude >= -180 && data.homeLongitude <= 180))
-          && (!('alertRadiusKm' in data) || data.alertRadiusKm in [1, 3, 5, 10]);
+          && (!('alertRadiusKm' in data) || data.alertRadiusKm in [1, 3, 5, 10])
+          // Optional: missing means every notification on
+          && (!('notificationPrefs' in data) || validNotificationPrefs(data.notificationPrefs));
+    }
+
+    function isMinuteOfDay(value) {
+      return value is int && value >= 0 && value <= 1439;
+    }
+
+    // notificationPrefs (#518): one optional boolean per type of notification (missing means on),
+    // and optional quiet hours as minutes since midnight. Quiet hours have both bounds or none, and
+    // the bounds differ: equal ones could mean "never quiet" as well as "always quiet".
+    function validNotificationPrefs(prefs) {
+      return prefs is map
+          && prefs.keys().hasOnly([
+                'newSightingOnMyAlert', 'lostPetNearHome', 'thanksReceived',
+                'quietHoursStartMinute', 'quietHoursEndMinute'])
+          && (!('newSightingOnMyAlert' in prefs) || prefs.newSightingOnMyAlert is bool)
+          && (!('lostPetNearHome' in prefs) || prefs.lostPetNearHome is bool)
+          && (!('thanksReceived' in prefs) || prefs.thanksReceived is bool)
+          && (('quietHoursStartMinute' in prefs) == ('quietHoursEndMinute' in prefs))
+          && (!('quietHoursStartMinute' in prefs)
+              || (isMinuteOfDay(prefs.quietHoursStartMinute)
+                  && isMinuteOfDay(prefs.quietHoursEndMinute)
+                  && prefs.quietHoursStartMinute != prefs.quietHoursEndMinute));
     }
 
     // createdAt: when the account was created, so the vote rules can require an account at least
@@ -142,10 +184,16 @@ service cloud.firestore {
     }
 
     match /pets/{petId} {
+      // The name, note and allergies fit the limits above, so the pet's alert can be published.
       // Optional details (#388): absent in older pets, else one of the allowed values. The birth
       // year can't be in the future; null means "not given" for it and for the breed id.
-      function validPetDetails(d) {
-        return (d.get('birthYear', null) == null
+      function validPet(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= maxPetNameLength()
+          // Optional: pets saved by tests or older versions may not have them
+          && d.get('note', '') is string && d.get('note', '').size() <= maxPetNoteLength()
+          && d.get('allergies', []) is list
+          && d.get('allergies', []).size() <= maxPetAllergies()
+          && (d.get('birthYear', null) == null
               || (d.birthYear is int && d.birthYear >= 1950
                   && d.birthYear <= request.time.year()))
           && (d.get('breedId', null) == null
@@ -160,13 +208,13 @@ service cloud.firestore {
 
       allow create: if request.auth != null
           && request.resource.data.ownerId == request.auth.uid
-          && validPetDetails(request.resource.data);
+          && validPet(request.resource.data);
       allow read, delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId == request.auth.uid
-          && validPetDetails(request.resource.data);
+          && validPet(request.resource.data);
     }
 
     match /alerts/{alertId} {
@@ -207,11 +255,11 @@ service cloud.firestore {
               : (d.get('closedAtMillis', null) is int
                   && d.closedAtMillis >= d.lostAtMillis
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
-          && d.petName is string && d.petName.size() > 0 && d.petName.size() <= 100
+          && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
           && d.petSpecies is string && d.petSpecies.size() <= 50
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
-          && d.petAllergies is list && d.petAllergies.size() <= 50
+          && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()
           && d.petBehaviors is list && d.petBehaviors.size() <= 50
           // Set when a confirmed sighting moves the last seen place: after the pet was lost, and
           // at most 5 minutes in the future, like a sighting
@@ -358,15 +406,15 @@ service cloud.firestore {
 
       // Full schema of a sighting document (matches SightingRepositoryFirestore).
       // species and status must be names of the Species and SightingStatus enums.
-      // voteWeight and penalty are checked by the only rule that may change them (the votes,
-      // below): checking them here too would cost expressions
+      // voteWeight, penalty and penaltyCancelled are checked by the only rules that may change
+      // them (the votes and the restore, below): checking them here too would cost expressions
       // in every update, which already come close to the limit of 1000 per request.
       function validSighting(d, previousHeadingDegrees) {
         return d.keys().hasAll(['id', 'reporterId', 'location', 'seenAtMillis', 'species'])
           && d.keys().hasOnly([
                 'id', 'reporterId', 'location', 'seenAtMillis', 'species', 'photoUrl', 'alertId',
                 'status', 'headingDegrees', 'activities', 'conditions', 'reactions', 'placeType',
-                'collar', 'trustVerdict', 'voteWeight', 'penalty'])
+                'collar', 'trustVerdict', 'voteWeight', 'penalty', 'penaltyCancelled'])
           && d.get('status', 'PENDING') in ['PENDING', 'CONFIRMED', 'DISMISSED', 'VOTED_FALSE']
           && d.get('trustVerdict', 'CONFIRMED') in ['CONFIRMED', 'FALSE']
           && validSightingDetails(d)
@@ -389,7 +437,11 @@ service cloud.firestore {
       }
 
       allow get: if request.auth != null;
-      allow list: if request.auth != null && request.query.limit <= 100;
+      // Lists are capped at 100. The sightings of an alert are listed by everyone (its owner, and
+      // the users who vote on them); otherwise a user may only list the ones they reported
+      // (My sightings), not those of another reporter.
+      allow list: if request.auth != null && request.query.limit <= 100
+          && (resource.data.alertId is string || resource.data.reporterId == request.auth.uid);
 
       // Sightings saved before the status existed have none: they count as PENDING.
       function statusOf(d) {
@@ -425,9 +477,9 @@ service cloud.firestore {
         return 'trustVerdict' in d;
       }
 
-      // Fields only the votes write (see below)
+      // Fields only the votes and the restore write (see below)
       function voteFields() {
-        return ['voteWeight', 'penalty'];
+        return ['voteWeight', 'penalty', 'penaltyCancelled'];
       }
 
       allow create: if request.auth != null
@@ -475,9 +527,8 @@ service cloud.firestore {
       // The status stays explicit once reviewed (it cannot be deleted).
       // The first confirmation must judge the sighting too (next rule), so it moves the trust
       // score of its reporter. Once judged, the status alone may change again.
-      // VOTED_FALSE is set only by the votes (below), so the owner cannot hide a sighting alone.
-      // It cannot be left yet: the restore, which also cancels the reporter's penalty, comes in
-      // #463 part 3. A plain status change would let the reporter keep the penalty.
+      // VOTED_FALSE is set only by the votes, and left only by a restore (both below), so the
+      // owner can neither hide a sighting alone nor skip cancelling the reporter's penalty.
       allow update: if request.auth != null
           && ownsLinkedAlert()
           && validSighting(
@@ -512,7 +563,7 @@ service cloud.firestore {
       // (voteThreshold()) hides the sighting: VOTED_FALSE, a FALSE verdict, and the
       // reporter's trust before it (penalty), in the same write as the trust update it causes
       // (see trust/{uid}). It must hide it, unless the sighting was already judged: then the
-      // votes only add weight, so a sighting is penalised once.
+      // votes only add weight, so a sighting is penalised once and a restored one stays visible.
       function votesNow() {
         let votePath = /databases/$(database)/documents/sightings/$(sightingId)/votes/$(request.auth.uid);
         return !exists(votePath) && existsAfter(votePath);
@@ -536,9 +587,15 @@ service cloud.firestore {
                .data.get('lastSightingId', null) == sightingId;
       }
 
-      // No validSighting here: the rule fixes every field it lets change, and a request may run
-      // each update rule, so a third validSighting would pass the limit of 1000 expressions on a
-      // sighting with every animal detail.
+      // The reporter's trust is written by this same write, with one false sighting less. Its
+      // lastSightingId alone is not enough: it already names this sighting since the penalty.
+      function cancelsReporterPenalty() {
+        let trustPath = /databases/$(database)/documents/trust/$(resource.data.reporterId);
+        return getAfter(trustPath).data.get('lastSightingId', null) == sightingId
+          && getAfter(trustPath).data.get('falseSightings', 0)
+               == get(trustPath).data.get('falseSightings', 0) - 1;
+      }
+
       allow update: if request.auth != null
           && 'voteWeight' in request.resource.data
           && votesNow()
@@ -546,6 +603,23 @@ service cloud.firestore {
           && (reachesThreshold(request.resource.data.voteWeight) && !isJudged(resource.data)
               ? hidesForVotes()
               : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteWeight']));
+
+      // The owner of the linked alert may restore a sighting hidden by the votes, once
+      // (TrustRepositoryFirestore.restoreSighting): back to PENDING, marked penaltyCancelled, in
+      // the same write as the trust update that cancels its reporter's penalty (see trust/{uid}).
+      // It stays judged, so the votes can never hide it again.
+      // No validSighting in the two rules above: they fix every field they let change, and a
+      // request may run each update rule, so a third validSighting would pass the limit of 1000
+      // expressions on a sighting with every animal detail.
+      allow update: if request.auth != null
+          && statusOf(resource.data) == 'VOTED_FALSE'
+          && !resource.data.get('penaltyCancelled', false)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'penaltyCancelled'])
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.penaltyCancelled == true
+          && ownsLinkedAlert()
+          && cancelsReporterPenalty();
 
       // Once reviewed, the sighting is evidence the owner relies on, so it cannot be deleted.
       // A judged one cannot either: created again with the same id, it would be counted twice.
@@ -627,10 +701,10 @@ service cloud.firestore {
     // them count as false), penaltiesApplied (false verdicts ever applied, cancelled ones included)
     // of a user, and lastSightingId, the sighting whose verdict changed last. Kept apart from
     // users/{uid}, which holds private contact details, so any signed-in user can see how reliable
-    // a helper is. Written in one transaction with a sighting of the user, in two ways:
+    // a helper is. Written in one transaction with a sighting of the user, in three ways:
     // - the owner of its alert confirms it (TrustRepositoryFirestore.confirmSighting);
-    // - a vote brings it to the threshold, a false verdict (VoteRepositoryFirestore.castVote).
-    // Cancelling a false verdict comes in #463 part 3.
+    // - a vote brings it to the threshold, a false verdict (VoteRepositoryFirestore.castVote);
+    // - the owner of its alert restores it, cancelling that verdict (restoreSighting).
     // The constants match TrustRules in model/trust/TrustScore.kt and VoteRules in VoteRules.kt.
     match /trust/{uid} {
       function judgedSightingPath() {
@@ -723,12 +797,44 @@ service cloud.firestore {
           && request.resource.data.score == scoreAfter(verdict);
       }
 
+      // The sighting named by lastSightingId: reported by this user, hidden by the votes and not
+      // restored before this write, restored by it, by the owner of its alert.
+      function restoresSightingNow() {
+        let before = get(judgedSightingPath()).data;
+        return before.reporterId == uid
+          && before.get('status', 'PENDING') == 'VOTED_FALSE'
+          && !before.get('penaltyCancelled', false)
+          && getAfter(judgedSightingPath()).data.get('penaltyCancelled', false) == true
+          && ownsAlertOf(before);
+      }
+
+      // TrustScore.withoutPenalty: the false verdict applied when the trust was [p] (the
+      // sighting's penalty) is cancelled. The score gets back the gap the penalty opened,
+      // p.score * (1 - 0.5), times the slope of every verdict since: 0.9 per confirmation, 0.5 per
+      // false verdict (cancelled ones included). math.pow may round differently from Kotlin, so
+      // the score is accepted within 1e-9.
+      function cancelsPenalty(p) {
+        let confirmedSince = (judgedBefore() - falseBefore()) - (p.judged - p.falseSightings);
+        let penaltiesSince = penaltiesBefore() - p.penaltiesApplied - 1;
+        let expected = scoreBefore()
+          + math.pow(1 - 0.1, confirmedSince) * math.pow(0.5, penaltiesSince)
+            * p.score * (1 - 0.5);
+        return confirmedSince >= 0
+          && penaltiesSince >= 0
+          && request.resource.data.judged == judgedBefore() - 1
+          && request.resource.data.falseSightings == falseBefore() - 1
+          && request.resource.data.penaltiesApplied == penaltiesBefore()
+          && math.abs(request.resource.data.score - expected) < 0.000000001;
+      }
+
       allow get: if isAuthenticated();
       allow create, update: if isAuthenticated()
           && validTrust(request.resource.data)
           && exists(judgedSightingPath())
           && ((judgesSightingNow() && appliesOneVerdict('CONFIRMED'))
-              || (penalisesForVotesNow() && appliesOneVerdict('FALSE')));
+              || (penalisesForVotesNow() && appliesOneVerdict('FALSE'))
+              || (restoresSightingNow()
+                  && cancelsPenalty(get(judgedSightingPath()).data.penalty)));
     }
 
     // thanks/{alertId}_{helperId}: a thank-you from the owner of a closed alert to a helper who

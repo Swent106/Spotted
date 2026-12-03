@@ -18,6 +18,7 @@ const {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -266,6 +267,54 @@ describe("Firestore security rules", () => {
 
     for (const breedId of ["", "x".repeat(101), 42]) {
       await assertFails(setDoc(doc(db, "pets", "pet-1"), petWith({ breedId })));
+    }
+  });
+
+  // Limits (#533): the same as on the alert that copies the pet, so publishing it can't fail
+  const allergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("limits: a name of 1 to 100 characters is accepted on create and update", async () => {
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-1"), petWith({ name: "x".repeat(100) })));
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ name: "x" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-2"), { name: "y".repeat(100) }));
+  });
+
+  it("limits: a missing, empty, too long or non-string name is denied on create and update", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(setDoc(doc(db, "pets", "pet-new"), { ownerId: "owner-1" }));
+    // ["x"] has a size, so only the `is string` check refuses it
+    for (const name of ["", "x".repeat(101), 42, null, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    }
+    await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name: deleteField() }));
+  });
+
+  it("limits: a note of up to 500 characters is accepted, a longer one is denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ note: "" })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { note: "x".repeat(500) }));
+    for (const note of ["x".repeat(501), 42, ["x"]]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ note })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { note }));
+    }
+  });
+
+  it("limits: up to 50 allergies are accepted, more are denied", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-2"), petWith({ allergies: [] })));
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { allergies: allergyList(50) }));
+    for (const allergies of [allergyList(51), "Chicken"]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies }));
     }
   });
 
@@ -1143,6 +1192,20 @@ describe("Firestore alert access rules", () => {
     await assertSucceeds(publish("alert-no-year", "pet-no-year", { petBirthYear: null }));
   });
 
+  // Limits (#533): a pet the pet rules accept can always be published
+  const petAllergyList = (count) => Array.from({ length: count }, (_, i) => "allergy " + i);
+
+  it("pet limits: a name of 100 characters and 50 allergies are accepted when publishing", async () => {
+    await assertSucceeds(
+      publish("alert-long", "pet-long", { petName: "x".repeat(100), petAllergies: petAllergyList(50) }),
+    );
+  });
+
+  it("pet limits: a longer name or more allergies are denied when publishing", async () => {
+    await assertFails(publish("alert-name", "pet-name", { petName: "x".repeat(101) }));
+    await assertFails(publish("alert-allergies", "pet-allergies", { petAllergies: petAllergyList(51) }));
+  });
+
   it("pet details: unknown values or a future birth year are denied", async () => {
     const nextYear = new Date().getUTCFullYear() + 1;
     for (const [i, overrides] of [
@@ -1361,6 +1424,52 @@ describe("Firestore sighting access rules", () => {
 
     await assertFails(
       getDocs(query(collection(db, "sightings"), where("alertId", "==", "alert-1"), limit(100))),
+    );
+  });
+
+  it("sighting list: a reporter lists the sightings they reported, with or without an alert", async () => {
+    await seedSighting("sighting-1", "user-1", { seenAtMillis: 1000 });
+    await seedSighting("sighting-2", "user-1", { alertId: null, seenAtMillis: 2000 });
+    await seedSighting("sighting-3", "user-2");
+    const db = firestoreForUser("user-1");
+    const mySightings = query(
+      collection(db, "sightings"),
+      where("reporterId", "==", "user-1"),
+      orderBy("seenAtMillis", "desc"),
+      limit(100),
+    );
+
+    const results = await assertSucceeds(getDocs(mySightings));
+    assert.deepEqual(results.docs.map((snapshot) => snapshot.id), ["sighting-2", "sighting-1"]);
+  });
+
+  it("sighting list: listing the sightings of another reporter is denied", async () => {
+    await seedSighting("sighting-1", "user-1");
+    const sightings = collection(firestoreForUser("user-2"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(100))));
+    // Without a filter, the results could include other reporters' sightings without an alert
+    await assertFails(getDocs(query(sightings, limit(100))));
+  });
+
+  it("sighting list: listing one's own sightings needs a limit of at most 100", async () => {
+    const sightings = collection(firestoreForUser("user-1"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"))));
+    await assertFails(
+      getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(101))),
+    );
+  });
+
+  it("sighting list: anonymous users cannot list sightings by reporter", async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(firestoreForUser(null), "sightings"),
+          where("reporterId", "==", "user-1"),
+          limit(100),
+        ),
+      ),
     );
   });
 
@@ -2707,7 +2816,6 @@ describe("Firestore vote rules", () => {
       : testEnvironment.authenticatedContext(userId).firestore();
   }
 
-
   const seed = (documentPath, data) =>
     testEnvironment.withSecurityRulesDisabled((context) =>
       setDoc(doc(context.firestore(), documentPath), data),
@@ -3177,6 +3285,8 @@ describe("Firestore vote rules", () => {
       { status: "CONFIRMED", trustVerdict: "CONFIRMED" },
       // Already hidden by the votes: one more vote must not penalise the reporter again
       { status: "VOTED_FALSE", trustVerdict: "FALSE", penalty: trustOf(0.6, 5) },
+      // Hidden, then restored: the votes can never hide it again
+      { status: "PENDING", trustVerdict: "FALSE", penaltyCancelled: true },
     ]) {
       await testEnvironment.clearFirestore();
       await seedVotedSighting(1.5, judged);
@@ -3208,6 +3318,107 @@ describe("Firestore vote rules", () => {
     });
 
     await assertFails(batch.commit());
+  });
+
+  // A hidden sighting: reporter-1 had 0.6 and 5 judged before the penalty, then 0.3
+  async function seedHiddenSighting({ reporterTrust = trustOf(0.3, 6, 1, 1), overrides = {} } = {}) {
+    await seedVotedSighting(2.0, {
+      status: "VOTED_FALSE",
+      trustVerdict: "FALSE",
+      penalty: trustOf(0.6, 5),
+      ...overrides,
+    });
+    await seed("trust/reporter-1", { ...reporterTrust, lastSightingId: "sighting-1" });
+  }
+
+  /** The write of TrustRepositoryFirestore.restoreSighting by [userId], with [trust] for reporter-1. */
+  function restore(userId, trust, sightingChange = { status: "PENDING", penaltyCancelled: true }) {
+    const db = firestoreForUser(userId);
+    const batch = writeBatch(db);
+    batch.update(doc(db, "sightings", "sighting-1"), sightingChange);
+    if (trust !== null) {
+      batch.set(doc(db, "trust", "reporter-1"), { ...trust, lastSightingId: "sighting-1" });
+    }
+    return batch.commit();
+  }
+
+  it("restore: the alert owner gets the reporter's score back", async () => {
+    await seedHiddenSighting();
+
+    await assertSucceeds(restore("owner-1", trustOf(0.6, 5, 0, 1)));
+  });
+
+  it("restore: after another verdict, the score is the one without the penalty", async () => {
+    // 0.6, halved to 0.3, then confirmed: 0.37. Without the penalty: 0.6 then confirmed, 0.64
+    await seedHiddenSighting({ reporterTrust: trustOf(0.37, 7, 1, 1) });
+
+    await assertFails(restore("owner-1", trustOf(0.74, 6, 0, 1))); // the naive doubling
+    await assertSucceeds(restore("owner-1", trustOf(0.6 + 0.1 * (1 - 0.6), 6, 0, 1)));
+  });
+
+  it("restore: a score off by more than rounding is denied", async () => {
+    await seedHiddenSighting();
+
+    await assertFails(restore("owner-1", trustOf(0.6 + 1e-6, 5, 0, 1)));
+    await assertFails(restore("owner-1", trustOf(0.6 - 1e-6, 5, 0, 1)));
+  });
+
+  it("restore: the counts lose the false sighting and keep the penalty", async () => {
+    await seedHiddenSighting();
+
+    await assertFails(restore("owner-1", trustOf(0.6, 6, 1, 1))); // nothing cancelled
+    await assertFails(restore("owner-1", trustOf(0.6, 5, 0, 0))); // the penalty forgotten
+  });
+
+  it("restore: only the owner of the sighting's alert may restore it", async () => {
+    await seedHiddenSighting();
+
+    for (const userId of ["reporter-1", "voter-1"]) {
+      await assertFails(restore(userId, trustOf(0.6, 5, 0, 1)));
+    }
+  });
+
+  it("restore: the status cannot leave VOTED_FALSE without cancelling the penalty", async () => {
+    await seedHiddenSighting();
+
+    for (const status of ["PENDING", "CONFIRMED", "DISMISSED"]) {
+      await assertFails(
+        updateDoc(doc(firestoreForUser("owner-1"), "sightings", "sighting-1"), { status }),
+      );
+    }
+    await assertFails(restore("owner-1", null));
+  });
+
+  it("restore: back to PENDING only, and once", async () => {
+    // reporter-1 took another penalty since (0.3 halved to 0.15), so cancelling this one twice
+    // would still be a valid trust write: only the restore guards can refuse the second one
+    await seedHiddenSighting({ reporterTrust: trustOf(0.15, 7, 2, 2) });
+
+    await assertFails(
+      restore("owner-1", trustOf(0.3, 6, 1, 2), { status: "CONFIRMED", penaltyCancelled: true }),
+    );
+    await assertSucceeds(restore("owner-1", trustOf(0.3, 6, 1, 2)));
+    await assertFails(restore("owner-1", trustOf(0.45, 5, 0, 2)));
+  });
+
+  it("restore: a sighting whose penalty was cancelled cannot be restored again", async () => {
+    // Not reachable through the rules (a restored sighting is never hidden again), so seeded:
+    // only penaltyCancelled tells it apart from a sighting that can be restored
+    await seedHiddenSighting({
+      reporterTrust: trustOf(0.15, 7, 2, 2),
+      overrides: { penaltyCancelled: true },
+    });
+
+    await assertFails(restore("owner-1", trustOf(0.3, 6, 1, 2), { status: "PENDING" }));
+  });
+
+  it("restore: once restored, the owner may confirm or dismiss it as usual", async () => {
+    await seedHiddenSighting();
+    await assertSucceeds(restore("owner-1", trustOf(0.6, 5, 0, 1)));
+    const sighting = doc(firestoreForUser("owner-1"), "sightings", "sighting-1");
+
+    await assertSucceeds(updateDoc(sighting, { status: "CONFIRMED" }));
+    await assertSucceeds(updateDoc(sighting, { status: "DISMISSED" }));
   });
 });
 
@@ -3480,5 +3691,143 @@ describe("Firestore user report rules", () => {
       await assertFails(updateDoc(reportDoc(db, report), { reason: "SPAM" }));
       await assertFails(deleteDoc(reportDoc(db, report)));
     }
+  });
+});
+
+describe("Firestore notification preferences rules", () => {
+  let testEnvironment;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+    await testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(profileDoc(context.firestore(), "alice"), {
+        uid: "alice",
+        name: "Alice",
+        username: "alice",
+        phone: "",
+        email: "alice@example.com",
+        homeArea: "",
+        createdAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)),
+      }),
+    );
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  function firestoreForUser(userId) {
+    return userId === null
+      ? testEnvironment.unauthenticatedContext().firestore()
+      : testEnvironment.authenticatedContext(userId).firestore();
+  }
+
+  const profileDoc = (db, uid) => doc(db, "users", uid);
+
+  // What the app saves: every type and quiet hours from 22:00 to 07:00 (across midnight)
+  const validPrefs = {
+    newSightingOnMyAlert: true,
+    lostPetNearHome: false,
+    thanksReceived: true,
+    quietHoursStartMinute: 22 * 60,
+    quietHoursEndMinute: 7 * 60,
+  };
+
+  const savePrefs = (userId, prefs) =>
+    updateDoc(profileDoc(firestoreForUser(userId), "alice"), { notificationPrefs: prefs });
+
+  it("owner: can save valid preferences, with or without quiet hours, and read them back", async () => {
+    await assertSucceeds(savePrefs("alice", validPrefs));
+    const saved = await assertSucceeds(getDoc(profileDoc(firestoreForUser("alice"), "alice")));
+    assert.deepEqual(saved.data().notificationPrefs, validPrefs);
+
+    await assertSucceeds(
+      savePrefs("alice", { newSightingOnMyAlert: false, lostPetNearHome: true, thanksReceived: false }),
+    );
+  });
+
+  it("owner: partial or empty preferences are allowed (missing means on)", async () => {
+    await assertSucceeds(savePrefs("alice", {}));
+    await assertSucceeds(savePrefs("alice", { thanksReceived: false }));
+  });
+
+  it("owner: quiet hours at the bounds of the day (00:00 and 23:59) are allowed", async () => {
+    await assertSucceeds(
+      savePrefs("alice", { quietHoursStartMinute: 0, quietHoursEndMinute: 1439 }),
+    );
+  });
+
+  it("owner: removing the preferences is allowed", async () => {
+    await assertSucceeds(savePrefs("alice", validPrefs));
+    await assertSucceeds(
+      updateDoc(profileDoc(firestoreForUser("alice"), "alice"), {
+        notificationPrefs: deleteField(),
+      }),
+    );
+  });
+
+  it("someone else or a signed-out user can neither save nor read my preferences", async () => {
+    await assertFails(savePrefs("bob", validPrefs));
+    await assertFails(savePrefs(null, validPrefs));
+    await assertFails(getDoc(profileDoc(firestoreForUser("bob"), "alice")));
+    await assertFails(getDoc(profileDoc(firestoreForUser(null), "alice")));
+  });
+
+  const invalidCases = [
+    { what: "not a map", prefs: true },
+    { what: "a list", prefs: [true, true, true] },
+    { what: "null", prefs: null },
+    { what: "an unknown key", prefs: { ...validPrefs, alwaysQuiet: true } },
+    { what: "a switch that is a string", prefs: { newSightingOnMyAlert: "true" } },
+    { what: "a switch that is a number", prefs: { lostPetNearHome: 1 } },
+    { what: "a switch that is null", prefs: { thanksReceived: null } },
+    { what: "a negative minute", prefs: { ...validPrefs, quietHoursStartMinute: -1 } },
+    { what: "minute 1440 (24:00)", prefs: { ...validPrefs, quietHoursEndMinute: 1440 } },
+    { what: "a fractional minute", prefs: { ...validPrefs, quietHoursStartMinute: 60.5 } },
+    { what: "a minute as a string", prefs: { ...validPrefs, quietHoursEndMinute: "420" } },
+    { what: "a null minute", prefs: { ...validPrefs, quietHoursStartMinute: null } },
+    { what: "a start without an end", prefs: { quietHoursStartMinute: 1320 } },
+    { what: "an end without a start", prefs: { quietHoursEndMinute: 420 } },
+    {
+      what: "a start equal to the end",
+      prefs: { quietHoursStartMinute: 600, quietHoursEndMinute: 600 },
+    },
+  ];
+
+  for (const { what, prefs } of invalidCases) {
+    it(`owner: preferences with ${what} are refused`, async () => {
+      await assertFails(savePrefs("alice", prefs));
+    });
+  }
+
+  it("owner: invalid preferences are refused when creating the profile too", async () => {
+    const db = firestoreForUser("carol");
+    const profile = {
+      uid: "carol",
+      name: "Carol",
+      username: "carol",
+      phone: "",
+      email: "carol@example.com",
+      homeArea: "",
+      createdAt: serverTimestamp(),
+    };
+
+    await assertFails(
+      setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: { thanksReceived: "no" } }),
+    );
+    await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
   });
 });

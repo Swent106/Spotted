@@ -44,8 +44,9 @@ class AddPetsViewModel(
   private val _uiState = MutableStateFlow(AddPetsUiState())
   val uiState: StateFlow<AddPetsUiState> = _uiState.asStateFlow()
 
+  /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name, errorMessage = null) }
+    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
   /** A breed picked for the previous species is cleared, so a dog breed is never saved on a cat. */
@@ -73,16 +74,16 @@ class AddPetsViewModel(
     }
   }
 
+  /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
-    _uiState.update { it.copy(description = description, errorMessage = null) }
+    _uiState.update {
+      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+    }
   }
 
-  fun onAgeChanged(age: String) {
-    _uiState.update { it.copy(age = age, errorMessage = null) }
-  }
-
+  /** Only the first [Pet.MAX_ALLERGIES] are kept. */
   fun onAllergiesChanged(allergies: List<String>) {
-    _uiState.update { it.copy(allergies = allergies, errorMessage = null) }
+    _uiState.update { it.copy(allergies = allergies.take(Pet.MAX_ALLERGIES), errorMessage = null) }
   }
 
   /**
@@ -142,6 +143,24 @@ class AddPetsViewModel(
     } else {
       _uiState.update { it.copy(isDone = true) }
     }
+  }
+
+  /**
+   * "Save & continue" on the first page: a started pet goes on to its optional details (it is saved
+   * there), an empty form ends the step as [finish] does. Does nothing while the name or the animal
+   * is missing; a refused birth year doesn't block it, as it is fixed on the details page.
+   */
+  fun continueToDetails() {
+    val state = _uiState.value
+    if (!state.hasFormInput) return finish()
+    if (!state.canContinue) return
+    _uiState.update { it.copy(step = AddPetsStep.DETAILS, errorMessage = null) }
+  }
+
+  /** Back from the details page: the first page shows again, with everything typed kept. */
+  fun backToBasics() {
+    if (_uiState.value.isSaving) return
+    _uiState.update { it.copy(step = AddPetsStep.BASICS) }
   }
 
   /** Ends the step without saving the current pet. */

@@ -43,9 +43,12 @@
     <string name="add_pets_photo_section">PHOTO</string>
     <string name="add_pets_description_section">DESCRIPTION</string>
     <string name="add_pets_description_placeholder">Colour, size, collar…</string>
-    <string name="add_pets_age_section">AGE</string>
-    <string name="add_pets_age_placeholder">e.g. 4 years</string>
     <string name="add_pets_birth_year_invalid">Enter a birth year between %1$d and %2$d</string>
+    <string name="add_pets_details_title_dog">About your dog</string>
+    <string name="add_pets_details_title_cat">About your cat</string>
+    <string name="add_pets_details_title_other">About your pet</string>
+    <string name="add_pets_details_subtitle">All optional · helps finders recognise your pet</string>
+    <string name="add_pets_save_pet">Save pet</string>
 
     <!-- Optional pet details, on Add pet (second page) and Edit pet (Figma 03c and 21e) -->
     <string name="pet_details_born_in_section">BORN IN</string>
@@ -76,6 +79,9 @@
     <string name="add_pets_save_error">Unable to save the pet</string>
     <string name="edit_pet_load_error">Unable to load the pet</string>
     <string name="edit_pet_save_error">Unable to save changes to the pet</string>
+    <!-- Pet limits (#533), the same as the Firestore rules -->
+    <string name="pet_too_many_allergies">Too many allergies: %1$d at most</string>
+    <string name="pet_field_counter">%1$d/%2$d</string>
     <string name="edit_pet_future_birth_year_error">Birth year cannot be in the future</string>
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
