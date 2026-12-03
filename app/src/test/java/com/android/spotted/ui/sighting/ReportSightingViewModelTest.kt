@@ -22,13 +22,10 @@ import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
 import com.android.spotted.model.sighting.CollarStatus
 import com.android.spotted.model.sighting.PlaceType
-import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -102,7 +99,7 @@ class ReportSightingViewModelTest {
   }
 
   @Test
-  fun factory_executesFactoryAndInnerRepo() = runTest {
+  fun factory_executesFactory() = runTest {
     runCatching {
       val factoryVm = ReportSightingViewModel.Factory.create(ReportSightingViewModel::class.java)
       factoryVm.setSpecies(Species.CAT)
@@ -110,30 +107,6 @@ class ReportSightingViewModelTest {
       factoryVm.selectNoMatchingAlert()
       factoryVm.submitSighting()
     }
-
-    val innerRepo =
-        object : SightingRepository {
-          override fun getNewId(): String = "id"
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
-        }
-    assertEquals("id", innerRepo.getNewId())
-    assertTrue(
-        innerRepo
-            .reportSighting(Sighting("id", "rep", Location(0.0, 0.0), 1L, Species.DOG))
-            .isSuccess,
-    )
-    assertTrue(innerRepo.getSightingsForAlert("alert-1").getOrNull()?.isEmpty() == true)
   }
 
   @Test
@@ -415,20 +388,9 @@ class ReportSightingViewModelTest {
   @Test
   fun submitSighting_unexpectedException_setsErrorMessage() = runTest {
     val throwingRepo =
-        object : SightingRepository {
+        // Only getNewId differs from the fake
+        object : SightingRepository by FakeSightingRepository() {
           override fun getNewId(): String = throw RuntimeException("Unexpected crash")
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
         }
     val vm =
         ReportSightingViewModel(
