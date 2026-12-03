@@ -18,6 +18,7 @@ const {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -1349,6 +1350,97 @@ describe("Firestore alert access rules", () => {
     await assertSucceeds(updateDoc(alert, closing));
   });
 
+  // Where the pet got lost (#469): sightings move lastKnownLocation, never this
+  const lostPlace = { latitude: 46.5, longitude: 6.6 };
+
+  it("lost place: an alert is published where its pet got lost", async () => {
+    await assertSucceeds(publish("alert-lost", "pet-lost", { lostLocation: lostPlace }));
+    await assertFails(
+      publish("alert-lost-far", "pet-lost-far", { lostLocation: { latitude: 47, longitude: 7 } }),
+    );
+  });
+
+  it("lost place: the owner can't move it after publishing", async () => {
+    await seedAlert({ lostLocation: lostPlace });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { lostLocation: { latitude: 47, longitude: 7 } }));
+  });
+
+  // How the pet was found (#469): written by the owner in the update that closes the alert
+  // Both lists must match FoundHow and FoundCondition in the app, and validFound in the rules
+  const FOUND_HOWS = [
+    "CAME_HOME_ALONE", "APP_SIGHTING", "TAG_SCAN", "NEIGHBOUR_OR_POSTER", "SHELTER_OR_VET",
+    "OTHER", "UNKNOWN",
+  ];
+  const FOUND_CONDITIONS = ["FINE", "INJURED", "UNKNOWN"];
+  const MAX_FOUND_DISTANCE_KM = 20040;
+  const found = (overrides = {}) => ({
+    location: { latitude: 46.52, longitude: 6.63 },
+    how: "APP_SIGHTING",
+    condition: "FINE",
+    distanceKm: 2.4,
+    ...overrides,
+  });
+
+  /** Seeds a new open alert-1, then its owner closes it with [foundData]. */
+  async function closeWith(foundData) {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    return updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: foundData });
+  }
+
+  it("found: the owner can close with every allowed how and condition", async () => {
+    for (const how of FOUND_HOWS) {
+      await assertSucceeds(closeWith(found({ how })));
+    }
+    for (const condition of FOUND_CONDITIONS) {
+      await assertSucceeds(closeWith(found({ condition })));
+    }
+  });
+
+  it("found: a skipped form (no place, all unknown) still closes the alert", async () => {
+    await assertSucceeds(
+      closeWith({ location: null, how: "UNKNOWN", condition: "UNKNOWN", distanceKm: null }),
+    );
+  });
+
+  it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
+    for (const distanceKm of [0, MAX_FOUND_DISTANCE_KM]) {
+      await assertSucceeds(closeWith(found({ distanceKm })));
+    }
+  });
+
+  it("found: unknown values, a bad place or an impossible distance are denied", async () => {
+    for (const overrides of [
+      { how: "BY_MAGIC" },
+      { how: "app_sighting" },
+      { how: null },
+      { condition: "SICK" },
+      { location: { latitude: 91, longitude: 6.6 } },
+      { distanceKm: -0.1 },
+      { distanceKm: MAX_FOUND_DISTANCE_KM + 0.1 },
+      { distanceKm: "2.4" },
+      { extra: true },
+    ]) {
+      await assertFails(closeWith(found(overrides)));
+    }
+  });
+
+  it("found: a user who does not own the alert can't close it with found", async () => {
+    await seedAlert();
+    const db = firestoreForUser("other-user");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: found() }));
+  });
+
+  it("found: an open alert can't say how its pet was found", async () => {
+    // Neither when it is published, nor in an update that doesn't close it
+    await assertFails(publish("alert-found-open", "pet-found-open", { found: found() }));
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
   it("lock: the pet's owner can read a missing lock and create one", async () => {
     await seedPet("pet-1", "owner-1");
@@ -1542,6 +1634,52 @@ describe("Firestore sighting access rules", () => {
 
     await assertFails(
       getDocs(query(collection(db, "sightings"), where("alertId", "==", "alert-1"), limit(100))),
+    );
+  });
+
+  it("sighting list: a reporter lists the sightings they reported, with or without an alert", async () => {
+    await seedSighting("sighting-1", "user-1", { seenAtMillis: 1000 });
+    await seedSighting("sighting-2", "user-1", { alertId: null, seenAtMillis: 2000 });
+    await seedSighting("sighting-3", "user-2");
+    const db = firestoreForUser("user-1");
+    const mySightings = query(
+      collection(db, "sightings"),
+      where("reporterId", "==", "user-1"),
+      orderBy("seenAtMillis", "desc"),
+      limit(100),
+    );
+
+    const results = await assertSucceeds(getDocs(mySightings));
+    assert.deepEqual(results.docs.map((snapshot) => snapshot.id), ["sighting-2", "sighting-1"]);
+  });
+
+  it("sighting list: listing the sightings of another reporter is denied", async () => {
+    await seedSighting("sighting-1", "user-1");
+    const sightings = collection(firestoreForUser("user-2"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(100))));
+    // Without a filter, the results could include other reporters' sightings without an alert
+    await assertFails(getDocs(query(sightings, limit(100))));
+  });
+
+  it("sighting list: listing one's own sightings needs a limit of at most 100", async () => {
+    const sightings = collection(firestoreForUser("user-1"), "sightings");
+
+    await assertFails(getDocs(query(sightings, where("reporterId", "==", "user-1"))));
+    await assertFails(
+      getDocs(query(sightings, where("reporterId", "==", "user-1"), limit(101))),
+    );
+  });
+
+  it("sighting list: anonymous users cannot list sightings by reporter", async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(firestoreForUser(null), "sightings"),
+          where("reporterId", "==", "user-1"),
+          limit(100),
+        ),
+      ),
     );
   });
 

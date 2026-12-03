@@ -6,9 +6,14 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundCondition
+import com.android.spotted.model.alert.FoundDetails
+import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -142,5 +147,98 @@ class AlertDtoTest {
     assertNotNull("An unknown sex or size must not hide the alert", loaded)
     assertEquals(Sex.UNKNOWN, loaded?.petSex)
     assertEquals(PetSize.UNKNOWN, loaded?.petSize)
+  }
+
+  private val found =
+      FoundDetails(
+          location = Location(latitude = 46.52, longitude = 6.63),
+          how = FoundHow.APP_SIGHTING,
+          condition = FoundCondition.INJURED,
+          distanceKm = 2.4,
+      )
+  private val closed =
+      alert.copy(status = AlertStatus.CLOSED, closedAtMillis = 2_000L, found = found)
+
+  @Test
+  fun roundTrip_keepsHowThePetWasFound() {
+    for (how in FoundHow.entries) {
+      for (condition in FoundCondition.entries) {
+        val withFound = closed.copy(found = found.copy(how = how, condition = condition))
+
+        assertEquals(withFound, withFound.toDto().toDomain())
+      }
+    }
+  }
+
+  @Test
+  fun toDto_onlyAClosedAlertStoresHowThePetWasFound() {
+    // The rules refuse it on an open alert, so publishing would fail
+    assertNull(alert.toDto().found)
+    assertEquals(
+        FoundDto(LocationDto(46.52, 6.63), "APP_SIGHTING", "INJURED", 2.4),
+        closed.toDto().found,
+    )
+  }
+
+  @Test
+  fun toDomain_olderClosedAlert_readsFoundAsUnknown_andLostPlaceAsLastKnown() {
+    // Stored before #469: neither how it was found nor where it got lost
+    val legacy = closed.toDto().copy(found = null, lostLocation = null)
+
+    val loaded = legacy.toDomain()
+
+    assertEquals(FoundDetails(), loaded?.found)
+    assertEquals(closed.lastKnownLocation, loaded?.lostLocation)
+  }
+
+  @Test
+  fun toDto_dropsAnImpossibleDistance_soTheAlertCanStillClose() {
+    for (distanceKm in
+        listOf(
+            Double.NaN,
+            Double.POSITIVE_INFINITY,
+            -0.1,
+            MAX_FOUND_DISTANCE_KM + 0.1,
+        )) {
+      val dto = found.copy(distanceKm = distanceKm).toDto()
+
+      assertNull("$distanceKm must be dropped", dto.distanceKm)
+      assertEquals("APP_SIGHTING", dto.how)
+    }
+    assertEquals(0.0, found.copy(distanceKm = 0.0).toDto().distanceKm)
+    assertEquals(
+        MAX_FOUND_DISTANCE_KM,
+        found.copy(distanceKm = MAX_FOUND_DISTANCE_KM).toDto().distanceKm,
+    )
+  }
+
+  @Test
+  fun toDomain_unknownHowOrCondition_readsAsUnknown_keepingTheRest() {
+    val dto = closed.toDto().copy(found = found.toDto().copy(how = "BY_MAGIC", condition = "SICK"))
+
+    val loaded = dto.toDomain()
+
+    assertNotNull("An unknown value must not hide the alert", loaded)
+    assertEquals(
+        found.copy(how = FoundHow.UNKNOWN, condition = FoundCondition.UNKNOWN),
+        loaded?.found,
+    )
+  }
+
+  @Test
+  fun roundTrip_keepsWhereThePetGotLost_afterASightingMovedIt() {
+    val moved = alert.copy(lastKnownLocation = Location(46.6, 6.7), lastSeenAtMillis = 5_000L)
+
+    // The sighting moved the last known place, not where the pet got lost
+    assertNotEquals(moved.lastKnownLocation, moved.lostLocation)
+    assertEquals(moved, moved.toDto().toDomain())
+  }
+
+  @Test
+  fun toDomain_olderAlertWithoutLostPlace_usesTheLastKnownPlaceUntilASightingMovedIt() {
+    val legacy = alert.toDto().copy(lostLocation = null)
+
+    assertEquals(alert.lastKnownLocation, legacy.toDomain()?.lostLocation)
+    assertNull(legacy.copy(lastSeenAtMillis = 5_000L).toDomain()?.lostLocation)
   }
 }

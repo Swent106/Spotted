@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.PhotoRepository
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -230,6 +231,29 @@ class PetRepositoryFirestoreTest {
 
     assertTrue(result.isFailure)
     assertEquals(pet, repository.getPet(pet.id).getOrThrow())
+  }
+
+  @Test
+  fun deletePet_whenAMiddlePhotoDeletionFails_keepsThePetAndItsCover() = runTest {
+    val photos = FakePhotoRepository()
+    val ownerId = currentUserId()
+    val petId = repository.getNewId()
+    val urls = List(3) { photos.addPetPhoto(ownerId, petId, "content://photo-$it").getOrThrow() }
+    val pet = pet(id = petId, ownerId = ownerId, photoUrls = urls)
+    insertedPetIds += pet.id
+    repository.addPet(pet).getOrThrow()
+    val failingPhotoRepository =
+        object : PhotoRepository by photos {
+          override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> =
+              if (photoUrl == urls[1]) Result.failure(IllegalStateException("deletion failed"))
+              else photos.deletePetPhoto(ownerId, photoUrl)
+        }
+
+    val result = PetRepositoryFirestore(firestore, failingPhotoRepository).deletePet(pet.id)
+
+    assertTrue(result.isFailure)
+    assertEquals(pet, repository.getPet(pet.id).getOrThrow())
+    assertTrue("The cover was deleted", urls.first() in photos.uploadedPhotos)
   }
 
   @Test

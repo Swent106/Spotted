@@ -80,33 +80,45 @@ private fun AlertCarouselCard(
               .clip(RoundedCornerShape(18.dp))
               .background(SpottedTheme.colors.featuredPhotoBackground),
       )
-      Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-            alert.petName,
-            style = jakarta(20, 26f, FontWeight.Bold, SpottedTheme.colors.ink),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            alert.petSpecies.name.lowercase().replaceFirstChar { it.uppercase() },
-            style = jakarta(14, 18f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
-        )
-        Text(
-            "Lost ${timeAgo(alert.lostAtMillis, nowMillis)}",
-            style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.lostRed),
-        )
-      }
+      AlertTitle(alert, "Lost ${timeAgo(alert.lostAtMillis, nowMillis)}")
     }
-    if (distanceText != null) {
-      Text(
-          distanceText,
-          style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.inkSoft),
-          modifier =
-              Modifier.clip(RoundedCornerShape(100.dp))
-                  .background(SpottedTheme.colors.inputBackground)
-                  .padding(horizontal = 11.dp, vertical = 7.dp)
-                  .testTag(HomeScreenTestTags.alertDistance(alert.id)),
-      )
+    distanceText?.let {
+      DistancePill(it, Modifier.testTag(HomeScreenTestTags.alertDistance(alert.id)))
     }
   }
+}
+
+/**
+ * Name, species and [lostText] ("Lost 2 h ago") of [alert]: the alert cards of Home and the sheet
+ * of the Map tab.
+ */
+@Composable
+internal fun AlertTitle(alert: Alert, lostText: String) {
+  Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Text(
+        alert.petName,
+        style = jakarta(20, 26f, FontWeight.Bold, SpottedTheme.colors.ink),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+        alert.petSpecies.name.lowercase().replaceFirstChar { it.uppercase() },
+        style = jakarta(14, 18f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+    )
+    Text(lostText, style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.lostRed))
+  }
+}
+
+/** "600 m away" in a small pill. */
+@Composable
+internal fun DistancePill(text: String, modifier: Modifier = Modifier) {
+  Text(
+      text,
+      style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.inkSoft),
+      modifier =
+          modifier
+              .clip(RoundedCornerShape(100.dp))
+              .background(SpottedTheme.colors.inputBackground)
+              .padding(horizontal = 11.dp, vertical = 7.dp),
+  )
 }

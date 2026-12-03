@@ -14,6 +14,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.user.FakeUserRepository
@@ -139,7 +140,7 @@ class NearbyAlertsNotificationTest {
 
     override suspend fun getMyAlerts(ownerId: String) = error("unused")
 
-    override suspend fun closeAlert(alertId: String) = error("unused")
+    override suspend fun closeAlert(alertId: String, found: FoundDetails) = error("unused")
 
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         error("unused")

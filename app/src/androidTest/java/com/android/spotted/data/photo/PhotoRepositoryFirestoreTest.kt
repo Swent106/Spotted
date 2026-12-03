@@ -135,12 +135,12 @@ class PhotoRepositoryFirestoreTest {
   fun uploadPetPhoto_withABigImage_shrinksItToTheMaximumSide() = runTest {
     val petId = newPhotoId()
 
-    val result = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 2000, height = 1000))
+    val result = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 3000, height = 1500))
 
     assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
     val image = decode(savedDocument(petId)["data"] as String)
-    assertEquals(640, image.width)
-    assertEquals(320, image.height)
+    assertEquals(1280, image.width)
+    assertEquals(640, image.height)
   }
 
   @Test

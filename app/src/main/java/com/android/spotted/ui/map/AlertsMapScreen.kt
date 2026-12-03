@@ -11,13 +11,23 @@ import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,8 +60,13 @@ import com.android.spotted.ui.components.DefaultMapCenter
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.home.AlertTitle
+import com.android.spotted.ui.home.DistancePill
 import com.android.spotted.ui.home.HomeScreenTexts
 import com.android.spotted.ui.home.HomeViewModel
+import com.android.spotted.ui.home.PetPhoto
+import com.android.spotted.ui.home.missingDetail
+import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import org.osmdroid.util.GeoPoint
@@ -63,6 +79,9 @@ object AlertsMapTestTags {
   const val BACK = "alertsMap_back"
   const val MAP = "alertsMap_map"
   const val EMPTY = "alertsMap_empty"
+  /** The sheet shown when a pin is tapped, and its "See alert" button. */
+  const val SHEET = "alertsMap_sheet"
+  const val SEE_ALERT = "alertsMap_seeAlert"
 }
 
 /** Zoom level of the map: a few kilometres around the first alert. */
@@ -86,16 +105,32 @@ fun AlertsMapScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   // The user's own missing pets are on the map too, unlike in Home's "Lost near you"
-  AlertsMapContent(state.ownLostPets + state.lostPetsNearby.items, onBack, onAlertClick)
+  AlertsMapContent(
+      alerts = state.ownLostPets + state.lostPetsNearby.items,
+      onBack = onBack,
+      onAlertClick = onAlertClick,
+      nowMillis = state.nowMillis,
+      distanceTexts = state.distanceTexts,
+  )
 }
 
-/** Stateless map of [alerts], one pin per alert; tapping a pin opens that alert. */
+/**
+ * Stateless map of [alerts], one pin per alert. Tapping a pin opens a sheet over the map (Figma
+ * 19b) with the pet and "See alert", which calls [onAlertClick]; swiping it down closes it.
+ *
+ * @param nowMillis time used for "Lost 2 h ago"; 0 while unknown.
+ * @param distanceTexts "600 m away" of each alert, by alert id; an alert without one shows none.
+ */
 @Composable
 fun AlertsMapContent(
     alerts: List<Alert>,
     onBack: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
+    nowMillis: Long = 0L,
+    distanceTexts: Map<String, String> = emptyMap(),
 ) {
+  // The pet whose pin was tapped: only the sheet changes, so the map stays where it was
+  var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
   Column(
       Modifier.fillMaxSize()
           .background(SpottedTheme.colors.homeBackground)
@@ -114,7 +149,7 @@ fun AlertsMapContent(
             .clip(RoundedCornerShape(16.dp))
             .testTag(AlertsMapTestTags.MAP)
     ) {
-      AlertsMap(alerts, onAlertClick, Modifier.fillMaxSize())
+      AlertsMap(alerts, onPinClick = { selectedId = it }, Modifier.fillMaxSize())
       if (alerts.isEmpty()) {
         Text(
             HomeScreenTexts.NO_LOST_PETS,
@@ -130,16 +165,98 @@ fun AlertsMapContent(
       }
     }
   }
+  // An alert that is no longer listed (found meanwhile) closes its sheet
+  alerts
+      .firstOrNull { it.id == selectedId }
+      ?.let { alert ->
+        PetSheet(
+            alert = alert,
+            nowMillis = nowMillis,
+            distanceText = distanceTexts[alert.id],
+            onSeeAlert = {
+              selectedId = null
+              onAlertClick(alert.id)
+            },
+            onDismiss = { selectedId = null },
+        )
+      }
+}
+
+/**
+ * The tapped pet over the map (Figma 19b): photo, name, how long it has been lost, when a sighting
+ * was last confirmed, the distance, and "See alert". No scrim, so the map stays visible; swiping
+ * down or tapping the map closes it through [onDismiss].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PetSheet(
+    alert: Alert,
+    nowMillis: Long,
+    distanceText: String?,
+    onSeeAlert: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+  val colors = SpottedTheme.colors
+  val lost = missingDetail(alert.lostAtMillis, nowMillis)
+  val lastSeen = alert.lastSeenAtMillis
+  val lostText =
+      if (lastSeen == null || nowMillis <= 0L) lost
+      else stringResource(R.string.alerts_map_last_seen, lost, timeAgo(lastSeen, nowMillis))
+  ModalBottomSheet(
+      onDismissRequest = onDismiss,
+      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      containerColor = colors.surface,
+      scrimColor = Color.Transparent,
+  ) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+                .testTag(AlertsMapTestTags.SHEET),
+    ) {
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        PetPhoto(
+            alert.petPhotoUrl,
+            Modifier.size(96.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(colors.featuredPhotoBackground),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          AlertTitle(alert, lostText)
+          distanceText?.let { DistancePill(it) }
+        }
+      }
+      Button(
+          onClick = onSeeAlert,
+          shape = RoundedCornerShape(14.dp),
+          colors =
+              ButtonDefaults.buttonColors(
+                  containerColor = colors.blue,
+                  contentColor = colors.onAccent,
+              ),
+          modifier = Modifier.fillMaxWidth().height(52.dp).testTag(AlertsMapTestTags.SEE_ALERT),
+      ) {
+        Text(
+            stringResource(R.string.alerts_map_see_alert),
+            style = jakarta(15, 20f, FontWeight.Bold, colors.onAccent),
+        )
+      }
+    }
+  }
 }
 
 @Composable
 private fun AlertsMap(
     alerts: List<Alert>,
-    onAlertClick: (alertId: String) -> Unit,
+    onPinClick: (alertId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
-  val currentOnAlertClick by rememberUpdatedState(onAlertClick)
+  val currentOnPinClick by rememberUpdatedState(onPinClick)
   val mapView = remember { createMapView(context) }
   // Where the user left the map (latitude, longitude, zoom), saved when an alert is opened above
   // it, so Back returns to the same view instead of the first alert
@@ -172,7 +289,7 @@ private fun AlertsMap(
       factory = { mapView },
       modifier = modifier,
       update = { map ->
-        map.showAlerts(alerts, photoPins) { alertId -> currentOnAlertClick(alertId) }
+        map.showAlerts(alerts, photoPins) { alertId -> currentOnPinClick(alertId) }
       },
   )
 }
@@ -229,11 +346,14 @@ private fun roundPin(context: Context, photo: Bitmap, sizePx: Int): Drawable {
   return BitmapDrawable(context.resources, pin)
 }
 
-/** Replaces the pins with one per alert: the pet's photo in a circle, or a red pin without one. */
+/**
+ * Replaces the pins with one per alert: the pet's photo in a circle, or a red pin without one.
+ * Tapping a pin calls [onPinClick] with its alert id.
+ */
 private fun MapView.showAlerts(
     alerts: List<Alert>,
     photoPins: Map<String, Drawable>,
-    onAlertClick: (alertId: String) -> Unit,
+    onPinClick: (alertId: String) -> Unit,
 ) {
   overlays.removeAll { it is Marker }
   alerts.forEach { alert ->
@@ -252,7 +372,7 @@ private fun MapView.showAlerts(
           title = alert.petName
           infoWindow = null
           setOnMarkerClickListener { _, _ ->
-            onAlertClick(alert.id)
+            onPinClick(alert.id)
             true
           }
         }

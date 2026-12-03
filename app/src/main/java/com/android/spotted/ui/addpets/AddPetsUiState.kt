@@ -8,6 +8,12 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 
+/** The two pages of the form (Figma 03 then 03c): the pet first, then its optional details. */
+enum class AddPetsStep {
+  BASICS,
+  DETAILS,
+}
+
 sealed interface AddPetsMessage {
   data class Resource(val id: Int, val arguments: List<Any> = emptyList()) : AddPetsMessage
 }
@@ -19,8 +25,6 @@ data class AddPetsUiState(
     /** The photos, cover first: URIs on this device, uploaded when the pet is saved. */
     val photoUris: List<String> = emptyList(),
     val description: String = "",
-    /** Age typed in the form; kept on screen only for now, not saved ([Pet] has no age yet). */
-    val age: String = "",
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
     /** Year of birth, or null when not given. */
@@ -30,6 +34,8 @@ data class AddPetsUiState(
     /** Breed picked from the list of [species], or null; [breed] stays the free-text fallback. */
     val breedId: String? = null,
     val details: PetDetailsInput = PetDetailsInput(),
+    /** The page shown; a new form always starts on [AddPetsStep.BASICS]. */
+    val step: AddPetsStep = AddPetsStep.BASICS,
     val addedPets: List<Pet> = emptyList(),
     val isSaving: Boolean = false,
     val isDone: Boolean = false,
@@ -49,6 +55,13 @@ data class AddPetsUiState(
   /** The step can end with an empty form, or with a complete one that is saved first. */
   val canFinish: Boolean
     get() = !isSaving && !isDone && (!hasFormInput || canSave)
+
+  /**
+   * "Save & continue" on the first page: like [canFinish], but only the name and the animal count,
+   * so a refused birth year is fixed on the details page instead of locking the first one.
+   */
+  val canContinue: Boolean
+    get() = !isSaving && !isDone && (!hasFormInput || (name.isNotBlank() && species != null))
 
   /**
    * Why the started pet can't be saved yet, shown above the buttons so they are never disabled
@@ -72,7 +85,6 @@ data class AddPetsUiState(
             breed.isNotBlank() ||
             photoUris.isNotEmpty() ||
             description.isNotBlank() ||
-            age.isNotBlank() ||
             allergies.isNotEmpty() ||
             behaviors.isNotEmpty() ||
             birthYear != null ||

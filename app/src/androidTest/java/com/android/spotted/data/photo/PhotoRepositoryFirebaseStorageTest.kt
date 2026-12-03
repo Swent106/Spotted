@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.photo
 
 import android.content.Context
@@ -94,6 +95,25 @@ class PhotoRepositoryFirebaseStorageTest {
               .firstOrNull()
         }
     assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageException?.errorCode)
+  }
+
+  @Test
+  fun deletePetPhoto_whenOwnerDoesNotMatch_returnsFailureAndKeepsThePhoto() = runTest {
+    val petId = "pet-${UUID.randomUUID()}"
+    val path = PhotoRepositoryFirebaseStorage.petPhotoPath(ownerId, petId)
+    val url =
+        repository.uploadPetPhoto(ownerId, petId, Uri.fromFile(localPhoto).toString()).getOrThrow()
+    uploadedPaths += path
+
+    // The signed-in user owns the photo, so the Storage rules would allow this deletion
+    val result = repository.deletePetPhoto("another-owner", url)
+
+    assertTrue(result.exceptionOrNull().toString(), result.exceptionOrNull() is SecurityException)
+    val storedBytes =
+        withContext(Dispatchers.IO) {
+          Tasks.await(storage.reference.child(path).getBytes(MAX_DOWNLOAD_BYTES))
+        }
+    assertArrayEquals(PHOTO_BYTES, storedBytes)
   }
 
   @Test

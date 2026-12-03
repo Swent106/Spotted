@@ -82,7 +82,9 @@ class PetRepositoryFirestore(
         val petDocument =
             snapshot.toObject(PetDocument::class.java)
                 ?: throw IllegalStateException("Pet document $id could not be decoded")
-        petDocument.photoUrls.forEach { url ->
+        // The cover (the first photo) goes last: if another photo can't be deleted, the pet is kept
+        // and its card still shows the cover
+        petDocument.photoUrls.asReversed().forEach { url ->
           photoRepository.deletePetPhoto(petDocument.ownerId, url).getOrThrow()
         }
         Tasks.await(petReference.delete())

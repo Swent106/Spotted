@@ -21,11 +21,18 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
+import com.android.spotted.model.Pet.Lifestyle
+import com.android.spotted.model.Pet.Microchipped
+import com.android.spotted.model.Pet.Neutered
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepositoryLocal
+import com.android.spotted.model.Pet.PetSize
+import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.ui.components.PetDetailsInput
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,12 +44,15 @@ class AddPetsScreenTest {
   private val names = mutableListOf<String>()
   private val speciesSelected = mutableListOf<Species>()
   private val descriptions = mutableListOf<String>()
-  private val ages = mutableListOf<String>()
   private val behaviorsToggled = mutableListOf<Behavior>()
+  private val birthYears = mutableListOf<Int?>()
+  private val detailsChanged = mutableListOf<PetDetailsInput>()
   private var backClicks = 0
   private var skipClicks = 0
   private var saveAndContinueClicks = 0
   private var addAnotherClicks = 0
+  private var backToBasicsClicks = 0
+  private var savePetClicks = 0
 
   private fun setContent(state: AddPetsUiState) {
     composeTestRule.setContent {
@@ -55,10 +65,13 @@ class AddPetsScreenTest {
           onPhotoAdd = {},
           onPhotoRemove = {},
           onDescriptionChange = { descriptions += it },
-          onAgeChange = { ages += it },
           onBehaviorToggle = { behaviorsToggled += it },
           onSaveAndContinueClick = { saveAndContinueClicks++ },
           onAddAnotherClick = { addAnotherClicks++ },
+          onBirthYearChange = { birthYears += it },
+          onDetailsChange = { detailsChanged += it },
+          onBackToBasicsClick = { backToBasicsClicks++ },
+          onSavePetClick = { savePetClicks++ },
       )
     }
   }
@@ -84,7 +97,6 @@ class AddPetsScreenTest {
             AddPetsScreenTestTags.speciesChip(Species.DOG),
             PetPhotoPickerTestTags.ADD_BUTTON,
             AddPetsScreenTestTags.DESCRIPTION_INPUT,
-            AddPetsScreenTestTags.AGE_INPUT,
             AddPetsScreenTestTags.behaviorChip(Behavior.FEARFUL_OF_STRANGERS),
         )
         .forEach { node(it).performScrollTo().assertIsDisplayed() }
@@ -179,14 +191,106 @@ class AddPetsScreenTest {
 
     node(AddPetsScreenTestTags.NAME_INPUT).performTextInput("Rex")
     node(AddPetsScreenTestTags.DESCRIPTION_INPUT).performScrollTo().performTextInput("Brown")
-    node(AddPetsScreenTestTags.AGE_INPUT).performScrollTo().performTextInput("4 years")
 
     // The state is fixed in this test, so a field may report its unchanged value again when it
-    // loses
-    // focus: only the first value is the typed text.
+    // loses focus: only the first value is the typed text.
     assertEquals("Rex", names.first())
     assertEquals("Brown", descriptions.first())
-    assertEquals("4 years", ages.first())
+  }
+
+  // ---------- Details page (Figma 03c) ----------
+
+  private val detailsPage = completeForm.copy(step = AddPetsStep.DETAILS)
+
+  private fun detailChip(value: Enum<*>) =
+      node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS_TAG_PREFIX, value))
+          .performScrollTo()
+
+  @Test
+  fun detailsPage_eachChipSendsItsOwnDetail() {
+    setContent(detailsPage)
+
+    detailChip(Sex.MALE).performClick()
+    detailChip(PetSize.LARGE).performClick()
+    detailChip(Neutered.YES).performClick()
+    detailChip(Microchipped.NO).performClick()
+    detailChip(Lifestyle.OUTDOOR_ONLY).performClick()
+
+    // Neutered and microchipped get different answers, so a chip wired to the other row fails
+    assertEquals(
+        listOf(
+            PetDetailsInput(sex = Sex.MALE),
+            PetDetailsInput(size = PetSize.LARGE),
+            PetDetailsInput(neutered = Neutered.YES),
+            PetDetailsInput(microchipped = Microchipped.NO),
+            PetDetailsInput(lifestyle = Lifestyle.OUTDOOR_ONLY),
+        ),
+        detailsChanged,
+    )
+  }
+
+  @Test
+  fun detailsPage_typingTheBirthYear_sendsItAsANumber() {
+    setContent(detailsPage)
+
+    node(PetDetailsSectionTestTags.birthYearInput(AddPetsScreenTestTags.DETAILS_TAG_PREFIX))
+        .performScrollTo()
+        .performTextInput("2022")
+
+    assertEquals(2022, birthYears.first())
+  }
+
+  @Test
+  fun detailsPage_showsWhyTheBirthYearIsRefused() {
+    setContent(
+        detailsPage.copy(
+            birthYear = 1900,
+            birthYearError =
+                AddPetsMessage.Resource(R.string.add_pets_birth_year_invalid, listOf(1950, 2026)),
+        )
+    )
+
+    node(PetDetailsSectionTestTags.birthYearError(AddPetsScreenTestTags.DETAILS_TAG_PREFIX))
+        .performScrollTo()
+        .assertTextEquals("Enter a birth year between 1950 and 2026")
+  }
+
+  @Test
+  fun firstPage_aRefusedBirthYear_stillLetsTheUserContinue() {
+    setContent(
+        completeForm.copy(
+            birthYear = 1800,
+            birthYearError =
+                AddPetsMessage.Resource(R.string.add_pets_birth_year_invalid, listOf(1950, 2026)),
+        )
+    )
+
+    node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON).assertIsEnabled().performClick()
+
+    assertEquals(1, saveAndContinueClicks)
+  }
+
+  @Test
+  fun detailsPage_backGoesToTheFirstPage_insteadOfLeaving() {
+    setContent(detailsPage)
+
+    node(AddPetsScreenTestTags.BACK_BUTTON).performClick()
+
+    // Leaving the whole form here would lose the pet typed on the first page
+    assertEquals(1, backToBasicsClicks)
+    assertEquals(0, backClicks)
+  }
+
+  @Test
+  fun detailsPage_savePetSaves_andSkipIsGone() {
+    setContent(detailsPage)
+
+    node(AddPetsScreenTestTags.SAVE_PET_BUTTON).performClick()
+
+    assertEquals(1, savePetClicks)
+    assertEquals(0, saveAndContinueClicks)
+    // Skip would end the step and drop the pet typed on the first page
+    node(AddPetsScreenTestTags.SKIP_BUTTON).assertDoesNotExist()
   }
 
   @Test
@@ -281,6 +385,27 @@ class AddPetsScreenTest {
   }
 
   @Test
+  fun addPetsScreen_withViewModel_savesThePetWithTheDetailsOfThe2ndPage() {
+    val repository = PetRepositoryLocal()
+    val viewModel = AddPetsViewModel(user, repository, FakePhotoRepository())
+    var doneCalls = 0
+    composeTestRule.setContent { AddPetsScreen(viewModel = viewModel, onDone = { doneCalls++ }) }
+
+    node(AddPetsScreenTestTags.NAME_INPUT).performTextInput("Rex")
+    node(AddPetsScreenTestTags.speciesChip(Species.DOG)).performClick()
+    saveAndContinue().performClick()
+    node(PetDetailsSectionTestTags.chip(AddPetsScreenTestTags.DETAILS_TAG_PREFIX, PetSize.LARGE))
+        .performScrollTo()
+        .performClick()
+    node(AddPetsScreenTestTags.SAVE_PET_BUTTON).performClick()
+    composeTestRule.waitUntil { doneCalls == 1 }
+
+    val saved = runBlocking { repository.getPetsByOwner(user.uid).getOrThrow() }.single()
+    assertEquals("Rex", saved.name)
+    assertEquals(PetSize.LARGE, saved.size)
+  }
+
+  @Test
   fun addPetsScreen_callsOnDoneOnce_evenWhenShownAgain() {
     val viewModel = viewModel()
     var doneCalls = 0
@@ -313,7 +438,6 @@ class AddPetsScreenTest {
           onPhotoAdd = {},
           onPhotoRemove = {},
           onDescriptionChange = {},
-          onAgeChange = {},
           onBehaviorToggle = {},
           onSaveAndContinueClick = {},
           onAddAnotherClick = {},
