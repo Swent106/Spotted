@@ -27,7 +27,7 @@ class MapPickerTest {
 
   private fun setContent(
       location: Location?,
-      radiusKm: Int = 3,
+      radiusKm: Int? = 3,
       onLocationChange: (Location) -> Unit = {},
   ) {
     composeTestRule.setContent {
@@ -66,6 +66,18 @@ class MapPickerTest {
   }
 
   @Test
+  fun withoutRadius_showsPinPickerHint() {
+    setContent(location = DefaultMapCenter, radiusKm = null)
+
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
+        .assertTextEquals("Tap the map to place a pin")
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.RADIUS_LABEL, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
   fun customTexts_areShown() {
     composeTestRule.setContent {
       MapPicker(
@@ -93,6 +105,19 @@ class MapPickerTest {
     // The click lands on the centre of the map, which shows DefaultMapCenter when no location is
     // set. The tolerance (~1 km) covers rounding to the nearest pixel.
     val location = tapped!!
+    assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
+    assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
+
+  @Test
+  fun tappingPinOnlyMap_reportsTheTappedLocation() {
+    var tapped: Location? = null
+    setContent(location = null, radiusKm = null, onLocationChange = { tapped = it })
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
+
+    val location = tapped ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
     assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
   }
