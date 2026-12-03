@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -341,7 +342,7 @@ fun MyAlertContent(
                 shape = RoundedCornerShape(12.dp),
                 modifier =
                     Modifier.fillMaxWidth()
-                        .height(49.dp)
+                        .heightIn(min = 49.dp)
                         .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
             ) {
               Text(

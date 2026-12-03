@@ -2,6 +2,7 @@
 package com.android.spotted.ui.myalert
 
 import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +21,7 @@ import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +37,7 @@ class MyAlertScreenTest {
   private val alertRepository = FakeAlertRepository()
   private val authRepository = FakeAuthRepository()
   private lateinit var viewModel: MyAlertViewModel
+  private lateinit var viewModelState: androidx.compose.runtime.MutableState<MyAlertViewModel>
   private var backs = 0
 
   @Before
@@ -50,7 +53,10 @@ class MyAlertScreenTest {
             authRepository = authRepository,
             addressRepository = FakeAddressRepository(name = "Ouchy, Lausanne"),
         )
-    composeTestRule.setContent { MyAlertScreen(viewModel = viewModel, onBack = { backs++ }) }
+    viewModelState = mutableStateOf(viewModel)
+    composeTestRule.setContent {
+      MyAlertScreen(viewModel = viewModelState.value, onBack = { backs++ })
+    }
     composeTestRule.waitForIdle()
   }
 
@@ -58,6 +64,28 @@ class MyAlertScreenTest {
   fun openAlert_staysOnTheScreen() {
     assertEquals(ALERT, viewModel.uiState.value.alert)
     assertEquals(0, backs)
+  }
+
+  @Test
+  fun alreadyClosedAlert_goesBackWithoutShowingNextSteps() = runBlocking {
+    alertRepository.closeAlert(ALERT.id).getOrThrow()
+    viewModel =
+        MyAlertViewModel(
+            alertId = ALERT.id,
+            alertRepository = alertRepository,
+            sightingRepository = FakeSightingRepository(),
+            trustRepository = FakeTrustRepository(),
+            authRepository = authRepository,
+            addressRepository = FakeAddressRepository(name = "Ouchy, Lausanne"),
+        )
+    viewModelState.value = viewModel
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, backs)
+    assertFalse(viewModel.uiState.value.showFoundNextSteps)
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG, useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   @Test

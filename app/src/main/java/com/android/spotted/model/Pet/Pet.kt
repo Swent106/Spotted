@@ -67,4 +67,8 @@ data class Pet(
     val size: PetSize = PetSize.UNKNOWN,
     val lifestyle: Lifestyle = Lifestyle.UNKNOWN,
     val microchipped: Microchipped = Microchipped.UNKNOWN,
-)
+) {
+  companion object {
+    const val MAX_NAME_LENGTH = 100
+  }
+}
