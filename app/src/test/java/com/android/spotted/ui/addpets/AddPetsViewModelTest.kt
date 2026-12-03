@@ -15,6 +15,7 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,7 @@ class AddPetsViewModelTest {
     viewModel.onNameChanged("Milo")
     viewModel.onSpeciesChanged(Species.CAT)
     viewModel.onBreedChanged("Tabby")
-    viewModel.onPhotoChanged("content://photos/1")
+    viewModel.onPhotoAdded("content://photos/1")
     viewModel.onDescriptionChanged("Orange, white paws")
     viewModel.onAllergiesChanged(listOf("Chicken"))
     viewModel.onBehaviorToggled(Behavior.FEARFUL_OF_STRANGERS)
@@ -83,7 +84,7 @@ class AddPetsViewModelTest {
     assertEquals("Milo", state.name)
     assertEquals(Species.CAT, state.species)
     assertEquals("Tabby", state.breed)
-    assertEquals("content://photos/1", state.photoUri)
+    assertEquals(listOf("content://photos/1"), state.photoUris)
     assertEquals("Orange, white paws", state.description)
     assertEquals(listOf("Chicken"), state.allergies)
     assertEquals(setOf(Behavior.FEARFUL_OF_STRANGERS), state.behaviors)
@@ -315,7 +316,7 @@ class AddPetsViewModelTest {
   @Test
   fun savePet_withPhoto_uploadsPhotoAndStoresItsUrl() = runTest {
     fillForm(name = "Milo", species = Species.CAT)
-    viewModel.onPhotoChanged("content://photos/milo")
+    viewModel.onPhotoAdded("content://photos/milo")
 
     viewModel.savePet()
     advanceUntilIdle()
@@ -331,7 +332,7 @@ class AddPetsViewModelTest {
   fun savePet_whenPhotoUploadFails_savesThePetWithoutPhotoAndSaysSo() = runTest {
     photoRepository.failure = IllegalStateException("Object does not exist at location")
     fillForm(name = "Milo", species = Species.CAT)
-    viewModel.onPhotoChanged("content://photos/milo")
+    viewModel.onPhotoAdded("content://photos/milo")
 
     viewModel.savePet()
     advanceUntilIdle()
@@ -345,6 +346,130 @@ class AddPetsViewModelTest {
     val saved = savedPets().single()
     assertEquals("Milo", saved.name)
     assertNull(saved.photoUrl)
+  }
+
+  @Test
+  fun onPhotoAdded_keepsTheOrderIgnoresDuplicatesAndStopsAtTheLimit() {
+    val uris = List(Pet.MAX_PHOTOS) { "content://photos/$it" }
+
+    uris.forEach(viewModel::onPhotoAdded)
+    assertFalse(viewModel.uiState.value.canAddPhoto)
+    viewModel.onPhotoAdded("content://photos/extra")
+    assertEquals(uris, viewModel.uiState.value.photoUris)
+
+    viewModel.onPhotoRemoved(uris.last())
+    assertTrue(viewModel.uiState.value.canAddPhoto)
+    viewModel.onPhotoAdded(uris.first())
+    assertEquals(uris.dropLast(1), viewModel.uiState.value.photoUris)
+  }
+
+  @Test
+  fun onPhotoRemoved_cover_makesTheNextPhotoTheCoverOfTheSavedPet() = runTest {
+    fillForm(name = "Milo", species = Species.CAT)
+    listOf("a", "b", "c").forEach(viewModel::onPhotoAdded)
+    viewModel.onPhotoRemoved("a")
+
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    assertEquals(listOf("b", "c"), savedPets().single().uploadedUris())
+  }
+
+  @Test
+  fun hasFormInput_withOnlyAPhoto_isTrueUntilItIsRemoved() {
+    viewModel.onPhotoAdded("a")
+    assertTrue(viewModel.uiState.value.hasFormInput)
+
+    viewModel.onPhotoRemoved("a")
+    assertFalse(viewModel.uiState.value.hasFormInput)
+  }
+
+  @Test
+  fun savePet_whenOneUploadFails_savesTheOtherPhotosInOrderAndSaysSo() = runTest {
+    val photos = RecordingPhotoRepository(photoRepository, failingUri = "b")
+    viewModel = AddPetsViewModel(user, petRepository, photos, now = { MID_2035 })
+    fillForm(name = "Milo", species = Species.CAT)
+    listOf("a", "b", "c").forEach(viewModel::onPhotoAdded)
+
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    assertEquals(listOf("a", "c"), savedPets().single().uploadedUris())
+    assertEquals(
+        AddPetsMessage.Resource(com.android.spotted.R.string.add_pets_photo_upload_error),
+        viewModel.uiState.value.errorMessage,
+    )
+  }
+
+  @Test
+  fun savePet_afterAFailedSave_reusesUploadedPhotosAndDeletesTheRemovedOne() = runTest {
+    val photos = RecordingPhotoRepository(photoRepository)
+    val pets = FailingOncePetRepository(petRepository)
+    viewModel = AddPetsViewModel(user, pets, photos, now = { MID_2035 })
+    fillForm(name = "Milo", species = Species.CAT)
+    listOf("a", "b").forEach(viewModel::onPhotoAdded)
+    viewModel.savePet()
+    advanceUntilIdle()
+    assertEquals(listOf("a", "b"), viewModel.uiState.value.photoUris)
+
+    viewModel.onPhotoRemoved("a")
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    assertEquals(listOf("a", "b"), photos.addedUris)
+    val saved = savedPets().single()
+    assertEquals(listOf("b"), saved.uploadedUris())
+    assertTrue(saved.photoUrl.orEmpty().contains("${user.uid}/${saved.id}"))
+    assertEquals(listOf("b"), photoRepository.uploadedPhotos.values.toList())
+  }
+
+  @Test
+  fun savePet_samePhotoForTheNextPet_uploadsItAgainForThatPet() = runTest {
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.onPhotoAdded("a")
+    viewModel.savePet()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.photoUris.isEmpty())
+    fillForm(name = "Milo", species = Species.CAT)
+    viewModel.onPhotoAdded("a")
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    assertEquals(2, savedPets().mapNotNull { it.photoUrl }.toSet().size)
+    savedPets().forEach { assertTrue(it.photoUrl.orEmpty().contains("${user.uid}/${it.id}")) }
+  }
+
+  /** The URIs on the device that the saved photos were uploaded from. */
+  private fun Pet.uploadedUris() = photoUrls.map { photoRepository.uploadedPhotos[it] }
+
+  /** Records the photos added; adding [failingUri] fails. */
+  private class RecordingPhotoRepository(
+      private val delegate: PhotoRepository,
+      private val failingUri: String? = null,
+  ) : PhotoRepository by delegate {
+    val addedUris = mutableListOf<String>()
+
+    override suspend fun addPetPhoto(
+        ownerId: String,
+        petId: String,
+        localUri: String,
+    ): Result<String> {
+      addedUris += localUri
+      if (localUri == failingUri) return Result.failure(IllegalStateException("upload failed"))
+      return delegate.addPetPhoto(ownerId, petId, localUri)
+    }
+  }
+
+  /** The first pet added fails. */
+  private class FailingOncePetRepository(private val delegate: PetRepository) :
+      PetRepository by delegate {
+    private var failed = false
+
+    override suspend fun addPet(pet: Pet): Result<Unit> {
+      if (failed) return delegate.addPet(pet)
+      failed = true
+      return Result.failure(IllegalStateException("Denied"))
+    }
   }
 
   @Test

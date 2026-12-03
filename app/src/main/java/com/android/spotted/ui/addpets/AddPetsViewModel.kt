@@ -44,6 +44,11 @@ class AddPetsViewModel(
   private val _uiState = MutableStateFlow(AddPetsUiState())
   val uiState: StateFlow<AddPetsUiState> = _uiState.asStateFlow()
 
+  // Kept when saving fails, so trying again doesn't upload the photos twice
+  private var pendingPetId: String? = null
+  /** Photos uploaded for the pet not saved yet: URI on this device to stored URL. */
+  private val uploadedPhotos = mutableMapOf<String, String>()
+
   /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
     _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
@@ -64,8 +69,17 @@ class AddPetsViewModel(
     _uiState.update { it.copy(breed = breed, errorMessage = null) }
   }
 
-  fun onPhotoChanged(photoUri: String?) {
-    _uiState.update { it.copy(photoUri = photoUri, errorMessage = null) }
+  /** Adds a photo after the others. Ignored if already there, or past [Pet.MAX_PHOTOS]. */
+  fun onPhotoAdded(photoUri: String) {
+    _uiState.update {
+      if (!it.canAddPhoto || photoUri in it.photoUris) it
+      else it.copy(photoUris = it.photoUris + photoUri, errorMessage = null)
+    }
+  }
+
+  /** Removes a photo; if it was the cover, the next one becomes the cover. */
+  fun onPhotoRemoved(photoUri: String) {
+    _uiState.update { it.copy(photoUris = it.photoUris - photoUri, errorMessage = null) }
   }
 
   fun onPhotoPickerError() {
@@ -203,12 +217,16 @@ class AddPetsViewModel(
 
     _uiState.update { it.copy(isSaving = true, errorMessage = null) }
     viewModelScope.launch {
-      val petId = petRepository.getNewId()
-      // The photo is optional: if it can't be uploaded (e.g. Storage unavailable), the pet is
-      // still saved, without it, and the user is told
-      val photoUpload = state.photoUri?.let { photoRepository.uploadPetPhoto(ownerId, petId, it) }
-      val photoUrl = photoUpload?.getOrNull()
-      val photoFailed = photoUpload?.isFailure == true
+      val petId = pendingPetId ?: petRepository.getNewId().also { pendingPetId = it }
+      // Photos are optional: if some can't be uploaded, the pet is still saved with the others, and
+      // the user is told
+      for (uri in state.photoUris) {
+        if (uri !in uploadedPhotos) {
+          photoRepository.addPetPhoto(ownerId, petId, uri).onSuccess { uploadedPhotos[uri] = it }
+        }
+      }
+      val photoUrls = state.photoUris.mapNotNull { uploadedPhotos[it] }
+      val photoFailed = photoUrls.size < state.photoUris.size
       val pet =
           Pet(
               id = petId,
@@ -216,7 +234,7 @@ class AddPetsViewModel(
               name = state.name.trim(),
               species = species,
               breed = state.breed.trim(),
-              photoUrls = listOfNotNull(photoUrl),
+              photoUrls = photoUrls,
               allergies = state.allergies,
               behaviors = state.behaviors,
               note = state.description.trim(),
@@ -232,6 +250,13 @@ class AddPetsViewModel(
           .addPet(pet)
           .fold(
               onSuccess = {
+                // Uploaded before a failed save, then removed from the form: no pet shows them, so
+                // deleting them is best effort
+                (uploadedPhotos.values - photoUrls.toSet()).forEach { url ->
+                  photoRepository.deletePetPhoto(ownerId, url)
+                }
+                pendingPetId = null
+                uploadedPhotos.clear()
                 _uiState.update {
                   AddPetsUiState(
                       addedPets = it.addedPets + pet,
