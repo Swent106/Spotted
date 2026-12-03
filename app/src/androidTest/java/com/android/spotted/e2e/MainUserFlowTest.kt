@@ -110,6 +110,8 @@ class MainUserFlowTest : EndToEndTest() {
       val isLast = index == pets.lastIndex
       if (isLast) {
         node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON).assertIsEnabled().scrollToAndClick()
+        // The optional details page: saved without them
+        node(AddPetsScreenTestTags.SAVE_PET_BUTTON).assertIsEnabled().scrollToAndClick()
       } else {
         node(AddPetsScreenTestTags.ADD_ANOTHER_BUTTON).scrollToAndClick()
         waitUntil("\"${pet.name}\" should be listed as added") {

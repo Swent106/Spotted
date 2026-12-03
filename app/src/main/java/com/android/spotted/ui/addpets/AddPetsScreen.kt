@@ -1,6 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.addpets
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +57,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -65,10 +68,12 @@ object AddPetsScreenTestTags {
   const val SKIP_BUTTON = "addPets_skipButton"
   const val NAME_INPUT = "addPets_nameInput"
   const val DESCRIPTION_INPUT = "addPets_descriptionInput"
-  const val AGE_INPUT = "addPets_ageInput"
   const val ADDED_PETS = "addPets_addedPets"
   const val ERROR_MESSAGE = "addPets_errorMessage"
   const val SAVE_AND_CONTINUE_BUTTON = "addPets_saveAndContinueButton"
+  const val SAVE_PET_BUTTON = "addPets_savePetButton"
+  /** Prefix of the [PetDetailsSectionTestTags] on the details page. */
+  const val DETAILS_TAG_PREFIX = "addPets"
   const val ADD_ANOTHER_BUTTON = "addPets_addAnotherButton"
   const val LOADER = "addPets_loader"
 
@@ -105,11 +110,13 @@ private val fieldCounterStyle: TextStyle
   @Composable get() = jakarta(11, 15f, 600, SpottedTheme.colors.textLabel)
 
 /**
- * Stateless "Add your pet" screen (Figma "03 · Add a pet").
+ * Stateless "Add your pet" screen, on two pages: the pet (Figma "03 · Add a pet"), then its
+ * optional details (Figma "03c").
  *
- * The form scrolls, and the footer stays pinned at the bottom: "Save & continue" saves the pet (if
- * the form was started) and ends the step, "+" saves it and clears the form for another pet. "Skip"
- * is always shown, so users without a pet are never blocked.
+ * The form scrolls, and the footer stays pinned at the bottom. On the first page, "Save & continue"
+ * goes on to the details (or ends the step if nothing was typed); on the details page, "Save pet"
+ * saves it and ends the step. "+" saves the pet and clears the form for another one. "Skip" stays
+ * on the first page, so users without a pet are never blocked.
  */
 @Composable
 fun AddPetsContent(
@@ -120,13 +127,18 @@ fun AddPetsContent(
     onSpeciesSelect: (Species) -> Unit,
     onPhotoChange: (String?) -> Unit,
     onDescriptionChange: (String) -> Unit,
-    onAgeChange: (String) -> Unit,
     onBehaviorToggle: (Behavior) -> Unit,
     onSaveAndContinueClick: () -> Unit,
     onAddAnotherClick: () -> Unit,
     isOnboarding: Boolean = true,
     onPhotoError: () -> Unit = {},
+    onBreedSelect: (String) -> Unit = {},
+    onBirthYearChange: (Int?) -> Unit = {},
+    onDetailsChange: (PetDetailsInput) -> Unit = {},
+    onBackToBasicsClick: () -> Unit = {},
+    onSavePetClick: () -> Unit = {},
 ) {
+  val onDetailsPage = state.step == AddPetsStep.DETAILS
   Box(
       Modifier.fillMaxSize()
           .background(SpottedTheme.colors.screenBackground)
@@ -146,70 +158,46 @@ fun AddPetsContent(
           verticalArrangement = Arrangement.spacedBy(12.dp),
           modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
       ) {
-        AddPetsHeader(isSaving = state.isSaving, isOnboarding, onBackClick, onSkipClick)
-        FormCard {
-          SectionLabel(R.string.add_pets_name_section)
-          FormField(
-              value = state.name,
-              onValueChange = onNameChange,
-              placeholder = stringResource(R.string.add_pets_name_placeholder),
-              testTag = AddPetsScreenTestTags.NAME_INPUT,
-              maxLength = Pet.MAX_NAME_LENGTH,
-          )
-          SectionLabel(R.string.add_pets_animal_section)
-          ChipFlow {
-            Species.entries.forEach { species ->
-              FormChip(
-                  text = stringResource(species.labelRes()),
-                  selected = state.species == species,
-                  role = Role.RadioButton,
-                  testTag = AddPetsScreenTestTags.speciesChip(species),
-                  onClick = { onSpeciesSelect(species) },
-              )
-            }
-          }
-        }
-        FormCard {
-          SectionLabel(R.string.add_pets_photo_section)
-          PetPhotoPicker(
-              photoUri = state.photoUri,
-              onPhotoSelected = onPhotoChange,
-              onPhotoError = onPhotoError,
+        if (onDetailsPage) {
+          AddPetsHeader(
+              title = stringResource(state.species.detailsTitle()),
+              subtitle = stringResource(R.string.add_pets_details_subtitle),
+              showSkip = false,
               isSaving = state.isSaving,
+              onBackClick = onBackToBasicsClick,
+              onSkipClick = onSkipClick,
           )
-        }
-        // The details card is tighter than the others in the Figma
-        FormCard(spacing = 8.dp) {
-          SectionLabel(R.string.add_pets_description_section)
-          FormField(
-              value = state.description,
-              onValueChange = onDescriptionChange,
-              placeholder = stringResource(R.string.add_pets_description_placeholder),
-              testTag = AddPetsScreenTestTags.DESCRIPTION_INPUT,
-              singleLine = false,
-              minHeight = 52.dp,
-              maxLength = Pet.MAX_NOTE_LENGTH,
+          PetDetailsSection(
+              species = state.species,
+              breedId = state.breedId,
+              typedBreed = state.breed,
+              birthYear = state.birthYear,
+              birthYearError = state.birthYearError?.resolve(),
+              details = state.details,
+              onBreedSelect = { id, _ -> onBreedSelect(id) },
+              onBirthYearChange = onBirthYearChange,
+              onDetailsChange = onDetailsChange,
+              testTagPrefix = AddPetsScreenTestTags.DETAILS_TAG_PREFIX,
           )
-          SectionLabel(R.string.add_pets_age_section)
-          FormField(
-              value = state.age,
-              onValueChange = onAgeChange,
-              placeholder = stringResource(R.string.add_pets_age_placeholder),
-              testTag = AddPetsScreenTestTags.AGE_INPUT,
-              width = 150.dp,
+        } else {
+          AddPetsHeader(
+              title = stringResource(R.string.add_pets_screen_title),
+              subtitle =
+                  if (isOnboarding) stringResource(R.string.add_pets_onboarding_step) else null,
+              showSkip = isOnboarding,
+              isSaving = state.isSaving,
+              onBackClick = onBackClick,
+              onSkipClick = onSkipClick,
           )
-          SectionLabel(R.string.add_pets_characteristics_section)
-          ChipFlow {
-            Behavior.entries.forEach { behavior ->
-              FormChip(
-                  text = stringResource(behavior.labelRes()),
-                  selected = behavior in state.behaviors,
-                  role = Role.Checkbox,
-                  testTag = AddPetsScreenTestTags.behaviorChip(behavior),
-                  onClick = { onBehaviorToggle(behavior) },
-              )
-            }
-          }
+          BasicsPage(
+              state,
+              onNameChange,
+              onSpeciesSelect,
+              onPhotoChange,
+              onPhotoError,
+              onDescriptionChange,
+              onBehaviorToggle,
+          )
         }
       }
       // Above the buttons, outside the scroll, so the result of a tap is always visible
@@ -234,19 +222,116 @@ fun AddPetsContent(
                     .testTag(AddPetsScreenTestTags.ERROR_MESSAGE),
         )
       }
-      AddPetsFooter(state, onSaveAndContinueClick, onAddAnotherClick)
+      if (onDetailsPage) {
+        AddPetsFooter(
+            state,
+            onSavePetClick,
+            onAddAnotherClick,
+            primaryEnabled = state.canFinish,
+            primaryText = R.string.add_pets_save_pet,
+            primaryTestTag = AddPetsScreenTestTags.SAVE_PET_BUTTON,
+        )
+      } else {
+        AddPetsFooter(
+            state,
+            onSaveAndContinueClick,
+            onAddAnotherClick,
+            primaryEnabled = state.canContinue,
+        )
+      }
+    }
+  }
+}
+
+/** Title of the details page, e.g. "About your cat". */
+@StringRes
+private fun Species?.detailsTitle(): Int =
+    when (this) {
+      Species.DOG -> R.string.add_pets_details_title_dog
+      Species.CAT -> R.string.add_pets_details_title_cat
+      Species.OTHER,
+      null -> R.string.add_pets_details_title_other
+    }
+
+/** The first page: name, animal, photo, description and characteristics. */
+@Composable
+private fun BasicsPage(
+    state: AddPetsUiState,
+    onNameChange: (String) -> Unit,
+    onSpeciesSelect: (Species) -> Unit,
+    onPhotoChange: (String?) -> Unit,
+    onPhotoError: () -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onBehaviorToggle: (Behavior) -> Unit,
+) {
+  FormCard {
+    SectionLabel(R.string.add_pets_name_section)
+    FormField(
+        value = state.name,
+        onValueChange = onNameChange,
+        placeholder = stringResource(R.string.add_pets_name_placeholder),
+        testTag = AddPetsScreenTestTags.NAME_INPUT,
+        maxLength = Pet.MAX_NAME_LENGTH,
+    )
+    SectionLabel(R.string.add_pets_animal_section)
+    ChipFlow {
+      Species.entries.forEach { species ->
+        FormChip(
+            text = stringResource(species.labelRes()),
+            selected = state.species == species,
+            role = Role.RadioButton,
+            testTag = AddPetsScreenTestTags.speciesChip(species),
+            onClick = { onSpeciesSelect(species) },
+        )
+      }
+    }
+  }
+  FormCard {
+    SectionLabel(R.string.add_pets_photo_section)
+    PetPhotoPicker(
+        photoUri = state.photoUri,
+        onPhotoSelected = onPhotoChange,
+        onPhotoError = onPhotoError,
+        isSaving = state.isSaving,
+    )
+  }
+  // The details card is tighter than the others in the Figma
+  FormCard(spacing = 8.dp) {
+    SectionLabel(R.string.add_pets_description_section)
+    FormField(
+        value = state.description,
+        onValueChange = onDescriptionChange,
+        placeholder = stringResource(R.string.add_pets_description_placeholder),
+        testTag = AddPetsScreenTestTags.DESCRIPTION_INPUT,
+        singleLine = false,
+        minHeight = 52.dp,
+        maxLength = Pet.MAX_NOTE_LENGTH,
+    )
+    SectionLabel(R.string.add_pets_characteristics_section)
+    ChipFlow {
+      Behavior.entries.forEach { behavior ->
+        FormChip(
+            text = stringResource(behavior.labelRes()),
+            selected = behavior in state.behaviors,
+            role = Role.Checkbox,
+            testTag = AddPetsScreenTestTags.behaviorChip(behavior),
+            onClick = { onBehaviorToggle(behavior) },
+        )
+      }
     }
   }
 }
 
 /**
- * Back, title and, during onboarding ([isOnboarding]), the step and "Skip". Opened from Home, Back
- * is enough to leave without adding a pet.
+ * Back, [title], the [subtitle] if any, and "Skip" when [showSkip] (during onboarding, on the first
+ * page). Opened from Home, Back is enough to leave without adding a pet.
  */
 @Composable
 private fun AddPetsHeader(
+    title: String,
+    subtitle: String?,
+    showSkip: Boolean,
     isSaving: Boolean,
-    isOnboarding: Boolean,
     onBackClick: () -> Unit,
     onSkipClick: () -> Unit,
 ) {
@@ -257,18 +342,10 @@ private fun AddPetsHeader(
   ) {
     SpottedBackButton(onClick = onBackClick, testTag = AddPetsScreenTestTags.BACK_BUTTON)
     Column(Modifier.weight(1f)) {
-      Text(
-          stringResource(R.string.add_pets_screen_title),
-          style = jakarta(23, 31f, 800, SpottedTheme.colors.ink),
-      )
-      if (isOnboarding) {
-        Text(
-            stringResource(R.string.add_pets_onboarding_step),
-            style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
-        )
-      }
+      Text(title, style = jakarta(23, 31f, 800, SpottedTheme.colors.ink))
+      subtitle?.let { Text(it, style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary)) }
     }
-    if (isOnboarding) {
+    if (showSkip) {
       Text(
           stringResource(R.string.add_pets_skip),
           style = jakarta(14, 18f, 700, SpottedTheme.colors.blue),
@@ -426,11 +503,18 @@ private fun FormTextField(
   )
 }
 
+/**
+ * The main button ([primaryText], "Save & continue" by default), enabled by [primaryEnabled], and
+ * "+" for another pet.
+ */
 @Composable
 private fun AddPetsFooter(
     state: AddPetsUiState,
-    onSaveAndContinueClick: () -> Unit,
+    onPrimaryClick: () -> Unit,
     onAddAnotherClick: () -> Unit,
+    primaryEnabled: Boolean,
+    @StringRes primaryText: Int = R.string.add_pets_save_and_continue,
+    primaryTestTag: String = AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON,
 ) {
   Row(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -438,8 +522,8 @@ private fun AddPetsFooter(
       modifier = Modifier.fillMaxWidth(),
   ) {
     Button(
-        onClick = onSaveAndContinueClick,
-        enabled = state.canFinish,
+        onClick = onPrimaryClick,
+        enabled = primaryEnabled,
         shape = RoundedCornerShape(14.dp),
         colors =
             ButtonDefaults.buttonColors(
@@ -448,10 +532,7 @@ private fun AddPetsFooter(
                 disabledContainerColor = SpottedTheme.colors.blue.copy(alpha = 0.4f),
                 disabledContentColor = SpottedTheme.colors.onAccent,
             ),
-        modifier =
-            Modifier.weight(1f)
-                .height(52.dp)
-                .testTag(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON),
+        modifier = Modifier.weight(1f).height(52.dp).testTag(primaryTestTag),
     ) {
       if (state.isSaving) {
         CircularProgressIndicator(
@@ -461,7 +542,7 @@ private fun AddPetsFooter(
         )
       } else {
         Text(
-            stringResource(R.string.add_pets_save_and_continue),
+            stringResource(primaryText),
             style = jakarta(15, 20f, 700, SpottedTheme.colors.onAccent),
         )
       }
@@ -517,6 +598,8 @@ fun AddPetsScreen(
       currentOnDone()
     }
   }
+  // The system Back on the details page goes back to the first page, like the top Back button
+  BackHandler(enabled = state.step == AddPetsStep.DETAILS, onBack = viewModel::backToBasics)
 
   AddPetsContent(
       state = state,
@@ -527,10 +610,14 @@ fun AddPetsScreen(
       onSpeciesSelect = viewModel::onSpeciesChanged,
       onPhotoChange = viewModel::onPhotoChanged,
       onDescriptionChange = viewModel::onDescriptionChanged,
-      onAgeChange = viewModel::onAgeChanged,
       onBehaviorToggle = viewModel::onBehaviorToggled,
-      onSaveAndContinueClick = viewModel::finish,
+      onSaveAndContinueClick = viewModel::continueToDetails,
       onAddAnotherClick = viewModel::savePet,
       onPhotoError = viewModel::onPhotoPickerError,
+      onBreedSelect = viewModel::onBreedIdChanged,
+      onBirthYearChange = viewModel::onBirthYearChanged,
+      onDetailsChange = viewModel::onDetailsChanged,
+      onBackToBasicsClick = viewModel::backToBasics,
+      onSavePetClick = viewModel::finish,
   )
 }
