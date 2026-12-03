@@ -3,6 +3,7 @@
 package com.android.spotted.ui.sighting
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -218,7 +219,7 @@ class ReportSightingContentTest {
     composeTestRule.setContent { ReportSightingContent(state = state) }
 
     composeTestRule.onNodeWithText("Looks like a cat · you can correct this").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Retake").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Gallery").assertIsDisplayed()
   }
 
   @Test
@@ -631,6 +632,109 @@ class ReportSightingContentTest {
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.BACK_HOME).performClick()
 
     assertTrue(submittedCalled)
+  }
+
+  @Test
+  fun withACamera_offersBothTheCameraAndTheGallery() {
+    composeTestRule.setContent {
+      ReportSightingContent(state = ReportSightingUiState(), canTakePhoto = true)
+    }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.TAKE_PHOTO_BUTTON)
+        .assertIsDisplayed()
+        .assertTextEquals("Take a photo")
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.PHOTO_BUTTON)
+        .assertIsDisplayed()
+        .assertTextEquals("Gallery")
+  }
+
+  @Test
+  fun withoutACamera_onlyTheGalleryIsOffered_andStillWorks() {
+    val selectedUri = Uri.parse("content://photos/sighting")
+    var actualUri: Uri? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides registryOwner { selectedUri }
+      ) {
+        ReportSightingContent(
+            state = ReportSightingUiState(),
+            onPhotoSelected = { actualUri = it },
+            canTakePhoto = false,
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.TAKE_PHOTO_BUTTON)
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.PHOTO_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(selectedUri, actualUri)
+  }
+
+  @Test
+  fun cameraThatCannotOpen_isReportedToTheScreen() {
+    var cameraUnavailable = false
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              registryOwner { throw ActivityNotFoundException() }
+      ) {
+        ReportSightingContent(
+            state = ReportSightingUiState(),
+            onCameraUnavailable = { cameraUnavailable = true },
+            canTakePhoto = true,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.TAKE_PHOTO_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertTrue(cameraUnavailable)
+  }
+
+  @Test
+  fun cameraUnavailable_showsTheMessage_andKeepsTheGallery() {
+    composeTestRule.setContent {
+      ReportSightingContent(state = ReportSightingUiState(cameraUnavailable = true))
+    }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE)
+        .assertIsDisplayed()
+        .assertTextEquals("Unable to open the camera. Choose a photo from your gallery instead.")
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.PHOTO_BUTTON).assertIsEnabled()
+  }
+
+  @Test
+  fun cameraAvailable_showsNoMessage() {
+    composeTestRule.setContent { ReportSightingContent(state = ReportSightingUiState()) }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE)
+        .assertDoesNotExist()
+  }
+
+  /** Answers every launched picker with [result], instead of opening a system app. */
+  private fun registryOwner(result: () -> Any?): ActivityResultRegistryOwner {
+    val registry =
+        object : ActivityResultRegistry() {
+          override fun <I, O> onLaunch(
+              requestCode: Int,
+              contract: ActivityResultContract<I, O>,
+              input: I,
+              options: ActivityOptionsCompat?,
+          ) {
+            @Suppress("UNCHECKED_CAST") dispatchResult(requestCode, result() as O)
+          }
+        }
+    return object : ActivityResultRegistryOwner {
+      override val activityResultRegistry: ActivityResultRegistry = registry
+    }
   }
 
   private fun grantLocationPermission() {
