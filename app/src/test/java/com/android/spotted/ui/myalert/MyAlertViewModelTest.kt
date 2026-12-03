@@ -8,6 +8,7 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
@@ -683,10 +684,10 @@ class MyAlertViewModelTest {
     val gate = CompletableDeferred<Unit>()
     var closeCalls = 0
 
-    override suspend fun closeAlert(alertId: String): Result<Unit> {
+    override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
       closeCalls++
       gate.await()
-      return delegate.closeAlert(alertId)
+      return delegate.closeAlert(alertId, found)
     }
   }
 

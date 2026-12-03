@@ -8,12 +8,40 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundCondition
+import com.android.spotted.model.alert.FoundDetails
+import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 
 internal data class LocationDto(val latitude: Double = 0.0, val longitude: Double = 0.0) {
   fun toDomain() = Location(latitude = latitude, longitude = longitude)
 }
+
+/** [FoundDetails] as stored in the `found` map of a closed alert. */
+internal data class FoundDto(
+    val location: LocationDto? = null,
+    val how: String? = null,
+    val condition: String? = null,
+    val distanceKm: Double? = null,
+) {
+  /** A missing or unknown (newer app) how or condition reads as UNKNOWN. */
+  fun toDomain() =
+      FoundDetails(
+          location = location?.toDomain(),
+          how = how.toEnumOr(FoundHow.entries, FoundHow.UNKNOWN),
+          condition = condition.toEnumOr(FoundCondition.entries, FoundCondition.UNKNOWN),
+          distanceKm = distanceKm,
+      )
+}
+
+internal fun FoundDetails.toDto() =
+    FoundDto(
+        location = location?.toDto(),
+        how = how.name,
+        condition = condition.name,
+        distanceKm = distanceKm,
+    )
 
 internal data class AlertDto(
     val id: String = "",
@@ -34,12 +62,15 @@ internal data class AlertDto(
     val petBirthYear: Int? = null,
     val petSex: String? = null,
     val petSize: String? = null,
+    val lostLocation: LocationDto? = null,
+    /** Only on a closed alert: the Firestore rules refuse it on an open one. */
+    val found: FoundDto? = null,
 ) {
   /**
-   * Returns null when a required value (status, species) is invalid. The loss cause and environment
-   * and the pet's sex and size are optional: missing (alerts from before they existed) or unknown
-   * (a value added by a newer version of the app) reads as UNKNOWN. Losing a detail is better than
-   * hiding the alert.
+   * Returns null when a required value (status, species) is invalid. The loss cause and
+   * environment, the pet's sex and size and how it was found are optional: missing (alerts from
+   * before they existed) or unknown (a value added by a newer version of the app) reads as UNKNOWN.
+   * Losing a detail is better than hiding the alert.
    */
   fun toDomain(): Alert? {
     val alertStatus = runCatching { AlertStatus.valueOf(status) }.getOrNull() ?: return null
@@ -67,6 +98,12 @@ internal data class AlertDto(
         petBirthYear = petBirthYear,
         petSex = petSex.toEnumOr(Sex.entries, Sex.UNKNOWN),
         petSize = petSize.toEnumOr(PetSize.entries, PetSize.UNKNOWN),
+        // Older alerts don't have it: the last known place is still where the pet got lost until
+        // a sighting moves it
+        lostLocation =
+            lostLocation?.toDomain()
+                ?: lastKnownLocation.toDomain().takeIf { lastSeenAtMillis == null },
+        found = found?.toDomain() ?: FoundDetails(),
     )
   }
 }
@@ -97,4 +134,6 @@ internal fun Alert.toDto() =
         petBirthYear = petBirthYear,
         petSex = petSex.name,
         petSize = petSize.name,
+        lostLocation = lostLocation?.toDto(),
+        found = found.toDto().takeIf { status == AlertStatus.CLOSED },
     )

@@ -1230,6 +1230,88 @@ describe("Firestore alert access rules", () => {
     await assertSucceeds(updateDoc(alert, closing));
   });
 
+  // Where the pet got lost (#469): sightings move lastKnownLocation, never this
+  const lostPlace = { latitude: 46.5, longitude: 6.6 };
+
+  it("lost place: an alert is published where its pet got lost", async () => {
+    await assertSucceeds(publish("alert-lost", "pet-lost", { lostLocation: lostPlace }));
+    await assertFails(
+      publish("alert-lost-far", "pet-lost-far", { lostLocation: { latitude: 47, longitude: 7 } }),
+    );
+  });
+
+  it("lost place: the owner can't move it after publishing", async () => {
+    await seedAlert({ lostLocation: lostPlace });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { lostLocation: { latitude: 47, longitude: 7 } }));
+  });
+
+  // How the pet was found (#469): written by the owner in the update that closes the alert
+  const FOUND_HOWS = [
+    "CAME_HOME_ALONE", "APP_SIGHTING", "TAG_SCAN", "NEIGHBOUR_OR_POSTER", "SHELTER_OR_VET",
+    "OTHER", "UNKNOWN",
+  ];
+  const found = (overrides = {}) => ({
+    location: { latitude: 46.52, longitude: 6.63 },
+    how: "APP_SIGHTING",
+    condition: "FINE",
+    distanceKm: 2.4,
+    ...overrides,
+  });
+
+  /** Seeds a new open alert-1, then its owner closes it with [foundData]. */
+  async function closeWith(foundData) {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    return updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: foundData });
+  }
+
+  it("found: the owner can close with every allowed how and condition", async () => {
+    for (const how of FOUND_HOWS) {
+      await assertSucceeds(closeWith(found({ how })));
+    }
+    for (const condition of ["FINE", "INJURED", "UNKNOWN"]) {
+      await assertSucceeds(closeWith(found({ condition })));
+    }
+  });
+
+  it("found: a skipped form (no place, all unknown) still closes the alert", async () => {
+    await assertSucceeds(
+      closeWith({ location: null, how: "UNKNOWN", condition: "UNKNOWN", distanceKm: null }),
+    );
+  });
+
+  it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
+    for (const distanceKm of [0, 20040]) {
+      await assertSucceeds(closeWith(found({ distanceKm })));
+    }
+  });
+
+  it("found: unknown values, a bad place or an impossible distance are denied", async () => {
+    for (const overrides of [
+      { how: "BY_MAGIC" },
+      { how: "app_sighting" },
+      { how: null },
+      { condition: "SICK" },
+      { location: { latitude: 91, longitude: 6.6 } },
+      { distanceKm: -0.1 },
+      { distanceKm: 20040.1 },
+      { distanceKm: "2.4" },
+      { extra: true },
+    ]) {
+      await assertFails(closeWith(found(overrides)));
+    }
+  });
+
+  it("found: an open alert can't say how its pet was found", async () => {
+    // Neither when it is published, nor in an update that doesn't close it
+    await assertFails(publish("alert-found-open", "pet-found-open", { found: found() }));
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
   it("lock: the pet's owner can read a missing lock and create one", async () => {
     await seedPet("pet-1", "owner-1");
