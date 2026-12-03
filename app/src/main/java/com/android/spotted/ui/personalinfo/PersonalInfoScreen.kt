@@ -391,6 +391,7 @@ private fun HomeLocationCard(
         location = state.homeLocation,
         radiusKm = state.alertRadiusKm,
         onLocationChange = onHomeLocationChange,
+        title = stringResource(R.string.personal_info_map_title),
         modifier = Modifier.fillMaxWidth().height(MapPickerHeight),
         hint = stringResource(R.string.personal_info_map_hint),
         radiusLabel = { alertsWithinKm.format(it) },

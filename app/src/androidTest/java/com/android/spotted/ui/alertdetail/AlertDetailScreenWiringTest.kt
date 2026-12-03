@@ -23,6 +23,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.buildAlertLink
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.User
@@ -260,7 +261,8 @@ class AlertDetailScreenWiringTest {
         Result.success(listOf(alert).filter { it.ownerId == ownerId })
 
     // Not used in this test
-    override suspend fun closeAlert(alertId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> =
+        Result.success(Unit)
 
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         Result.success(false)
