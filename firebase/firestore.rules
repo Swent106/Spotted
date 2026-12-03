@@ -237,11 +237,10 @@ service cloud.firestore {
       }
 
       // Where, how and in what condition the pet was found (FoundDto on the Android side). Every
-      // part is optional. The distance is computed by the app: the rules can't redo the maths, so
-      // they only refuse what is impossible on Earth (half its circumference at most).
+      // part is optional. Distance and duration are computed by the app.
       function validFound(f) {
         return f is map
-          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm'])
+          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm', 'durationMillis'])
           && (f.get('location', null) == null || validLocation(f.location))
           && (!('how' in f) || f.how in [
                 'CAME_HOME_ALONE', 'APP_SIGHTING', 'TAG_SCAN', 'NEIGHBOUR_OR_POSTER',
@@ -249,7 +248,9 @@ service cloud.firestore {
           && (!('condition' in f) || f.condition in ['FINE', 'INJURED', 'UNKNOWN'])
           && (f.get('distanceKm', null) == null
               || (f.distanceKm is number && f.distanceKm >= 0
-                  && f.distanceKm <= maxFoundDistanceKm()));
+                  && f.distanceKm <= maxFoundDistanceKm()))
+          && (f.get('durationMillis', null) == null
+              || (f.durationMillis is int && f.durationMillis >= 0));
       }
 
       // Full schema of an alert document (matches AlertDto on the Android side)

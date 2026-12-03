@@ -148,6 +148,7 @@ class AlertDtoTest {
           how = FoundHow.APP_SIGHTING,
           condition = FoundCondition.INJURED,
           distanceKm = 2.4,
+          durationMillis = 3_600_000L,
       )
   private val closed =
       alert.copy(status = AlertStatus.CLOSED, closedAtMillis = 2_000L, found = found)
@@ -168,7 +169,7 @@ class AlertDtoTest {
     // The rules refuse it on an open alert, so publishing would fail
     assertNull(alert.toDto().found)
     assertEquals(
-        FoundDto(LocationDto(46.52, 6.63), "APP_SIGHTING", "INJURED", 2.4),
+        FoundDto(LocationDto(46.52, 6.63), "APP_SIGHTING", "INJURED", 2.4, 3_600_000L),
         closed.toDto().found,
     )
   }
