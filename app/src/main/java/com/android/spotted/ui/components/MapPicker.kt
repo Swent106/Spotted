@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,6 +72,8 @@ object MapPickerTestTags {
   const val RADIUS_LABEL = "mapPicker_radiusLabel"
   /** The map opened in full screen from the preview. */
   const val FULL_SCREEN = "mapPicker_fullScreen"
+  const val FULL_SCREEN_TITLE = "mapPicker_fullScreenTitle"
+  const val FULL_SCREEN_HINT = "mapPicker_fullScreenHint"
   const val DONE = "mapPicker_done"
 }
 
@@ -175,8 +178,16 @@ private fun FullScreenMap(
               .background(colors.surface)
               .padding(horizontal = 16.dp, vertical = 8.dp)
       ) {
-        Text(title, style = jakarta(17, 22f, FontWeight.ExtraBold, colors.ink))
-        Text(hint, style = jakarta(12, 16f, FontWeight.Medium, colors.textSecondary))
+        Text(
+            title,
+            style = jakarta(17, 22f, FontWeight.ExtraBold, colors.ink),
+            modifier = Modifier.testTag(MapPickerTestTags.FULL_SCREEN_TITLE),
+        )
+        Text(
+            hint,
+            style = jakarta(12, 16f, FontWeight.Medium, colors.textSecondary),
+            modifier = Modifier.testTag(MapPickerTestTags.FULL_SCREEN_HINT),
+        )
       }
       Column(
           verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -218,7 +229,8 @@ private fun PinMap(
   val context = LocalContext.current
   val currentOnTap by rememberUpdatedState(onTap)
   val mapView = remember {
-    createMapView(context, if (onTap == null) null else { tapped -> currentOnTap?.invoke(tapped) })
+    if (onTap == null) createPreviewMapView(context)
+    else createMapView(context) { tapped -> currentOnTap?.invoke(tapped) }
   }
   DisposableEffect(mapView) {
     mapView.onResume()
@@ -227,10 +239,11 @@ private fun PinMap(
       mapView.onDetach()
     }
   }
-  // Keep the pin and the whole circle in view when the location or the radius changes, but not
-  // on other recompositions, so the user's panning is not undone.
+  // The preview follows the location and the radius, so the pin and the whole circle stay in
+  // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
+  // the user's zoom and panning.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
-  LaunchedEffect(center, zoom) {
+  LaunchedEffect(if (onTap == null) center else null, zoom) {
     mapView.controller.setZoom(zoom.toDouble())
     mapView.controller.setCenter(center)
   }
@@ -242,6 +255,11 @@ private fun PinMap(
       update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
   )
 }
+
+/** A map that ignores touches: the preview's tap is handled by the Compose box above it. */
+@SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
+private fun createPreviewMapView(context: Context): MapView =
+    createMapView(context).apply { setOnTouchListener { _, _ -> true } }
 
 /** The hint or the radius in a small pill over the map. */
 @Composable
