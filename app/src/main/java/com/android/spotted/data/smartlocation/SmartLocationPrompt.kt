@@ -90,6 +90,10 @@ fun smartLocationPrompt(
           "the closest edge of the place"
   )
   places.forEachIndexed { index, place -> appendLine("$index. ${placeLine(place)}") }
+  appendLine(
+      "If a spot of the area isn't covered, call $PLACES_NEAR_TOOL with a point inside the area to " +
+          "see the places around it: their numbers continue this list."
+  )
 
   appendLine()
   appendLine(
@@ -117,13 +121,17 @@ private fun sightingLine(sighting: Sighting, nowMillis: Long): String {
   return details.joinToString("; ")
 }
 
-private fun placeLine(place: Place): String {
+/** One place as the prompt lists it: "busy road \"Route Cantonale\", 19 m SE". */
+internal fun placeLine(place: Place): String {
   val name = place.name?.let { "\"$it\"" } ?: "(no name)"
   val where =
       if (place.direction == OverpassParser.HERE) "the centre is inside it"
       else "${place.distanceMeters} m ${place.direction}"
   return "${words(place.kind.name)} $name, $where"
 }
+
+/** The tool Gemini calls to see the places around another point (see [SmartLocationModel]). */
+const val PLACES_NEAR_TOOL = "placesNear"
 
 /** "FEARFUL_OF_STRANGERS" -> "fearful of strangers". */
 private fun words(enumName: String): String = enumName.lowercase().replace('_', ' ')
