@@ -350,11 +350,14 @@ fun ReportSightingContent(
         ) {
           Box(modifier = Modifier.size(44.dp).clip(CircleShape)) {
             // The species' illustration (#546), covered by the photo once loaded
-            DefaultAvatar(alert.species.avatarKind(), Modifier.matchParentSize())
-            if (alert.photoUrl != null) {
+            DefaultAvatar(
+                (state.selectedSpecies ?: state.detectedSpecies).avatarKind(),
+                Modifier.matchParentSize(),
+            )
+            if (state.photoUri != null) {
               AsyncImage(
-                  model = alert.photoUrl,
-                  contentDescription = alert.petName,
+                  model = state.photoUri,
+                  contentDescription = "No matching alert",
                   contentScale = ContentScale.Crop,
                   modifier = Modifier.matchParentSize(),
               )
