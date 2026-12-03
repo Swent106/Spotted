@@ -134,26 +134,25 @@ fun ReportSightingContent(
             modifier = Modifier.fillMaxSize(),
         )
       } else {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-          Text(
-              "[ PHOTO OF THE ANIMAL ]",
-              style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
-          )
-          if (state.cameraUnavailable) {
-            Text(
-                stringResource(R.string.photo_camera_unavailable),
-                style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft, TextAlign.Center),
-                modifier =
-                    Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                        .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                        .testTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE),
-            )
-          }
-        }
+        Text(
+            "[ PHOTO OF THE ANIMAL ]",
+            style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
+        )
+      }
+
+      // Under the camera button, with or without a photo: a failed retake must be seen too. The
+      // bottom of the area is left to the species tag and the photo warnings.
+      if (state.cameraUnavailable) {
+        Text(
+            stringResource(R.string.photo_camera_unavailable),
+            style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft, TextAlign.Center),
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .padding(start = 16.dp, top = 72.dp, end = 16.dp)
+                    .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE),
+        )
       }
 
       // Back to the previous screen, over the photo as in Alert detail

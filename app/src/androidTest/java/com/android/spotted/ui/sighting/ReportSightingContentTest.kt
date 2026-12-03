@@ -711,6 +711,25 @@ class ReportSightingContentTest {
   }
 
   @Test
+  fun cameraUnavailable_withAPhoto_stillShowsTheMessage() {
+    // A retake that fails: the photo stays, and the message must still be seen
+    composeTestRule.setContent {
+      ReportSightingContent(
+          state =
+              ReportSightingUiState(
+                  photoUri = "content://media/photo.jpg",
+                  cameraUnavailable = true,
+              )
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE)
+        .assertIsDisplayed()
+        .assertTextEquals("Unable to open the camera. Choose a photo from your gallery instead.")
+  }
+
+  @Test
   fun cameraAvailable_showsNoMessage() {
     composeTestRule.setContent { ReportSightingContent(state = ReportSightingUiState()) }
 
