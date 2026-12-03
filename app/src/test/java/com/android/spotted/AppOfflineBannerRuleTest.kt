@@ -9,7 +9,7 @@ import org.junit.Test
 class AppOfflineBannerRuleTest {
 
   @Test
-  fun offline_onAScreenWithoutItsOwnBanner_shows() {
+  fun offline_onAScreenAfterSignIn_shows() {
     assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.MAP))
     assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.PROFILE))
     assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.ALERT_DETAIL))
@@ -21,10 +21,10 @@ class AppOfflineBannerRuleTest {
   }
 
   @Test
-  fun offline_onHomeAndReportSighting_doesNotShow_theyHaveTheirOwnBanner() {
-    assertFalse(showsAppOfflineBanner(isOnline = false, route = Route.HOME))
-    assertFalse(showsAppOfflineBanner(isOnline = false, route = Route.REPORT_SIGHTING))
-    assertFalse(showsAppOfflineBanner(isOnline = false, route = Route.NEW_SIGHTING))
+  fun offline_onHomeAndReportSighting_shows_itIsTheOnlyOfflineBanner() {
+    assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.HOME))
+    assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.REPORT_SIGHTING))
+    assertTrue(showsAppOfflineBanner(isOnline = false, route = Route.NEW_SIGHTING))
   }
 
   @Test

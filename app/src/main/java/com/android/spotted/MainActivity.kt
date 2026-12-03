@@ -281,26 +281,17 @@ private fun AppNavHost(navController: NavHostController, modifier: Modifier) {
   }
 }
 
-/**
- * Screens that already show their own offline banner (#434): Home warns that its alerts are the
- * saved ones and offers Retry, Report sighting that the sighting is kept on the phone. The app-wide
- * banner is hidden there, so the user never sees two.
- */
-private val ROUTES_WITH_OWN_OFFLINE_BANNER =
-    setOf(Route.HOME, Route.REPORT_SIGHTING, Route.NEW_SIGHTING)
-
 /** Sign in and onboarding: there is no saved data to show yet, so no "showing saved data". */
 private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Route.ADD_PETS)
 
 /**
  * Whether the app-wide offline banner shows on the screen at [route]: only offline, never before
- * the first screen is open, and never where the screen has its own banner or no saved data.
+ * the first screen is open, and never before sign-in is done. It is the only "You're offline" in
+ * the app and follows the connection live: Home and Report sighting keep their own notes (saved
+ * alerts with Retry, sighting kept on the phone), without saying it again.
  */
 fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
-    !isOnline &&
-        route != null &&
-        route !in ROUTES_WITH_OWN_OFFLINE_BANNER &&
-        route !in ROUTES_BEFORE_SIGN_IN
+    !isOnline && route != null && route !in ROUTES_BEFORE_SIGN_IN
 
 /**
  * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],

@@ -5,9 +5,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
@@ -18,6 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import com.android.spotted.ui.components.OfflineBannerTestTags
 import com.android.spotted.ui.home.HomeScreenContent
 import com.android.spotted.ui.home.HomeScreenTestTags
+import com.android.spotted.ui.home.HomeScreenTexts
 import com.android.spotted.ui.home.HomeUiState
 import com.android.spotted.ui.sighting.ReportSightingContent
 import com.android.spotted.ui.sighting.ReportSightingScreenTestTags
@@ -28,9 +31,8 @@ import org.junit.Test
 
 /**
  * Checks [WithAppOfflineBanner] over the app's screens: it shows offline, hides when the connection
- * is back, and is never drawn twice on Home and Report sighting, which have their own offline
- * banner. The connection is a plain flag here: how [com.android.spotted.ui.MainViewModel] gets it
- * from the network monitor is checked by MainViewModelTest.
+ * is back, also while staying on Home and Report sighting, and is the only "You're offline" there.
+ * The connection is a plain flag here; [SpottedAppOfflineBannerTest] checks the real app wiring.
  */
 class AppOfflineBannerTest {
 
@@ -88,35 +90,56 @@ class AppOfflineBannerTest {
     appBanner().assertIsDisplayed()
   }
 
+  /** "You're offline" is said once on screen: by the shared banner, not by the screen too. */
+  private fun assertOfflineSaidOnce() {
+    composeTestRule
+        .onAllNodesWithText("You're offline", substring = true, ignoreCase = true)
+        .assertCountEquals(1)
+  }
+
   @Test
-  fun offline_onHome_showsOnlyHomesOwnBanner() {
+  fun offline_onHome_showsTheSharedBannerOnce_andHomesSavedAlertsNote() {
     isOnline = false
     setApp(Route.HOME)
 
+    appBanner().assertIsDisplayed()
+    assertOfflineSaidOnce()
     composeTestRule
         .onNodeWithTag(HomeScreenTestTags.BODY)
         .performScrollToNode(hasTestTag(HomeScreenTestTags.OFFLINE_BANNER))
     composeTestRule.onNodeWithTag(HomeScreenTestTags.OFFLINE_BANNER).assertIsDisplayed()
-    appBanner().assertDoesNotExist()
+    composeTestRule.onNodeWithText(HomeScreenTexts.OFFLINE_ALERTS).assertIsDisplayed()
   }
 
   @Test
-  fun offline_onReportSighting_showsOnlyItsOwnBanner() {
+  fun offline_onReportSighting_showsTheSharedBannerOnce_andTheSavedOnYourPhoneNote() {
     isOnline = false
     setApp(Route.NEW_SIGHTING)
 
+    appBanner().assertIsDisplayed()
+    assertOfflineSaidOnce()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.OFFLINE_BANNER).assertExists()
-    appBanner().assertDoesNotExist()
+    composeTestRule.onNodeWithText("Saved on your phone", substring = true).assertExists()
   }
 
   @Test
-  fun offline_leavingHomeForAnotherScreen_showsTheBanner() {
-    isOnline = false
-    setApp(Route.HOME)
+  fun stayingOnHome_theBannerFollowsGoingOfflineThenOnline() {
+    assertFollowsTheConnection(Route.HOME)
+  }
+
+  @Test
+  fun stayingOnReportSighting_theBannerFollowsGoingOfflineThenOnline() {
+    assertFollowsTheConnection(Route.NEW_SIGHTING)
+  }
+
+  private fun assertFollowsTheConnection(route: String) {
+    setApp(route)
     appBanner().assertDoesNotExist()
 
-    composeTestRule.runOnIdle { navController.navigate(Route.MAP) }
-
+    composeTestRule.runOnIdle { isOnline = false }
     appBanner().assertIsDisplayed()
+
+    composeTestRule.runOnIdle { isOnline = true }
+    appBanner().assertDoesNotExist()
   }
 }

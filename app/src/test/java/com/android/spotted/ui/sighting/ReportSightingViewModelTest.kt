@@ -1370,6 +1370,21 @@ class ReportSightingViewModelTest {
   }
 
   @Test
+  fun isOffline_followsTheConnection_whileTheFormStaysOpen() {
+    network.online = true
+    val vm = offlineViewModel()
+    assertFalse(vm.uiState.value.isOffline)
+
+    network.online = false
+    assertTrue(vm.uiState.value.isOffline)
+
+    network.online = true
+    assertFalse(vm.uiState.value.isOffline)
+    // Watched only through the ViewModel, which keeps listening while it lives
+    assertTrue(network.isWatched)
+  }
+
+  @Test
   fun submitSighting_whenTheNetworkWasLostAfterOpening_showsOfflineAndQueues() = runTest {
     network.online = true
     val vm = offlineViewModel().withAValidForm()

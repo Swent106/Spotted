@@ -266,7 +266,8 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.OFFLINE_BANNER)
         .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("You are offline").assertIsDisplayed()
+    // "You're offline" is said by the app-wide banner only
+    composeTestRule.onNodeWithText("You are offline").assertDoesNotExist()
     composeTestRule.onNodeWithText("Saved on your phone, sent when signal is back").assertExists()
   }
 

@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.R
 import com.android.spotted.ui.theme.SpottedTheme
@@ -31,7 +30,8 @@ object OfflineBannerTestTags {
 
 /**
  * The app-wide "You're offline" banner, from the Figma frame "14b · Offline · App-wide banner". It
- * only informs: it has no click, so taps go through to the screen below it.
+ * only informs: it has no click, so taps go through to the screen below it. At least 32 dp high, as
+ * in the Figma, and taller when a large font size wraps the text.
  */
 @Composable
 fun OfflineBanner(modifier: Modifier = Modifier) {
@@ -40,9 +40,9 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
       modifier =
           modifier
               .fillMaxWidth()
-              .height(32.dp)
+              .heightIn(min = 32.dp)
               .background(SpottedTheme.colors.warningTint, RoundedCornerShape(10.dp))
-              .padding(horizontal = 14.dp)
+              .padding(horizontal = 14.dp, vertical = 6.dp)
               .testTag(OfflineBannerTestTags.BANNER),
   ) {
     Image(
@@ -54,8 +54,6 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.offline_banner_text),
         style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.warning),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
     )
   }
 }
