@@ -174,6 +174,15 @@ class OwnerFlowTest : EndToEndTest() {
     }
     // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
+    waitUntil("\"Submit\" should be enabled after the alert loads") {
+      runCatching {
+            node(ReportSightingScreenTestTags.SUBMIT_BUTTON).performScrollTo().assertIsEnabled()
+            true
+          }
+          .getOrDefault(false)
+    }
+    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
+    node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsEnabled()

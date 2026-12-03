@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -483,8 +484,116 @@ class ReportSightingViewModelTest {
   }
 
   @Test
-  fun generalReport_doesNotPreselectAnAlert() {
+  fun generalReport_doesNotPreselectAnAlert() = runTest {
+    val alertRepository = FakeAlertRepository()
+    alertRepository.publishAlert(
+        Alert(
+            id = "alert-milo",
+            petId = "pet-milo",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+        )
+    )
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository = alertRepository,
+        )
+
+    vm.setLocation(Location(46.52, 6.63))
+    advanceUntilIdle()
+    vm.selectAlert("alert-milo")
+
     assertFalse(viewModel.uiState.value.isAlertPreselected)
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertEquals(listOf("Milo"), vm.uiState.value.nearbyAlerts.map { it.petName })
+  }
+
+  @Test
+  fun preselectAlert_setsFlagBeforeDelayedLookup() = runTest {
+    val alertRepository = FakeAlertRepository()
+    val alert =
+        Alert(
+            id = "alert-milo",
+            petId = "pet-milo",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+        )
+    alertRepository.publishAlert(alert)
+
+    val lookupStarted = CompletableDeferred<Unit>()
+    val lookupResult = CompletableDeferred<Result<Alert?>>()
+    val delayedRepository =
+        object : AlertRepository by alertRepository {
+          override suspend fun getAlertById(id: String): Result<Alert?> {
+            lookupStarted.complete(Unit)
+            return lookupResult.await()
+          }
+        }
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository = delayedRepository,
+        )
+
+    vm.preselectAlert(alert.id)
+    lookupStarted.await()
+
+    assertTrue(vm.uiState.value.isAlertPreselected)
+
+    lookupResult.complete(Result.success(alert))
+    advanceUntilIdle()
+
+    assertTrue(vm.uiState.value.isAlertPreselected)
+    assertEquals(alert.id, vm.uiState.value.selectedAlertId)
+  }
+
+  @Test
+  fun preselectAlert_closedOrMissingAlertFallsBackToGeneralReport() = runTest {
+    val alertRepository = FakeAlertRepository()
+    val closedAlert =
+        Alert(
+            id = "alert-closed",
+            petId = "pet-closed",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+            status = AlertStatus.CLOSED,
+        )
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository =
+                object : AlertRepository by alertRepository {
+                  override suspend fun getAlertById(id: String): Result<Alert?> =
+                      if (id == closedAlert.id) Result.success(closedAlert)
+                      else Result.success(null)
+                },
+        )
+
+    vm.preselectAlert(closedAlert.id)
+    advanceUntilIdle()
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertNull(vm.uiState.value.selectedAlertId)
+
+    vm.preselectAlert("missing-alert")
+    advanceUntilIdle()
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertNull(vm.uiState.value.selectedAlertId)
   }
 
   @Test

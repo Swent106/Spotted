@@ -101,6 +101,11 @@ class ReportSightingContentTest {
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .assertDoesNotExist()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.LOCATION_CARD).assertExists()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
+        .performScrollTo()
+        .assertExists()
   }
 
   @Test
