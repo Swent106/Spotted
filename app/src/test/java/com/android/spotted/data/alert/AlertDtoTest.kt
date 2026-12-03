@@ -13,6 +13,7 @@ import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -174,9 +175,34 @@ class AlertDtoTest {
 
   @Test
   fun toDomain_olderClosedAlert_readsHowThePetWasFoundAsUnknown() {
-    val legacy = closed.toDto().copy(found = null)
+    // Stored before #469: neither how it was found nor where it got lost
+    val legacy = closed.toDto().copy(found = null, lostLocation = null)
 
-    assertEquals(FoundDetails(), legacy.toDomain()?.found)
+    val loaded = legacy.toDomain()
+
+    assertEquals(FoundDetails(), loaded?.found)
+    assertEquals(closed.lastKnownLocation, loaded?.lostLocation)
+  }
+
+  @Test
+  fun toDto_dropsAnImpossibleDistance_soTheAlertCanStillClose() {
+    for (distanceKm in
+        listOf(
+            Double.NaN,
+            Double.POSITIVE_INFINITY,
+            -0.1,
+            MAX_FOUND_DISTANCE_KM + 0.1,
+        )) {
+      val dto = found.copy(distanceKm = distanceKm).toDto()
+
+      assertNull("$distanceKm must be dropped", dto.distanceKm)
+      assertEquals("APP_SIGHTING", dto.how)
+    }
+    assertEquals(0.0, found.copy(distanceKm = 0.0).toDto().distanceKm)
+    assertEquals(
+        MAX_FOUND_DISTANCE_KM,
+        found.copy(distanceKm = MAX_FOUND_DISTANCE_KM).toDto().distanceKm,
+    )
   }
 
   @Test
@@ -196,7 +222,8 @@ class AlertDtoTest {
   fun roundTrip_keepsWhereThePetGotLost_afterASightingMovedIt() {
     val moved = alert.copy(lastKnownLocation = Location(46.6, 6.7), lastSeenAtMillis = 5_000L)
 
-    assertEquals(alert.lastKnownLocation, moved.lostLocation)
+    // The sighting moved the last known place, not where the pet got lost
+    assertNotEquals(moved.lastKnownLocation, moved.lostLocation)
     assertEquals(moved, moved.toDto().toDomain())
   }
 

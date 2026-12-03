@@ -96,8 +96,9 @@ data class Alert(
     val petSex: Sex = Sex.UNKNOWN,
     val petSize: PetSize = PetSize.UNKNOWN,
     /**
-     * Where the pet got lost. Unlike [lastKnownLocation], sightings never move it. Null only for an
-     * older alert that a sighting moved before this field existed.
+     * Where the pet got lost. Unlike [lastKnownLocation], sightings never move it. Null only when
+     * the alert was stored without it and a sighting has since moved [lastKnownLocation] (older app
+     * versions do not send it).
      */
     val lostLocation: Location? = lastKnownLocation,
     /** Set when the owner closes the alert; all unknown while it is open. */

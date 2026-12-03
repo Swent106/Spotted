@@ -35,12 +35,19 @@ internal data class FoundDto(
       )
 }
 
+/** Farthest a pet can be found, half the Earth's circumference: same as `maxFoundDistanceKm()`. */
+internal const val MAX_FOUND_DISTANCE_KM = 20_040.0
+
+/**
+ * The rules refuse an impossible distance, which would make the whole close fail: such a distance
+ * is dropped instead, so the owner can always close the alert.
+ */
 internal fun FoundDetails.toDto() =
     FoundDto(
         location = location?.toDto(),
         how = how.name,
         condition = condition.name,
-        distanceKm = distanceKm,
+        distanceKm = distanceKm?.takeIf { it.isFinite() && it in 0.0..MAX_FOUND_DISTANCE_KM },
     )
 
 internal data class AlertDto(
@@ -70,6 +77,7 @@ internal data class AlertDto(
    * Returns null when a required value (status, species) is invalid. The loss cause and
    * environment, the pet's sex and size and how it was found are optional: missing (alerts from
    * before they existed) or unknown (a value added by a newer version of the app) reads as UNKNOWN.
+   * A missing lostLocation falls back to the last known place if no sighting moved it, else null.
    * Losing a detail is better than hiding the alert.
    */
   fun toDomain(): Alert? {

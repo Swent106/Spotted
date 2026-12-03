@@ -123,6 +123,7 @@ class AlertRepositoryFirestore(
     return try {
       val ref = db.collection(collectionPath).document(alertId)
       // Read and write in one transaction so two concurrent closes keep the first closing time
+      // and the first found details
       // Transactions allow you to run a series of operations that do not change any data until the
       // transaction is committed.
       db.runTransaction { transaction ->

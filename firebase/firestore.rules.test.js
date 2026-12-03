@@ -1248,10 +1248,13 @@ describe("Firestore alert access rules", () => {
   });
 
   // How the pet was found (#469): written by the owner in the update that closes the alert
+  // Both lists must match FoundHow and FoundCondition in the app, and validFound in the rules
   const FOUND_HOWS = [
     "CAME_HOME_ALONE", "APP_SIGHTING", "TAG_SCAN", "NEIGHBOUR_OR_POSTER", "SHELTER_OR_VET",
     "OTHER", "UNKNOWN",
   ];
+  const FOUND_CONDITIONS = ["FINE", "INJURED", "UNKNOWN"];
+  const MAX_FOUND_DISTANCE_KM = 20040;
   const found = (overrides = {}) => ({
     location: { latitude: 46.52, longitude: 6.63 },
     how: "APP_SIGHTING",
@@ -1271,7 +1274,7 @@ describe("Firestore alert access rules", () => {
     for (const how of FOUND_HOWS) {
       await assertSucceeds(closeWith(found({ how })));
     }
-    for (const condition of ["FINE", "INJURED", "UNKNOWN"]) {
+    for (const condition of FOUND_CONDITIONS) {
       await assertSucceeds(closeWith(found({ condition })));
     }
   });
@@ -1283,7 +1286,7 @@ describe("Firestore alert access rules", () => {
   });
 
   it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
-    for (const distanceKm of [0, 20040]) {
+    for (const distanceKm of [0, MAX_FOUND_DISTANCE_KM]) {
       await assertSucceeds(closeWith(found({ distanceKm })));
     }
   });
@@ -1296,12 +1299,18 @@ describe("Firestore alert access rules", () => {
       { condition: "SICK" },
       { location: { latitude: 91, longitude: 6.6 } },
       { distanceKm: -0.1 },
-      { distanceKm: 20040.1 },
+      { distanceKm: MAX_FOUND_DISTANCE_KM + 0.1 },
       { distanceKm: "2.4" },
       { extra: true },
     ]) {
       await assertFails(closeWith(found(overrides)));
     }
+  });
+
+  it("found: a user who does not own the alert can't close it with found", async () => {
+    await seedAlert();
+    const db = firestoreForUser("other-user");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: found() }));
   });
 
   it("found: an open alert can't say how its pet was found", async () => {
