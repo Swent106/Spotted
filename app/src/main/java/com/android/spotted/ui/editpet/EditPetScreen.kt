@@ -1,7 +1,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.editpet
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.addpets.ChipFlow
 import com.android.spotted.ui.addpets.FormCard
@@ -64,6 +64,7 @@ object EditPetScreenTestTags {
   const val DESCRIPTION_FIELD = "editPet_descriptionField"
   const val ALLERGIES_FIELD = "editPet_allergiesField"
   const val ERROR = "editPet_error"
+  const val ALLERGIES_ERROR = "editPet_allergiesError"
   const val SAVE_BUTTON = "editPet_saveButton"
   /** Prefix of the [PetDetailsSectionTestTags] of this screen. */
   const val DETAILS = "editPet"
@@ -154,7 +155,7 @@ fun EditPetContent(
             backTag = EditPetScreenTestTags.BACK_BUTTON,
             onBack = onBack,
         )
-        ErrorText(R.string.edit_pet_load_error)
+        ErrorText(stringResource(R.string.edit_pet_load_error))
       }
     } else {
       EditPetForm(
@@ -221,6 +222,7 @@ private fun EditPetForm(
             onValueChange = onNameChange,
             placeholder = stringResource(R.string.add_pets_name_placeholder),
             testTag = EditPetScreenTestTags.NAME_FIELD,
+            maxLength = Pet.MAX_NAME_LENGTH,
         )
       }
       FormCard {
@@ -246,6 +248,7 @@ private fun EditPetForm(
             testTag = EditPetScreenTestTags.DESCRIPTION_FIELD,
             singleLine = false,
             minHeight = 52.dp,
+            maxLength = Pet.MAX_NOTE_LENGTH,
         )
         SectionLabel(R.string.edit_pet_allergies_section)
         FormField(
@@ -284,7 +287,15 @@ private fun EditPetForm(
       )
     }
     Spacer(Modifier.height(12.dp))
-    state.errorMessage?.let { ErrorText(it, Modifier.padding(bottom = 8.dp)) }
+    // Why Save is disabled with too many allergies (#533)
+    if (state.tooManyAllergies) {
+      ErrorText(
+          stringResource(R.string.pet_too_many_allergies, Pet.MAX_ALLERGIES),
+          Modifier.padding(bottom = 8.dp),
+          EditPetScreenTestTags.ALLERGIES_ERROR,
+      )
+    }
+    state.errorMessage?.let { ErrorText(stringResource(it), Modifier.padding(bottom = 8.dp)) }
     Button(
         onClick = onSave,
         enabled = state.canSave,
@@ -315,11 +326,15 @@ private fun EditPetForm(
 }
 
 @Composable
-private fun ErrorText(@StringRes error: Int, modifier: Modifier = Modifier) {
+private fun ErrorText(
+    error: String,
+    modifier: Modifier = Modifier,
+    testTag: String = EditPetScreenTestTags.ERROR,
+) {
   Text(
-      stringResource(error),
+      error,
       style = jakarta(13, 18f, 600, SpottedTheme.colors.error, TextAlign.Center),
-      modifier = modifier.fillMaxWidth().testTag(EditPetScreenTestTags.ERROR),
+      modifier = modifier.fillMaxWidth().testTag(testTag),
   )
 }
 

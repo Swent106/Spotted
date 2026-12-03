@@ -14,7 +14,8 @@ service cloud.firestore {
     // The document ID and uid field identify the authenticated profile owner.
     // pets/{petId}: ownerId, name, species, breed, photoUrls, allergies,
     // behaviors, and note; optional birthYear, breedId, sex, neutered, size,
-    // lifestyle and microchipped, checked by validPetDetails when present.
+    // lifestyle and microchipped, checked by validPet when present, as are the
+    // name, note and allergies limits.
     // sightings/{sightingId}: id, reporterId, location, seenAtMillis, species,
     // and optional photoUrl, alertId, status and headingDegrees (null or 0..359);
     // only the reporter may change or delete them until the alert owner reviews it.
@@ -48,6 +49,21 @@ service cloud.firestore {
           && validPhotoUrlAt(urls, 2)
           && validPhotoUrlAt(urls, 3)
           && validPhotoUrlAt(urls, 4);
+    }
+
+    // Limits of a pet (#533), also checked on the alert that copies them:
+    // Pet.MAX_NAME_LENGTH, MAX_NOTE_LENGTH and MAX_ALLERGIES in model/Pet/Pet.kt.
+    // PetLimitsTest fails if they differ.
+    function maxPetNameLength() {
+      return 100;
+    }
+
+    function maxPetNoteLength() {
+      return 500;
+    }
+
+    function maxPetAllergies() {
+      return 50;
     }
 
     function isAuthenticated() {
@@ -191,10 +207,16 @@ service cloud.firestore {
     }
 
     match /pets/{petId} {
+      // The name, note and allergies fit the limits above, so the pet's alert can be published.
       // Optional details (#388): absent in older pets, else one of the allowed values. The birth
       // year can't be in the future; null means "not given" for it and for the breed id.
-      function validPetDetails(d) {
-        return (d.get('birthYear', null) == null
+      function validPet(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= maxPetNameLength()
+          // Optional: pets saved by tests or older versions may not have them
+          && d.get('note', '') is string && d.get('note', '').size() <= maxPetNoteLength()
+          && d.get('allergies', []) is list
+          && d.get('allergies', []).size() <= maxPetAllergies()
+          && (d.get('birthYear', null) == null
               || (d.birthYear is int && d.birthYear >= 1950
                   && d.birthYear <= request.time.year()))
           && (d.get('breedId', null) == null
@@ -210,13 +232,13 @@ service cloud.firestore {
 
       allow create: if request.auth != null
           && request.resource.data.ownerId == request.auth.uid
-          && validPetDetails(request.resource.data);
+          && validPet(request.resource.data);
       allow read, delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId == request.auth.uid
-          && validPetDetails(request.resource.data);
+          && validPet(request.resource.data);
     }
 
     match /alerts/{alertId} {
@@ -258,14 +280,14 @@ service cloud.firestore {
               : (d.get('closedAtMillis', null) is int
                   && d.closedAtMillis >= d.lostAtMillis
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
-          && d.petName is string && d.petName.size() > 0 && d.petName.size() <= 100
+          && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
           && d.petSpecies is string && d.petSpecies.size() <= 50
           && (!('petPhotoUrls' in d) || validPhotoUrls(d.petPhotoUrls))
           // Single photo of the alerts published before #545: still accepted, or they couldn't be
           // closed
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
-          && d.petAllergies is list && d.petAllergies.size() <= 50
+          && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()
           && d.petBehaviors is list && d.petBehaviors.size() <= 50
           // Set when a confirmed sighting moves the last seen place: after the pet was lost, and
           // at most 5 minutes in the future, like a sighting

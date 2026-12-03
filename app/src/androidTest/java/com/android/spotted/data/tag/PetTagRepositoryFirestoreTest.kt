@@ -238,7 +238,13 @@ class PetTagRepositoryFirestoreTest {
   private suspend fun addPet(): String {
     val id = "pet-${insertedPetIds.size + 1}"
     insertedPetIds += id
-    Tasks.await(firestore.collection("pets").document(id).set(mapOf("ownerId" to currentUserId())))
+    // The pet rules require a name (#533)
+    Tasks.await(
+        firestore
+            .collection("pets")
+            .document(id)
+            .set(mapOf("ownerId" to currentUserId(), "name" to "Rex"))
+    )
     return id
   }
 

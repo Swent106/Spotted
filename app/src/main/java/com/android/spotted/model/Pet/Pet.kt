@@ -76,5 +76,17 @@ data class Pet(
   companion object {
     /** Same as `maxPetPhotos()` in the Firestore rules; PetPhotosTest fails if the two differ. */
     const val MAX_PHOTOS = 5
+
+    // Same limits as the Firestore rules, on the pet and on the alert that copies it (#533):
+    // PetLimitsTest fails if they differ.
+
+    /** Longest name, in characters. */
+    const val MAX_NAME_LENGTH = 100
+
+    /** Longest note ("description" in the forms), in characters. */
+    const val MAX_NOTE_LENGTH = 500
+
+    /** Most allergies a pet can have. */
+    const val MAX_ALLERGIES = 50
   }
 }
