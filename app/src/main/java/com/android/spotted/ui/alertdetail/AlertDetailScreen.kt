@@ -34,7 +34,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,7 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.ui.components.FullScreenPhoto
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
@@ -275,12 +279,20 @@ private fun PetPhotoHeader(alert: Alert, onBack: () -> Unit) {
               ),
   ) {
     if (alert.petPhotoUrl != null) {
+      // A UI toggle only, kept across a rotation
+      var showPhoto by rememberSaveable { mutableStateOf(false) }
       AsyncImage(
           model = alert.petPhotoUrl,
           contentDescription = "Photo of ${alert.petName}",
           contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize().testTag(AlertDetailTestTags.PHOTO),
+          modifier =
+              Modifier.fillMaxSize()
+                  .clickable(onClickLabel = "Open photo") { showPhoto = true }
+                  .testTag(AlertDetailTestTags.PHOTO),
       )
+      if (showPhoto) {
+        FullScreenPhoto(alert.petPhotoUrl, "Photo of ${alert.petName}") { showPhoto = false }
+      }
     } else {
       Text(
           "[ PHOTO OF THE PET ]",
