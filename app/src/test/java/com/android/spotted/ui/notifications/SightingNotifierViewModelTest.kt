@@ -6,6 +6,7 @@ import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeNotificationRepository
 import com.android.spotted.model.fakes.FakeNotifier
+import com.android.spotted.model.fakes.ScriptedPreferencesRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
@@ -207,6 +208,19 @@ class SightingNotifierViewModelTest {
 
     assertEquals(listOf(FIRST), notifier.sightings)
     assertTrue(notifier.silentIds.isEmpty())
+  }
+
+  @Test
+  fun sightingsTurnedOff_thenAFailedRead_stillNotifiesNothing() {
+    val scripted = ScriptedPreferencesRepository()
+    auth.currentUser.value = ALICE
+    SightingNotifierViewModel(auth, repository, notifier, scripted, { nowMillis }, ZoneOffset.UTC)
+
+    scripted.send(Result.success(NotificationPreferences(newSightingOnMyAlert = false)))
+    scripted.send(Result.failure(RuntimeException("offline")))
+    repository.setPending(ALICE.uid, listOf(FIRST))
+
+    assertTrue("the failed read keeps them off", notifier.sightings.isEmpty())
   }
 
   @Test

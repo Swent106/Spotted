@@ -7,6 +7,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.ScriptedPreferencesRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
@@ -177,6 +178,27 @@ class NearbyAlertsViewModelTest {
 
     assertEquals(listOf("a1"), notifier.alertIds)
     assertEquals(emptyList<String>(), notifier.silentIds)
+  }
+
+  @Test
+  fun nearbyAlertsTurnedOff_thenAFailedRead_stillNotifiesNothing() = runTest {
+    saveProfile(home = HOME)
+    val scripted = ScriptedPreferencesRepository()
+    NearbyAlertsViewModel(
+        authRepository,
+        userRepository,
+        alertRepository,
+        notifier,
+        scripted,
+        { nowMillis },
+        ZoneOffset.UTC,
+    )
+
+    scripted.send(Result.success(NotificationPreferences(lostPetNearHome = false)))
+    scripted.send(Result.failure(RuntimeException("offline")))
+    publish(alert("a1", NEAR))
+
+    assertEquals("the failed read keeps them off", emptyList<String>(), notifier.alertIds)
   }
 
   @Test
