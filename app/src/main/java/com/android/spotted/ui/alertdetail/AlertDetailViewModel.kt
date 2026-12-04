@@ -84,7 +84,8 @@ class AlertDetailViewModel(
                 }
 
                 if (alert != null) {
-                  loadSightings(alert)
+                  // Separately, so a slow sightings query doesn't delay the distance and place
+                  launch { loadSightings(alert) }
                   loadDistance(alert)
                   loadPlaceName(alert)
                 }

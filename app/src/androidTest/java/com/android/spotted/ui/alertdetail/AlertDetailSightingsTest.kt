@@ -87,6 +87,17 @@ class AlertDetailSightingsTest {
   }
 
   @Test
+  fun ownAlert_showsTheSightingsWithoutVote() {
+    setContent(
+        mapOf("s-1" to VoteUiState(canVote = true, isLoading = false)),
+        STATE.copy(isOwnAlert = true),
+    )
+
+    node(AlertDetailTestTags.sighting("s-1")).assertIsDisplayed()
+    absent(AlertDetailTestTags.vote("s-1"))
+  }
+
+  @Test
   fun sightingsLoadFailed_showsTheError() {
     val empty = STATE.copy(sightings = emptyList())
     setContent(emptyMap(), empty.copy(sightingsErrorMessage = "Couldn't load the sightings."))
