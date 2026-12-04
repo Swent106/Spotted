@@ -6,14 +6,12 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.anyIntent
@@ -23,7 +21,6 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.addpets.AddPetsScreenTestTags
 import com.android.spotted.ui.authentification.SignInScreenTestTags
-import com.android.spotted.ui.components.MapPickerTestTags
 import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.personalinfo.PersonalInfoScreenTestTags
 import com.android.spotted.ui.report.ReportMissingScreenTestTags
@@ -153,9 +150,8 @@ class MainUserFlowTest : EndToEndTest() {
       composeTestRule.onAllNodes(hasText(missing.name)).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNode(hasText(missing.name)).performScrollTo().performClick()
-    // Where the pet was last seen: a tap in the middle of the map places the pin
-    node(MapPickerTestTags.MAP).performScrollTo().performTouchInput { click(center) }
-    waitFor(MapPickerTestTags.RADIUS_LABEL, "Tapping the map should place the last seen pin")
+    // Where the pet was last seen: the map opens in full screen, a tap in its middle places the pin
+    placePinInTheMiddleOfTheMap("Tapping the map should place the last seen pin")
     node(ReportMissingScreenTestTags.NEXT_BUTTON).performScrollTo().assertIsEnabled().performClick()
     // The optional "What happened?" step: skipped here
     waitFor(ReportMissingScreenTestTags.SKIP, "Publishing should ask what happened first")
