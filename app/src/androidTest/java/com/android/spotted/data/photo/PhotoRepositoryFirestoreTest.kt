@@ -83,10 +83,33 @@ class PhotoRepositoryFirestoreTest {
   @Test
   fun deletePetPhoto_removesTheDocumentAndMissingPhotoIsSuccessful() = runTest {
     val petId = newPhotoId()
-    repository.uploadPetPhoto(ownerId, petId, jpeg(width = 40, height = 40)).getOrThrow()
+    val url = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 40, height = 40)).getOrThrow()
 
-    assertTrue(repository.deletePetPhoto(ownerId, petId).isSuccess)
-    assertTrue(repository.deletePetPhoto(ownerId, petId).isSuccess)
+    assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
+    assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
+  }
+
+  @Test
+  fun addPetPhoto_twice_keepsBothPhotosAndDeletingOneKeepsTheOther() = runTest {
+    val petId = newPhotoId()
+    val firstUrl =
+        repository.addPetPhoto(ownerId, petId, jpeg(width = 40, height = 30)).getOrThrow()
+    val secondUrl =
+        repository.addPetPhoto(ownerId, petId, jpeg(width = 60, height = 30)).getOrThrow()
+    val firstId = firstUrl.substringAfterLast('/')
+    val secondId = secondUrl.substringAfterLast('/')
+    savedPhotoIds += listOf(firstId, secondId)
+
+    assertEquals(40, decode(savedDocument(firstId)["data"] as String).width)
+    assertEquals(60, decode(savedDocument(secondId)["data"] as String).width)
+
+    assertTrue(repository.deletePetPhoto(ownerId, firstUrl).isSuccess)
+    assertEquals(60, decode(savedDocument(secondId)["data"] as String).width)
+  }
+
+  @Test
+  fun deletePetPhoto_withAUrlStoredElsewhere_succeeds() = runTest {
+    assertTrue(repository.deletePetPhoto(ownerId, "https://example.com/milo.jpg").isSuccess)
   }
 
   @Test
@@ -101,7 +124,8 @@ class PhotoRepositoryFirestoreTest {
       )
     }
 
-    val result = repository.deletePetPhoto("another-owner", petId)
+    val result =
+        repository.deletePetPhoto("another-owner", PhotoRepositoryFirestore.photoUrl(petId))
 
     assertTrue(result.isFailure)
     assertEquals(ownerId, savedDocument(petId)["ownerId"])

@@ -139,7 +139,7 @@ class AlertDetailViewModelTest {
                 status = AlertStatus.OPEN,
                 petName = "Luna",
                 petSpecies = Species.CAT,
-                petPhotoUrl = "https://example.com/luna.jpg",
+                petPhotoUrls = listOf("https://example.com/luna.jpg"),
                 petAllergies = listOf("chicken"),
                 petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
             )

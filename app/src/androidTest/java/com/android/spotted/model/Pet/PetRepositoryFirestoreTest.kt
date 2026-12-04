@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.PhotoRepository
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -72,7 +73,7 @@ class PetRepositoryFirestoreTest {
             name = "Milo",
             species = Species.CAT,
             breed = "Tabby",
-            photoUrl = "https://example.test/milo.jpg",
+            photoUrls = listOf("https://example.test/1.jpg", "https://example.test/2.jpg"),
             allergies = listOf("Pollen", "Dust"),
             behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS, Behavior.STRESSED_IN_CROWDS),
             note = "Needs a quiet place",
@@ -167,43 +168,59 @@ class PetRepositoryFirestoreTest {
   }
 
   @Test
-  fun deletePet_removesTheDocumentAndFirestorePhoto() = runTest {
-    val pet =
+  fun updatePet_withoutPhotos_clearsTheStoredPhotos() = runTest {
+    val original =
         pet(
             id = repository.getNewId(),
             ownerId = currentUserId(),
-            photoUrl = "firestore://photos/test",
+            photoUrls = listOf("fake://1", "fake://2"),
+        )
+    insertedPetIds += original.id
+    repository.addPet(original).getOrThrow()
+
+    assertTrue(repository.updatePet(original.copy(photoUrls = emptyList())).isSuccess)
+    assertTrue(repository.getPet(original.id).getOrThrow().photoUrls.isEmpty())
+  }
+
+  @Test
+  fun deletePet_withSeveralPhotos_removesTheDocumentAndAllItsPhotos() = runTest {
+    val petId = repository.getNewId()
+    val photoIds = listOf(petId, "${petId}_second")
+    val pet =
+        pet(
+            id = petId,
+            ownerId = currentUserId(),
+            photoUrls = photoIds.map(PhotoRepositoryFirestore::photoUrl),
         )
     insertedPetIds += pet.id
     repository.addPet(pet).getOrThrow()
+    val photos = firestore.collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION)
     withContext(Dispatchers.IO) {
-      Tasks.await(
-          firestore
-              .collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION)
-              .document(pet.id)
-              .set(mapOf("ownerId" to pet.ownerId, "contentType" to "image/jpeg", "data" to ""))
-      )
+      photoIds.forEach { id ->
+        Tasks.await(
+            photos
+                .document(id)
+                .set(mapOf("ownerId" to pet.ownerId, "contentType" to "image/jpeg", "data" to ""))
+        )
+      }
     }
 
     assertTrue(repository.deletePet(pet.id).isSuccess)
     insertedPetIds.remove(pet.id)
     assertFalse(repository.getPetsByOwner(pet.ownerId).getOrThrow().any { it.id == pet.id })
     withContext(Dispatchers.IO) {
-      assertFalse(
-          Tasks.await(
-                  firestore
-                      .collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION)
-                      .document(pet.id)
-                      .get()
-              )
-              .exists()
-      )
+      photoIds.forEach { id -> assertFalse(id, Tasks.await(photos.document(id).get()).exists()) }
     }
   }
 
   @Test
   fun deletePet_whenPhotoDeletionFails_returnsFailureAndKeepsThePet() = runTest {
-    val pet = pet(id = repository.getNewId(), ownerId = currentUserId(), photoUrl = "fake://photo")
+    val pet =
+        pet(
+            id = repository.getNewId(),
+            ownerId = currentUserId(),
+            photoUrls = listOf("fake://photo"),
+        )
     insertedPetIds += pet.id
     repository.addPet(pet).getOrThrow()
     val failingPhotoRepository =
@@ -214,6 +231,29 @@ class PetRepositoryFirestoreTest {
 
     assertTrue(result.isFailure)
     assertEquals(pet, repository.getPet(pet.id).getOrThrow())
+  }
+
+  @Test
+  fun deletePet_whenAMiddlePhotoDeletionFails_keepsThePetAndItsCover() = runTest {
+    val photos = FakePhotoRepository()
+    val ownerId = currentUserId()
+    val petId = repository.getNewId()
+    val urls = List(3) { photos.addPetPhoto(ownerId, petId, "content://photo-$it").getOrThrow() }
+    val pet = pet(id = petId, ownerId = ownerId, photoUrls = urls)
+    insertedPetIds += pet.id
+    repository.addPet(pet).getOrThrow()
+    val failingPhotoRepository =
+        object : PhotoRepository by photos {
+          override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> =
+              if (photoUrl == urls[1]) Result.failure(IllegalStateException("deletion failed"))
+              else photos.deletePetPhoto(ownerId, photoUrl)
+        }
+
+    val result = PetRepositoryFirestore(firestore, failingPhotoRepository).deletePet(pet.id)
+
+    assertTrue(result.isFailure)
+    assertEquals(pet, repository.getPet(pet.id).getOrThrow())
+    assertTrue("The cover was deleted", urls.first() in photos.uploadedPhotos)
   }
 
   @Test
@@ -318,7 +358,7 @@ class PetRepositoryFirestoreTest {
       name: String = "Buddy",
       species: Species = Species.DOG,
       breed: String = "",
-      photoUrl: String? = null,
+      photoUrls: List<String> = emptyList(),
       allergies: List<String> = emptyList(),
       behaviors: Set<Behavior> = emptySet(),
       note: String = "",
@@ -329,7 +369,7 @@ class PetRepositoryFirestoreTest {
           name = name,
           species = species,
           breed = breed,
-          photoUrl = photoUrl,
+          photoUrls = photoUrls,
           allergies = allergies,
           behaviors = behaviors,
           note = note,
