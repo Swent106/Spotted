@@ -215,11 +215,11 @@ class OwnerFlowTest : EndToEndTest() {
 
     val status = MyAlertScreenTestTags.status(sightingId)
     waitFor(MyAlertScreenTestTags.sighting(sightingId), "My alert should list the sighting")
-    // The "Went NE" label is a child of the sighting row; the merged tree exposes its text
+    // The "NE" direction chip is a child of the sighting row; the merged tree exposes its text
     waitUntil("My alert should show the sighting went NE") {
-      composeTestRule.onAllNodes(hasText("Went NE")).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodes(hasText("NE")).fetchSemanticsNodes().isNotEmpty()
     }
-    assertStatus(status, "To review")
+    assertStatus(status, "New")
     node(MyAlertScreenTestTags.confirm(sightingId)).scrollToAndClick()
     waitUntil("The sighting should show as confirmed") { hasStatus(status, "Confirmed") }
 

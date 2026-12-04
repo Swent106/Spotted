@@ -73,6 +73,7 @@ class MyAlertViewModel(
                           alert = alert,
                           isLoading = false,
                           isClosed = alert.status == AlertStatus.CLOSED,
+                          nowMillis = now(),
                       )
                     }
                     observeSightings(alert)
@@ -114,12 +115,14 @@ class MyAlertViewModel(
                           reporterId in reporterIds
                         },
                     likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
+                    nowMillis = now(),
                     errorMessage = if (it.errorMessage == sightingsError) null else it.errorMessage,
                 )
               }
               sightingsError = null
               loadTrustLevels(sightings)
               loadHiddenVoteCounts(hiddenIds)
+              loadStreetNames(sightings)
             },
             onFailure = { failure ->
               val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
@@ -129,6 +132,23 @@ class MyAlertViewModel(
         )
       }
     }
+  }
+
+  /**
+   * Names the street of each sighting not named yet ("Rue de Veyrier"). A sighting keeps the same
+   * place, so it is named once; without a name, the screen shows its coordinates.
+   */
+  private fun loadStreetNames(sightings: List<Sighting>) {
+    val repository = addressRepository ?: return
+    sightings
+        .filter { it.id !in _uiState.value.streetNames }
+        .forEach { sighting ->
+          viewModelScope.launch {
+            repository.streetName(sighting.location).onSuccess { street ->
+              _uiState.update { it.copy(streetNames = it.streetNames + (sighting.id to street)) }
+            }
+          }
+        }
   }
 
   /** Loads optional trust metadata separately so a failed read never hides its sighting. */
