@@ -30,6 +30,7 @@ enum class PhotoCheck {
 data class ReportSightingUiState(
     val selectedSpecies: Species? = null,
     val selectedAlertId: String? = null,
+    val isAlertPreselected: Boolean = false,
     val isNoMatchingAlertSelected: Boolean = false,
     val location: Location? = null,
     val direction: Int? = null,

@@ -174,17 +174,21 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(AlertDetailTestTags.REPORT_SIGHTING, "Tapping the card should open Alert detail")
     node(AlertDetailTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The alert comes preselected: its pet is listed in the form
-    waitFor(
-        "${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId",
-        "The form should list the pet of the alert",
-    )
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
     }
     // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
+    waitUntil("\"Submit\" should be enabled after the alert loads") {
+      runCatching {
+            node(ReportSightingScreenTestTags.SUBMIT_BUTTON).performScrollTo().assertIsEnabled()
+            true
+          }
+          .getOrDefault(false)
+    }
+    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
+    node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsEnabled()

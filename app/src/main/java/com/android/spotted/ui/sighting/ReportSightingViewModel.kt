@@ -110,21 +110,38 @@ class ReportSightingViewModel(
    * with its pet's species, and selects it.
    */
   fun preselectAlert(alertId: String) {
+    preselectedAlert = null
+    _uiState.update {
+      it.copy(
+          isAlertPreselected = true,
+          selectedAlertId = null,
+          isNoMatchingAlertSelected = false,
+      )
+    }
+    refreshNearbyAlertOptions()
+
     val repository = alertRepository
     if (repository == null) {
       selectAlert(alertId)
       return
     }
     viewModelScope.launch {
-      repository
-          .getAlertById(alertId)
-          .getOrNull()
-          ?.takeIf { it.status == AlertStatus.OPEN }
-          ?.let { alert ->
-            preselectedAlert = alert
-            refreshNearbyAlertOptions()
-            selectAlert(alertId)
-          }
+      val alert = repository.getAlertById(alertId).getOrNull()
+      if (alert?.status == AlertStatus.OPEN) {
+        preselectedAlert = alert
+        refreshNearbyAlertOptions()
+        selectAlert(alertId)
+      } else {
+        preselectedAlert = null
+        _uiState.update {
+          it.copy(
+              isAlertPreselected = false,
+              selectedAlertId = null,
+              isNoMatchingAlertSelected = false,
+          )
+        }
+        refreshNearbyAlertOptions()
+      }
     }
   }
 
