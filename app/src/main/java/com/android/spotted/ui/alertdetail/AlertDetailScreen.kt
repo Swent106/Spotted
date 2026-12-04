@@ -144,7 +144,10 @@ fun AlertDetailScreen(
   RequestLocationPermissionOnce { viewModel.loadAlert(alertId) }
   val state by viewModel.uiState.collectAsState()
   val context = LocalContext.current
-  val voteViewModels = state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
+  // The owner reviews their own sightings in My alert: no vote, so no VoteViewModel either
+  val voteViewModels =
+      if (state.isOwnAlert) emptyMap()
+      else state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
   val voteStates = voteViewModels.mapValues { (_, vm) -> vm.uiState.collectAsState().value }
   AlertDetailContent(
       state = state,
@@ -211,7 +214,13 @@ fun AlertDetailContent(
             onOpenLocation = { onOpenLocation(state.alert.lastKnownLocation) },
             modifier = modifier,
             sightings = {
-              LatestSightings(state.sightings, state.sightingsErrorMessage, voteStates, onVote)
+              LatestSightings(
+                  state.sightings,
+                  state.sightingsErrorMessage,
+                  // Their own alert, e.g. opened from a link they shared: they dismiss in My alert
+                  if (state.isOwnAlert) emptyMap() else voteStates,
+                  onVote,
+              )
             },
         )
   }
