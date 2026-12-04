@@ -24,6 +24,7 @@ internal data class FoundDto(
     val how: String? = null,
     val condition: String? = null,
     val distanceKm: Double? = null,
+    val durationMillis: Long? = null,
 ) {
   /** A missing or unknown (newer app) how or condition reads as UNKNOWN. */
   fun toDomain() =
@@ -32,6 +33,7 @@ internal data class FoundDto(
           how = how.toEnumOr(FoundHow.entries, FoundHow.UNKNOWN),
           condition = condition.toEnumOr(FoundCondition.entries, FoundCondition.UNKNOWN),
           distanceKm = distanceKm,
+          durationMillis = durationMillis,
       )
 }
 
@@ -48,6 +50,7 @@ internal fun FoundDetails.toDto() =
         how = how.name,
         condition = condition.name,
         distanceKm = distanceKm?.takeIf { it in 0.0..MAX_FOUND_DISTANCE_KM },
+        durationMillis = durationMillis?.takeIf { it >= 0L },
     )
 
 internal data class AlertDto(
