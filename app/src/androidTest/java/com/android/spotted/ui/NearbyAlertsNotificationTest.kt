@@ -17,6 +17,7 @@ import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.distanceKm
+import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -65,7 +66,13 @@ class NearbyAlertsNotificationTest {
           UserProfile(uid = uid, name = "Me", email = "me@spotted.test", homeLocation = HOME)
       )
     }
-    NearbyAlertsViewModel(authRepository, userRepository, alertRepository, SystemNotifier(context))
+    NearbyAlertsViewModel(
+        authRepository,
+        userRepository,
+        alertRepository,
+        SystemNotifier(context),
+        FakeNotificationPreferencesRepository(),
+    )
     alertRepository.awaitWatched()
 
     alertRepository.publish(alert("far", FAR))
