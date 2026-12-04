@@ -147,6 +147,10 @@ dependencies {
   implementation("com.google.firebase:firebase-analytics")
   implementation("com.google.firebase:firebase-firestore")
   implementation("com.google.firebase:firebase-storage")
+  // Gemini through Firebase AI Logic (smart location)
+  implementation("com.google.firebase:firebase-ai")
+  // firebase-ai only has it at runtime; its function calls use its JSON types. Same version as it
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 
   // ------------- Images ------------------
   implementation(libs.coil.compose)
