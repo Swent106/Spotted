@@ -150,7 +150,8 @@ object HomeScreenTexts {
   const val NO_PETS = "No pets yet. Add one so people know how to care for them."
   const val NO_LOST_PETS = "No missing pets near you"
   const val RETRY = "Retry"
-  const val OFFLINE_ALERTS = "You're offline · showing the last 5 alerts"
+  /** The app-wide banner already says the phone is offline: this only says which alerts show. */
+  const val OFFLINE_ALERTS = "Showing the last 5 alerts"
   const val ADD_PET = "Add a pet"
 }
 

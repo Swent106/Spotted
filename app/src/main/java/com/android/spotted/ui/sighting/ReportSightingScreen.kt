@@ -380,9 +380,10 @@ fun ReportSightingContent(
           onDirectionSelected = onDirectionSelected,
       )
 
-      // Offline banner: stays under the "Saved on your phone" dialog, as in the Figma
+      // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
+      // app-wide banner says the phone is offline; this says what happens to the sighting
       if (state.isOffline) {
-        OfflineBanner()
+        OfflineNote()
       }
 
       // Loader or Submit Button
@@ -442,9 +443,12 @@ fun ReportSightingContent(
   }
 }
 
-/** "You are offline" banner, from the Figma frame "10 · Report a sighting". */
+/**
+ * "Saved on your phone, sent when signal is back", from the Figma frame "10 · Report a sighting",
+ * without its "You are offline" title: the app-wide banner already says it.
+ */
 @Composable
-private fun OfflineBanner() {
+private fun OfflineNote() {
   Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
@@ -460,16 +464,10 @@ private fun OfflineBanner() {
         modifier = Modifier.size(22.dp),
     )
     Spacer(Modifier.width(10.dp))
-    Column {
-      Text(
-          stringResource(R.string.sighting_offline_title),
-          style = jakarta(13, 18f, 700, SpottedTheme.colors.warning),
-      )
-      Text(
-          stringResource(R.string.sighting_offline_text),
-          style = jakarta(11, 15f, 500, SpottedTheme.colors.warning),
-      )
-    }
+    Text(
+        stringResource(R.string.sighting_offline_text),
+        style = jakarta(13, 18f, 600, SpottedTheme.colors.warning),
+    )
   }
 }
 

@@ -62,6 +62,15 @@ class ReportSightingViewModel(
       MutableStateFlow(ReportSightingUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<ReportSightingUiState> = _uiState.asStateFlow()
 
+  init {
+    // Follows the connection while the form is open, so the "saved on your phone" note stays true
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+      }
+    }
+  }
+
   /** Detection of the current photo, cancelled when another photo is chosen. */
   private var photoCheckJob: Job? = null
 
