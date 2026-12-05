@@ -1,0 +1,49 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
+package com.android.spotted.ui.thanks
+
+/**
+ * A helper the owner can thank: someone who sent at least one confirmed sighting on the alert.
+ * Names are not shown (a user's profile is readable only by that user), so a helper is shown by
+ * their latest confirmed sighting.
+ *
+ * @property helperId The helper's user id.
+ * @property sightingId Their latest confirmed sighting on the alert: the proof stored in the
+ *   thanks.
+ * @property photoUrl That sighting's photo, if any.
+ * @property seenAtMillis When that sighting was seen, in epoch milliseconds.
+ * @property confirmedSightings How many of their sightings on the alert the owner confirmed.
+ * @property selected Picked by the owner to be thanked.
+ * @property thanked Already thanked for this alert: shown as done, can't be picked again.
+ */
+data class ThankableHelper(
+    val helperId: String,
+    val sightingId: String,
+    val photoUrl: String?,
+    val seenAtMillis: Long,
+    val confirmedSightings: Int,
+    val selected: Boolean = false,
+    val thanked: Boolean = false,
+)
+
+/**
+ * State of the "Thank your helpers" step, once the owner has closed their alert.
+ *
+ * @property helpers Each helper once, latest sighting first.
+ * @property errorMessage Why the helpers couldn't be loaded or some thanks couldn't be sent.
+ * @property done Every selected helper was thanked: the View can leave the screen.
+ */
+data class ThanksUiState(
+    val helpers: List<ThankableHelper> = emptyList(),
+    val isLoading: Boolean = true,
+    val isSubmitting: Boolean = false,
+    val errorMessage: String? = null,
+    val done: Boolean = false,
+) {
+  /** Loaded without error, but nobody sent a confirmed sighting. */
+  val isEmpty: Boolean
+    get() = !isLoading && errorMessage == null && helpers.isEmpty()
+
+  /** At least one picked helper still has to be thanked, and nothing is in progress. */
+  val canSubmit: Boolean
+    get() = !isLoading && !isSubmitting && helpers.any { it.selected && !it.thanked }
+}
