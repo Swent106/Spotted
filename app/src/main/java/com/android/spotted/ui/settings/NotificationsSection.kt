@@ -22,6 +22,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,6 +104,10 @@ fun NotificationsSection(
 ) {
   val colors = SpottedTheme.colors
   var picking by rememberSaveable { mutableStateOf<QuietHoursBound?>(null) }
+  // Quiet hours turned off (e.g. from another device): forget the open picker, so turning them
+  // back on does not reopen it by itself
+  val quietHoursOn = state.preferences.quietHours != null
+  LaunchedEffect(quietHoursOn) { if (!quietHoursOn) picking = null }
 
   Column(
       verticalArrangement = Arrangement.spacedBy(8.dp),

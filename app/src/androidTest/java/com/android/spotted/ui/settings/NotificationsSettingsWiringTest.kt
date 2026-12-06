@@ -2,6 +2,7 @@
 package com.android.spotted.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -67,7 +68,8 @@ class NotificationsSettingsWiringTest {
 
   @Test
   fun togglingASwitch_savesIt_andShowsTheSavedValue() {
-    node(NotificationsSectionTestTags.THANKS_RECEIVED).assertIsOn().performClick()
+    // Enabled: the defaults show while loading, and a click then would be ignored
+    node(NotificationsSectionTestTags.THANKS_RECEIVED).assertIsEnabled().assertIsOn().performClick()
 
     composeTestRule.waitForIdle()
     assertEquals(NotificationPreferences(thanksReceived = false), saved())
@@ -76,17 +78,20 @@ class NotificationsSettingsWiringTest {
 
   @Test
   fun quietHours_turnOnWithTheDefaultTimes_andSaveAPickedTime() {
-    node(NotificationsSectionTestTags.QUIET_HOURS).assertIsOff().performClick()
+    node(NotificationsSectionTestTags.QUIET_HOURS).assertIsEnabled().assertIsOff().performClick()
 
     composeTestRule.waitForIdle()
     assertEquals(NotificationPreferencesViewModel.DEFAULT_QUIET_HOURS, saved().quietHours)
     node(NotificationsSectionTestTags.QUIET_HOURS_START).assertTextContains("22:00")
     node(NotificationsSectionTestTags.QUIET_HOURS_END).assertTextContains("07:00")
 
-    // OK keeps the time shown on the picker
+    // OK keeps the time shown on the picker; it is the default, so count the saves to see the
+    // end time was really sent
+    val savesBefore = preferencesRepository.saveCalls
     node(NotificationsSectionTestTags.QUIET_HOURS_END).performClick()
     composeTestRule.onNodeWithTag(NotificationsSectionTestTags.TIME_PICKER_CONFIRM).performClick()
     composeTestRule.waitForIdle()
+    assertEquals(savesBefore + 1, preferencesRepository.saveCalls)
     assertEquals(QuietHours(22 * 60, 7 * 60), saved().quietHours)
 
     node(NotificationsSectionTestTags.QUIET_HOURS).performClick()

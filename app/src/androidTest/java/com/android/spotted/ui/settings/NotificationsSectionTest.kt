@@ -33,7 +33,7 @@ class NotificationsSectionTest {
           preferences =
               NotificationPreferences(
                   thanksReceived = false,
-                  quietHours = QuietHours(22 * 60, 7 * 60),
+                  quietHours = QuietHours(22 * 60 + 30, 7 * 60 + 15),
               ),
           isLoading = false,
       )
@@ -66,8 +66,8 @@ class NotificationsSectionTest {
     node(NotificationsSectionTestTags.NEW_SIGHTING_ON_MY_ALERT).assertIsOn()
     node(NotificationsSectionTestTags.THANKS_RECEIVED).assertIsOff()
     node(NotificationsSectionTestTags.QUIET_HOURS).assertIsOn()
-    node(NotificationsSectionTestTags.QUIET_HOURS_START).assertTextContains("22:00")
-    node(NotificationsSectionTestTags.QUIET_HOURS_END).assertTextContains("07:00")
+    node(NotificationsSectionTestTags.QUIET_HOURS_START).assertTextContains("22:30")
+    node(NotificationsSectionTestTags.QUIET_HOURS_END).assertTextContains("07:15")
   }
 
   @Test
@@ -138,25 +138,25 @@ class NotificationsSectionTest {
   fun timePicker_okGivesTheTime_andCancelChangesNothing() {
     setContent(loaded)
 
-    // OK without moving the dial keeps the time shown: 22:00 is minute 1320
+    // OK without moving the dial keeps the time shown, minutes included: 22:30 is minute 1350
     node(NotificationsSectionTestTags.QUIET_HOURS_START).performClick()
     node(NotificationsSectionTestTags.TIME_PICKER_DIALOG).assertIsDisplayed()
     node(NotificationsSectionTestTags.TIME_PICKER_CONFIRM).performClick()
     node(NotificationsSectionTestTags.TIME_PICKER_DIALOG).assertDoesNotExist()
-    assertEquals(listOf("start" to 22 * 60), changes)
+    assertEquals(listOf("start" to 22 * 60 + 30), changes)
 
     node(NotificationsSectionTestTags.QUIET_HOURS_END).performClick()
     node(NotificationsSectionTestTags.TIME_PICKER_CANCEL).performClick()
     node(NotificationsSectionTestTags.TIME_PICKER_DIALOG).assertDoesNotExist()
-    assertEquals(listOf("start" to 22 * 60), changes)
+    assertEquals(listOf("start" to 22 * 60 + 30), changes)
 
     node(NotificationsSectionTestTags.QUIET_HOURS_END).performClick()
     node(NotificationsSectionTestTags.TIME_PICKER_CONFIRM).performClick()
-    assertEquals(listOf("start" to 22 * 60, "end" to 7 * 60), changes)
+    assertEquals(listOf("start" to 22 * 60 + 30, "end" to 7 * 60 + 15), changes)
   }
 
   @Test
-  fun quietHoursTurnedOffWhilePicking_closesThePicker() {
+  fun quietHoursTurnedOffWhilePicking_closesThePicker_andTurningThemBackOnKeepsItClosed() {
     val state = mutableStateOf(loaded)
     composeTestRule.setContent {
       SpottedTheme(darkTheme = false) { NotificationsSection(state.value, callbacks) }
@@ -168,10 +168,16 @@ class NotificationsSectionTest {
     }
 
     node(NotificationsSectionTestTags.TIME_PICKER_DIALOG).assertDoesNotExist()
+
+    composeTestRule.runOnIdle { state.value = loaded }
+
+    node(NotificationsSectionTestTags.QUIET_HOURS_START).assertIsDisplayed()
+    node(NotificationsSectionTestTags.TIME_PICKER_DIALOG).assertDoesNotExist()
   }
 
+  // Only checks that the dark theme draws the section and its state; colours are not checked
   @Test
-  fun darkTheme_showsTheSameSection() {
+  fun darkTheme_drawsTheSectionAndItsState() {
     setContent(loaded, darkTheme = true)
 
     node(NotificationsSectionTestTags.SECTION).assertIsDisplayed()
