@@ -7,6 +7,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertAlreadyOpenException
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.distanceKm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,16 +66,16 @@ class FakeAlertRepository(private val now: () -> Long = { 0L }) : AlertRepositor
     )
   }
 
-  override suspend fun closeAlert(alertId: String): Result<Unit> {
+  override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
     failure?.let {
       return Result.failure(it)
     }
     val alert =
         alerts.value[alertId]
             ?: return Result.failure(NoSuchElementException("No alert with id $alertId"))
-    // Closing is one-way: an already closed alert keeps its original closing time
+    // Closing is one-way: an already closed alert keeps its original closing time and details
     if (alert.status == AlertStatus.CLOSED) return Result.success(Unit)
-    val closed = alert.copy(status = AlertStatus.CLOSED, closedAtMillis = now())
+    val closed = alert.copy(status = AlertStatus.CLOSED, closedAtMillis = now(), found = found)
     alerts.update { it + (alertId to closed) }
     return Result.success(Unit)
   }

@@ -7,12 +7,21 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.ScriptedPreferencesRepository
+import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
+import com.android.spotted.model.notification.NotificationPreferences
+import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.Notifier
+import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.notification.SightingNotification
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -29,6 +38,8 @@ class NearbyAlertsViewModelTest {
   private val userRepository = FakeUserRepository()
   private val alertRepository = FakeAlertRepository()
   private val notifier = RecordingNotifier()
+  private val preferences = FakeNotificationPreferencesRepository()
+  private var nowMillis = millisAt(hour = 12, minute = 0)
   private lateinit var uid: String
 
   @Before
@@ -109,8 +120,115 @@ class NearbyAlertsViewModelTest {
     assertEquals(listOf("far2"), notifier.alertIds)
   }
 
+  @Test
+  fun withNearbyAlertsTurnedOff_nothingIsNotified_andTurningThemBackOnDoesNotReplayThem() =
+      runTest {
+        saveProfile(home = HOME)
+        preferences.savePreferences(uid, NotificationPreferences(lostPetNearHome = false))
+        startWatching()
+
+        publish(alert("a1", NEAR))
+        assertEquals("nearby alerts are turned off", emptyList<String>(), notifier.alertIds)
+
+        preferences.savePreferences(uid, NotificationPreferences())
+        publish(alert("a2", NEAR))
+        assertEquals(listOf("a2"), notifier.alertIds)
+      }
+
+  @Test
+  fun turningOtherTypesOff_stillNotifiesNearbyAlerts() = runTest {
+    saveProfile(home = HOME)
+    preferences.savePreferences(
+        uid,
+        NotificationPreferences(newSightingOnMyAlert = false, thanksReceived = false),
+    )
+    startWatching()
+
+    publish(alert("a1", NEAR))
+
+    assertEquals(listOf("a1"), notifier.alertIds)
+    assertEquals(emptyList<String>(), notifier.silentIds)
+  }
+
+  @Test
+  fun duringQuietHours_alertsArePostedSilently_andNormallyOnceTheyEnd() = runTest {
+    saveProfile(home = HOME)
+    preferences.savePreferences(
+        uid,
+        NotificationPreferences(quietHours = QuietHours(startMinute = 22 * 60, endMinute = 7 * 60)),
+    )
+    startWatching()
+
+    nowMillis = millisAt(hour = 2, minute = 0)
+    publish(alert("night", NEAR))
+    nowMillis = millisAt(hour = 7, minute = 0)
+    publish(alert("morning", NEAR))
+
+    assertEquals(listOf("night", "morning"), notifier.alertIds)
+    assertEquals(listOf("night"), notifier.silentIds)
+  }
+
+  @Test
+  fun unreadablePreferences_notifyNormally() = runTest {
+    saveProfile(home = HOME)
+    preferences.failure = RuntimeException("offline")
+    startWatching()
+
+    publish(alert("a1", NEAR))
+
+    assertEquals(listOf("a1"), notifier.alertIds)
+    assertEquals(emptyList<String>(), notifier.silentIds)
+  }
+
+  @Test
+  fun nearbyAlertsTurnedOff_thenAFailedRead_stillNotifiesNothing() = runTest {
+    saveProfile(home = HOME)
+    val scripted = ScriptedPreferencesRepository()
+    NearbyAlertsViewModel(
+        authRepository,
+        userRepository,
+        alertRepository,
+        notifier,
+        scripted,
+        { nowMillis },
+        ZoneOffset.UTC,
+    )
+
+    scripted.send(Result.success(NotificationPreferences(lostPetNearHome = false)))
+    scripted.send(Result.failure(RuntimeException("offline")))
+    publish(alert("a1", NEAR))
+
+    assertEquals("the failed read keeps them off", emptyList<String>(), notifier.alertIds)
+  }
+
+  @Test
+  fun preferencesThatThrowWhenRead_stillLetAlertsBeNotified() = runTest {
+    saveProfile(home = HOME)
+    NearbyAlertsViewModel(
+        authRepository,
+        userRepository,
+        alertRepository,
+        notifier,
+        ThrowingPreferencesRepository(),
+        { nowMillis },
+        ZoneOffset.UTC,
+    )
+
+    publish(alert("a1", NEAR))
+
+    assertEquals(listOf("a1"), notifier.alertIds)
+  }
+
   private fun startWatching() =
-      NearbyAlertsViewModel(authRepository, userRepository, alertRepository, notifier)
+      NearbyAlertsViewModel(
+          authRepository,
+          userRepository,
+          alertRepository,
+          notifier,
+          preferences,
+          { nowMillis },
+          ZoneOffset.UTC,
+      )
 
   private suspend fun saveProfile(home: Location?, radiusKm: Int = 3) {
     userRepository.saveUser(
@@ -139,19 +257,37 @@ class NearbyAlertsViewModelTest {
           petSpecies = Species.DOG,
       )
 
+  /** Preferences whose reading throws instead of returning a failure. */
+  private class ThrowingPreferencesRepository : NotificationPreferencesRepository {
+    override suspend fun getPreferences(uid: String) = error("broken")
+
+    override fun observePreferences(uid: String): Flow<Result<NotificationPreferences>> = flow {
+      error("broken")
+    }
+
+    override suspend fun savePreferences(uid: String, preferences: NotificationPreferences) =
+        error("broken")
+  }
+
   private class RecordingNotifier : Notifier {
     val alertIds = mutableListOf<String>()
     val distances = mutableListOf<Double>()
+    val silentIds = mutableListOf<String>()
 
-    override fun notifySighting(notification: SightingNotification) = Unit
+    override fun notifySighting(notification: SightingNotification, silent: Boolean) = Unit
 
-    override fun notifyNearbyAlert(alert: Alert, distanceKm: Double) {
+    override fun notifyNearbyAlert(alert: Alert, distanceKm: Double, silent: Boolean) {
       alertIds += alert.id
       distances += distanceKm
+      if (silent) silentIds += alert.id
     }
   }
 
   private companion object {
+    /** A time on 30 Nov 2026 in UTC, the zone the ViewModel is given. */
+    fun millisAt(hour: Int, minute: Int) =
+        LocalDateTime.of(2026, 11, 30, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
+
     val HOME = Location(46.5197, 6.6323)
     // About 560 m and 3.3 km north of HOME
     val NEAR = Location(46.5247, 6.6323)

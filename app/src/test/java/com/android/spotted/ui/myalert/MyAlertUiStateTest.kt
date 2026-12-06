@@ -22,6 +22,18 @@ class MyAlertUiStateTest {
     assertEquals(listOf(pending, confirmed), state.mapSightings)
   }
 
+  @Test
+  fun latestSightings_leaveHiddenOnesToTheirSection_keepDismissedGreyed() {
+    val pending = sighting("pending", SightingStatus.PENDING)
+    val dismissed = sighting("dismissed", SightingStatus.DISMISSED)
+    val votedFalse = sighting("voted-false", SightingStatus.VOTED_FALSE)
+
+    val state = MyAlertUiState(sightings = listOf(pending, dismissed, votedFalse))
+
+    assertEquals(listOf(pending, dismissed), state.latestSightings)
+    assertEquals(listOf(votedFalse), state.hiddenSightings)
+  }
+
   private fun sighting(id: String, status: SightingStatus) =
       Sighting(
           id = id,

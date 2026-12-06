@@ -2,7 +2,9 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.myalert
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +46,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -93,6 +98,13 @@ object MyAlertScreenTestTags {
   const val PET_HOME_DIALOG = "myAlertPetHomeDialog"
   const val PET_HOME_CONFIRM = "myAlertPetHomeConfirm"
   const val PET_HOME_CANCEL = "myAlertPetHomeCancel"
+  const val HIDDEN_SECTION = "myAlertHiddenSection"
+  const val HIDDEN_PREFIX = "myAlertHidden_"
+  const val RESTORE_PREFIX = "myAlertRestore_"
+  const val FOUND_NEXT_STEPS_DIALOG = "myAlertFoundNextStepsDialog"
+  const val FOUND_THANK_HELPERS = "myAlertFoundThankHelpers"
+  const val FOUND_HOW_FOUND = "myAlertFoundHowFound"
+  const val FOUND_SKIP = "myAlertFoundSkip"
 
   fun sighting(id: String) = "$SIGHTING_PREFIX$id"
 
@@ -103,6 +115,10 @@ object MyAlertScreenTestTags {
   fun confirm(id: String) = "$CONFIRM_PREFIX$id"
 
   fun dismiss(id: String) = "$DISMISS_PREFIX$id"
+
+  fun hidden(id: String) = "$HIDDEN_PREFIX$id"
+
+  fun restore(id: String) = "$RESTORE_PREFIX$id"
 }
 
 /** A sighting drawn on the map, with the number it has in the list below. */
@@ -117,13 +133,17 @@ data class SightingMarker(val number: Int, val location: Location)
 fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
-  LaunchedEffect(state.isClosed) { if (state.isClosed) onBack() }
+  LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
+    if (state.isClosed && !state.showFoundNextSteps) onBack()
+  }
   MyAlertContent(
       state = state,
       onBack = onBack,
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
+      onRestore = viewModel::restore,
       onMarkFound = viewModel::markFound,
+      onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
         state.alert?.let { alertShareText(it, state.placeName).onSuccess(context::shareText) }
@@ -144,7 +164,11 @@ fun MyAlertContent(
     onBack: () -> Unit = {},
     onConfirm: (sightingId: String) -> Unit = {},
     onDismiss: (sightingId: String) -> Unit = {},
+    onRestore: (sightingId: String) -> Unit = {},
     onMarkFound: () -> Unit = {},
+    onThankHelpers: () -> Unit = {},
+    onHowFound: () -> Unit = {},
+    onSkipFoundNextSteps: () -> Unit = {},
     onShare: () -> Unit = {},
     map:
         @Composable
@@ -210,7 +234,7 @@ fun MyAlertContent(
               modifier = Modifier.testTag(MyAlertScreenTestTags.NO_SIGHTINGS),
           )
         }
-        state.sightings.forEach { sighting ->
+        state.latestSightings.forEach { sighting ->
           SightingRow(
               number = numbers.getValue(sighting.id),
               sighting = sighting,
@@ -218,6 +242,28 @@ fun MyAlertContent(
               onConfirm = { onConfirm(sighting.id) },
               onDismiss = { onDismiss(sighting.id) },
           )
+        }
+
+        // Figma "20e · My alert · Hidden sightings, restore": flagged false by the votes
+        if (state.hiddenSightings.isNotEmpty()) {
+          Column(
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier.testTag(MyAlertScreenTestTags.HIDDEN_SECTION),
+          ) {
+            Text(
+                "HIDDEN · ${state.hiddenSightings.size}",
+                style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel),
+            )
+            state.hiddenSightings.forEach { sighting ->
+              HiddenSightingRow(
+                  number = numbers.getValue(sighting.id),
+                  sighting = sighting,
+                  trustLevel = state.reporterTrustLevels[sighting.reporterId],
+                  voteCount = state.hiddenVoteCounts[sighting.id],
+                  onRestore = { onRestore(sighting.id) },
+              )
+            }
+          }
         }
 
         // Figma "20 · My alert": "My pet is home", then "Share" on the same line
@@ -247,10 +293,23 @@ fun MyAlertContent(
   }
 
   if (askPetHome) {
+    val petName = state.alert?.petName ?: "Your pet"
     AlertDialog(
         onDismissRequest = { askPetHome = false },
-        title = { Text("Is your pet home?") },
-        text = { Text("The alert will be closed and nearby users will stop looking.") },
+        title = {
+          Text(
+              "Is $petName home?",
+              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        text = {
+          Text(
+              "We'll close the alert and tell the people helping that $petName was found. You can't reopen it.",
+              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
         confirmButton = {
           TextButton(
               onClick = {
@@ -259,7 +318,7 @@ fun MyAlertContent(
               },
               modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_CONFIRM),
           ) {
-            Text("Yes, close the alert")
+            Text("Yes, $petName is home")
           }
         },
         dismissButton = {
@@ -271,6 +330,74 @@ fun MyAlertContent(
           }
         },
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
+    )
+  }
+
+  if (state.showFoundNextSteps) {
+    val petName = state.alert?.petName ?: "Your pet"
+    AlertDialog(
+        onDismissRequest = onSkipFoundNextSteps,
+        title = {
+          Text(
+              "$petName is home! \uD83C\uDF89",
+              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        text = {
+          Text(
+              "The alert is closed. Two optional steps help the community. You can skip them.",
+              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        },
+        confirmButton = {
+          Column(
+              modifier = Modifier.fillMaxWidth(),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Button(
+                onClick = onThankHelpers,
+                colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
+                shape = RoundedCornerShape(12.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(49.dp)
+                        .testTag(MyAlertScreenTestTags.FOUND_THANK_HELPERS),
+            ) {
+              Text(
+                  "Thank your helpers",
+                  style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
+              )
+            }
+            OutlinedButton(
+                onClick = onHowFound,
+                shape = RoundedCornerShape(12.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 49.dp)
+                        .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
+            ) {
+              Text(
+                  "How was $petName found?",
+                  style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+                  textAlign = TextAlign.Center,
+                  softWrap = true,
+                  overflow = TextOverflow.Visible,
+                  modifier = Modifier.fillMaxWidth(),
+              )
+            }
+            TextButton(
+                onClick = onSkipFoundNextSteps,
+                modifier =
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .testTag(MyAlertScreenTestTags.FOUND_SKIP),
+            ) {
+              Text("Skip for now")
+            }
+          }
+        },
+        modifier = Modifier.testTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG),
     )
   }
 }
@@ -376,6 +503,64 @@ private fun SightingRow(
         }
       }
     }
+  }
+}
+
+/**
+ * A sighting hidden by the votes: greyed, with how many users flagged it, and "Restore", which puts
+ * it back in the owner's review queue.
+ */
+@Composable
+private fun HiddenSightingRow(
+    number: Int,
+    sighting: Sighting,
+    trustLevel: TrustLevel?,
+    voteCount: Int?,
+    onRestore: () -> Unit,
+) {
+  Row(
+      modifier =
+          Modifier.fillMaxWidth()
+              .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+              .padding(12.dp)
+              .testTag(MyAlertScreenTestTags.hidden(sighting.id)),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Row(
+        Modifier.weight(1f).alpha(DISMISSED_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+          Modifier.size(28.dp).clip(CircleShape).background(SpottedTheme.colors.blue),
+          contentAlignment = Alignment.Center,
+      ) {
+        Text("$number", style = jakarta(13, 16f, 700, SpottedTheme.colors.onAccent))
+      }
+      Spacer(Modifier.width(12.dp))
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "${formatTime(sighting.seenAtMillis)} · ${formatPlace(sighting.location)}",
+            style = jakarta(14, 18f, 700, SpottedTheme.colors.ink),
+        )
+        trustLevel?.let { TrustBadge(it) }
+        Text(
+            "Flagged as false" +
+                (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
+            style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+        )
+      }
+    }
+    Spacer(Modifier.width(8.dp))
+    Text(
+        "Restore",
+        style = jakarta(12, 16f, 700, SpottedTheme.colors.blue),
+        modifier =
+            Modifier.clip(RoundedCornerShape(100.dp))
+                .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
+                .clickable(onClick = onRestore)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag(MyAlertScreenTestTags.restore(sighting.id)),
+    )
   }
 }
 
@@ -619,6 +804,44 @@ private fun MyAlertScreenPreview() {
                 alert = alert,
                 sightings = listOf(sighting),
                 reporterTrustLevels = mapOf(sighting.reporterId to TrustLevel.VERY_TRUSTED),
+                isLoading = false,
+            ),
+        map = { _, _, _, modifier -> Box(modifier) },
+    )
+  }
+}
+
+/** Figma "20e · My alert · Hidden sightings, restore", in the light and dark themes. */
+@Preview(showBackground = true, name = "My alert · hidden")
+@Preview(showBackground = true, name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MyAlertHiddenPreview() {
+  val hidden =
+      Sighting(
+          id = "hidden",
+          reporterId = "sofia",
+          location = Location(46.52, 6.633),
+          seenAtMillis = 1_700_000_300_000L,
+          species = Species.CAT,
+          status = SightingStatus.VOTED_FALSE,
+      )
+  SpottedTheme {
+    MyAlertContent(
+        state =
+            MyAlertUiState(
+                alert =
+                    Alert(
+                        "a",
+                        "p",
+                        "o",
+                        Location(46.52, 6.632),
+                        0L,
+                        petName = "Milo",
+                        petSpecies = Species.CAT,
+                    ),
+                sightings = listOf(hidden),
+                reporterTrustLevels = mapOf("sofia" to TrustLevel.VERY_TRUSTED),
+                hiddenVoteCounts = mapOf("hidden" to 4),
                 isLoading = false,
             ),
         map = { _, _, _, modifier -> Box(modifier) },
