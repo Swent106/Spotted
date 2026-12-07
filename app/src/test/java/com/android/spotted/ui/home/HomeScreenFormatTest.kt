@@ -48,25 +48,25 @@ class HomeScreenFormatTest {
   }
 
   @Test
-  fun greeting_withAFullName_keepsTheFirstName() {
-    assertEquals("Hey Rayen", greeting("Rayen ELAFRIT"))
-    assertEquals("Hey Rayen", greeting("Rayen Ben Elafrit"))
+  fun firstName_ofAFullName_isTheFirstWord() {
+    assertEquals("Rayen", firstName("Rayen ELAFRIT"))
+    assertEquals("Rayen", firstName("Rayen Ben Elafrit"))
   }
 
   @Test
-  fun greeting_withOneWord_keepsTheWholeName() {
-    assertEquals("Hey Rayen", greeting("Rayen"))
+  fun firstName_ofOneWord_isTheWholeName() {
+    assertEquals("Rayen", firstName("Rayen"))
   }
 
   @Test
-  fun greeting_withoutAName_isHey() {
-    assertEquals("Hey", greeting(""))
-    assertEquals("Hey", greeting("   "))
+  fun firstName_withoutAName_isEmpty() {
+    assertEquals("", firstName(""))
+    assertEquals("", firstName("   "))
   }
 
   @Test
-  fun greeting_ignoresExtraSpaces() {
-    assertEquals("Hey Rayen", greeting("  Rayen   Elafrit "))
-    assertEquals("Hey Rayen", greeting("Rayen\tElafrit"))
+  fun firstName_ignoresExtraSpaces() {
+    assertEquals("Rayen", firstName("  Rayen   Elafrit "))
+    assertEquals("Rayen", firstName("Rayen\tElafrit"))
   }
 }

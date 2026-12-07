@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -168,6 +169,13 @@ class HomeScreenContentTest {
   @Test
   fun header_greetsTheUserByName() {
     setContent(HomeUiState(userName = "Rayen"))
+
+    composeTestRule.onNodeWithText("Hey Rayen").assertIsDisplayed()
+  }
+
+  @Test
+  fun header_withAFullName_greetsByFirstNameOnly() {
+    setContent(HomeUiState(userName = "Rayen ELAFRIT"))
 
     composeTestRule.onNodeWithText("Hey Rayen").assertIsDisplayed()
   }
