@@ -1,0 +1,20 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- "!" in a circle of Home's "Report my pet missing" button. Exported from the Figma (S9 Home). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.8333dp"
+    android:height="16.8333dp"
+    android:viewportWidth="16.8333"
+    android:viewportHeight="16.8333">
+    <path
+        android:pathData="M15.9167 8.41667C15.9167 12.5588 12.5588 15.9167 8.41667 15.9167C4.27453 15.9167 0.916667 12.5588 0.916667 8.41667C0.916667 4.27453 4.27453 0.916667 8.41667 0.916667C12.5588 0.916667 15.9167 4.27453 15.9167 8.41667Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M8.41667 4.25V9.25M8.41667 12.1667V12.5833"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

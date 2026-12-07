@@ -1,0 +1,20 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Report (camera) tab icon. Exported from the Figma (S9 Home, tab bar). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.5dp"
+    android:height="14.6667dp"
+    android:viewportWidth="16.5"
+    android:viewportHeight="14.6667">
+    <path
+        android:pathData="M0.916667 3.66667H3.66667L5.5 0.916667H11L12.8333 3.66667H15.5833V13.75H0.916667V3.66667Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M11.4583 8.25C11.4583 10.0219 10.0219 11.4583 8.25 11.4583C6.47809 11.4583 5.04167 10.0219 5.04167 8.25C5.04167 6.47809 6.47809 5.04167 8.25 5.04167C10.0219 5.04167 11.4583 6.47809 11.4583 8.25Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

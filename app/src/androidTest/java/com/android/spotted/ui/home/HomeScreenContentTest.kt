@@ -1,7 +1,9 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,6 +48,7 @@ class HomeScreenContentTest {
           onMapClick = click("map"),
           onCameraClick = click("camera"),
           onProfileClick = click("profile"),
+          onScanTagClick = click("scanTag"),
       )
     }
   }
@@ -190,11 +194,26 @@ class HomeScreenContentTest {
   fun headerButtons_callTheirCallbacks() {
     setContent(HomeUiState())
 
+    node(HomeScreenTestTags.SCAN_TAG_BUTTON).performClick()
     node(HomeScreenTestTags.SETTINGS_BUTTON).performClick()
     node(HomeScreenTestTags.NOTIFICATIONS_BUTTON).performClick()
 
+    assertEquals(1, clicks["scanTag"])
     assertEquals(1, clicks["settings"])
     assertEquals(1, clicks["notifications"])
+  }
+
+  @Test
+  fun scanTagButton_isTheNfcIconOfTheHeader_andSaysWhatItDoes() {
+    setContent(HomeUiState())
+
+    // In the header, visible without scrolling, and no longer a button at the end of the list
+    composeTestRule
+        .onNodeWithContentDescription(HomeScreenTexts.SCAN_TAG)
+        .assertIsDisplayed()
+        .performClick()
+
+    assertEquals(1, clicks["scanTag"])
   }
 
   @Test
@@ -213,10 +232,35 @@ class HomeScreenContentTest {
   }
 
   @Test
-  fun reportMissingButton_callsItsCallback() {
+  fun tabBar_activeTabShowsItsName_andTheOthersAreDescribedIcons() {
     setContent(HomeUiState())
 
-    scrollTo(HomeScreenTestTags.REPORT_MISSING_BUTTON).performClick()
+    // Only the selected tab shows its name
+    composeTestRule
+        .onNode(
+            hasText("Home") and hasAnyAncestor(hasTestTag(HomeScreenTestTags.TAB_HOME)),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Map").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Profile").assertCountEquals(0)
+    // The other tabs are icons that accessibility services can still name
+    composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_MAP).assertContentDescriptionEquals("Map")
+    composeTestRule
+        .onNodeWithTag(HomeScreenTestTags.TAB_CAMERA)
+        .assertContentDescriptionEquals("Report a sighting")
+    composeTestRule
+        .onNodeWithTag(HomeScreenTestTags.TAB_PROFILE)
+        .assertContentDescriptionEquals("Profile")
+  }
+
+  @Test
+  fun reportMissingButton_isShownWithoutScrolling_andCallsItsCallback() {
+    setContent(HomeUiState(pets = HomeSection(listOf(LUNA, REX))))
+
+    // Under the user's pets, in the header: visible as soon as Home opens
+    node(HomeScreenTestTags.REPORT_MISSING_BUTTON).assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithText(HomeScreenTexts.REPORT_MISSING).assertIsDisplayed()
 
     assertEquals(1, clicks["report"])
   }
