@@ -104,7 +104,7 @@ class ReportSightingContentTest {
   }
 
   @Test
-  fun alertReport_skipsPetSelection() {
+  fun alertReport_showsPreselectedPetWithoutSelectionControls() {
     composeTestRule.setContent {
       ReportSightingContent(
           state =
@@ -124,6 +124,10 @@ class ReportSightingContentTest {
     }
 
     composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.PRESELECTED_ALERT)
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Milo").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .assertDoesNotExist()

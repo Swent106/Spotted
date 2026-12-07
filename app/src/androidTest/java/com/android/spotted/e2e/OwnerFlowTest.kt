@@ -175,10 +175,11 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(AlertDetailTestTags.REPORT_SIGHTING, "Tapping the card should open Alert detail")
     node(AlertDetailTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The alert comes preselected: its pet is listed in the form
-    val sightingPetOption = "${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId"
-    waitUntil("The form should list the pet of the alert") { exists(sightingPetOption) }
-    node(sightingPetOption).performScrollTo().assertIsDisplayed()
+    // The preselected pet is shown as context, without pet-selection controls
+    waitUntil("The form should show the preselected pet") {
+      exists(ReportSightingScreenTestTags.PRESELECTED_ALERT)
+    }
+    node(ReportSightingScreenTestTags.PRESELECTED_ALERT).performScrollTo().assertIsDisplayed()
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
@@ -192,7 +193,6 @@ class OwnerFlowTest : EndToEndTest() {
           }
           .getOrDefault(false)
     }
-    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
     node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()

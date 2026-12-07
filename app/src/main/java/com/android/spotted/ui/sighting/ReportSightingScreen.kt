@@ -73,6 +73,7 @@ object ReportSightingScreenTestTags {
   const val PHOTO_BUTTON = "sightingPhotoButton"
   const val LOCATION_CARD = "sightingLocationCard"
   const val PET_OPTION_PREFIX = "sightingPetOption_"
+  const val PRESELECTED_ALERT = "sightingPreselectedAlert"
   const val NO_MATCH_OPTION = "sightingNoMatchOption"
   const val NO_NEARBY_MATCHES = "sightingNoNearbyMatches"
   const val SUBMIT_BUTTON = "sightingSubmitButton"
@@ -273,21 +274,58 @@ fun ReportSightingContent(
           hint = "Tap the map to place or adjust the pin",
       )
 
-      Text(
-          "WHICH PET DID YOU SEE?",
-          style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
-          modifier = Modifier.padding(top = 8.dp),
-      )
+      if (state.isAlertPreselected) {
+        state.nearbyAlerts
+            .firstOrNull { it.alertId == state.selectedAlertId }
+            ?.let { alert ->
+              Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+                          .padding(16.dp)
+                          .testTag(ReportSightingScreenTestTags.PRESELECTED_ALERT),
+              ) {
+                Box(
+                    modifier =
+                        Modifier.size(44.dp)
+                            .clip(CircleShape)
+                            .background(SpottedTheme.colors.featuredPhotoBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                  if (alert.photoUrl != null) {
+                    AsyncImage(
+                        model = alert.photoUrl,
+                        contentDescription = alert.petName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                  } else {
+                    Text(
+                        alert.petName.take(1),
+                        style = jakarta(18, 22f, 700, SpottedTheme.colors.ink),
+                    )
+                  }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+                  Text(
+                      alert.description,
+                      style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+                  )
+                }
+              }
+            }
+      }
 
-      // Nearby Alerts list
-      if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty() && !state.isAlertPreselected) {
+      if (!state.isAlertPreselected) {
         Text(
             "WHICH PET DID YOU SEE?",
             style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        // Nearby Alerts list
         if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty()) {
           Text(
               stringResource(R.string.sighting_no_missing_pet_matches_nearby),

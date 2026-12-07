@@ -106,6 +106,7 @@ fun MapPicker(
     radiusLabel: (Int) -> String = { "Within $it km" },
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
+  val isPinOnly = radiusKm == null
   val openLabel = stringResource(R.string.map_picker_open_full_screen)
   val label = if (location == null || radiusKm == null) null else radiusLabel(radiusKm)
   Box(
@@ -118,7 +119,8 @@ fun MapPicker(
         location,
         radiusKm,
         radiusKm?.let(::zoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
-        onTap = null,
+        onTap = if (isPinOnly) onLocationChange else null,
+        cameraFollowsLocation = true,
         Modifier.matchParentSize(),
     )
     val corner = Modifier.align(Alignment.BottomStart).padding(10.dp)
@@ -126,11 +128,13 @@ fun MapPicker(
     else MapLabel(label, MapPickerTestTags.RADIUS_LABEL, corner)
     ExpandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
     // Covers the map, so a drag scrolls the page instead of moving the page and the map at once
-    Box(
-        Modifier.matchParentSize().clickable(onClickLabel = openLabel, role = Role.Button) {
-          isFullScreen = true
-        }
-    )
+    if (!isPinOnly) {
+      Box(
+          Modifier.matchParentSize().clickable(onClickLabel = openLabel, role = Role.Button) {
+            isFullScreen = true
+          }
+      )
+    }
   }
   if (isFullScreen) {
     FullScreenMap(
@@ -174,6 +178,7 @@ private fun FullScreenMap(
           radiusKm,
           radiusKm?.let(::fullScreenZoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
           onTap = onLocationChange,
+          cameraFollowsLocation = false,
           Modifier.fillMaxSize(),
       )
       Column(
@@ -230,6 +235,7 @@ private fun PinMap(
     radiusKm: Int?,
     zoom: Float,
     onTap: ((Location) -> Unit)?,
+    cameraFollowsLocation: Boolean,
     modifier: Modifier,
 ) {
   val context = LocalContext.current
@@ -245,11 +251,14 @@ private fun PinMap(
       mapView.onDetach()
     }
   }
-  // The preview follows the location and the radius, so the pin and the whole circle stay in
-  // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
-  // the user's zoom and panning.
+  // Embedded maps follow the chosen location. The full-screen map initializes once so a tap
+  // doesn't undo the user's zoom or panning.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
-  LaunchedEffect(center, radiusKm, zoom) {
+  LaunchedEffect(
+      mapView,
+      if (cameraFollowsLocation) center else null,
+      if (cameraFollowsLocation) zoom else null,
+  ) {
     mapView.controller.setZoom(zoom.toDouble())
     mapView.controller.setCenter(center)
   }
