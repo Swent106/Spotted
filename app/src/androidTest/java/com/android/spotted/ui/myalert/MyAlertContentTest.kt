@@ -5,16 +5,22 @@ package com.android.spotted.ui.myalert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
@@ -27,6 +33,7 @@ import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.trust.TrustLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -175,7 +182,7 @@ class MyAlertContentTest {
         onDismiss = { dismissed += it },
     )
 
-    node(MyAlertScreenTestTags.status(PENDING.id)).assertTextEquals("To review")
+    node(MyAlertScreenTestTags.status(PENDING.id)).assertTextEquals("New")
     node(MyAlertScreenTestTags.confirm(PENDING.id)).performScrollTo().performClick()
     node(MyAlertScreenTestTags.dismiss(PENDING.id)).performScrollTo().performClick()
 
@@ -394,16 +401,19 @@ class MyAlertContentTest {
         MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(withDirection))
     )
 
-    node("alertDetail_sightingDirection_${withDirection.id}").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Went NE").performScrollTo().assertIsDisplayed()
+    val chip = "alertDetail_sightingDirection_${withDirection.id}"
+    node(chip).performScrollTo().assertIsDisplayed()
+    composeTestRule
+        .onNode(hasText("NE") and hasAnyAncestor(hasTestTag(chip)), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
-  fun sightingWithDetails_displaysAllKnownAnimalDetails() {
+  fun sightingWithDetails_displaysAllKnownAnimalDetailsOnOneLine() {
     val withDetails =
         PENDING.copy(
             activities = setOf(AnimalActivity.WALKING, AnimalActivity.EATING),
-            conditions = setOf(AnimalCondition.LOOKS_FINE),
+            conditions = setOf(AnimalCondition.INJURED),
             reactions = setOf(AnimalReaction.CAME_CLOSER),
             placeType = PlaceType.PARK,
             collar = CollarStatus.WORE_COLLAR,
@@ -412,68 +422,112 @@ class MyAlertContentTest {
         MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(withDetails))
     )
 
-    node(MyAlertScreenTestTags.detail(withDetails.id, "activity"))
+    node(MyAlertScreenTestTags.details(withDetails.id))
         .performScrollTo()
-        .assertTextEquals("Activity: Walking, Eating")
-    node(MyAlertScreenTestTags.detail(withDetails.id, "conditions"))
-        .performScrollTo()
-        .assertTextEquals("Condition: Looks Fine")
-    node(MyAlertScreenTestTags.detail(withDetails.id, "reactions"))
-        .performScrollTo()
-        .assertTextEquals("Reaction: Came Closer")
-    node(MyAlertScreenTestTags.detail(withDetails.id, "place"))
-        .performScrollTo()
-        .assertTextEquals("Place: Park")
-    node(MyAlertScreenTestTags.detail(withDetails.id, "collar"))
-        .performScrollTo()
-        .assertTextEquals("Collar: Wore Collar")
+        .assertTextEquals("Walking, Eating · Injured · Came Closer · Park · Wore Collar")
   }
 
   @Test
-  fun sightingWithInjury_displaysInjuredCondition() {
+  fun sightingWithAnInjury_showsTheInjuryInBold() {
     val injured = PENDING.copy(conditions = setOf(AnimalCondition.INJURED))
     setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(injured)))
 
-    node(MyAlertScreenTestTags.detail(injured.id, "conditions"))
-        .assertTextEquals("Condition: Injured")
+    val text =
+        node(MyAlertScreenTestTags.details(injured.id))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .first()
+    assertTrue(
+        text.spanStyles.any {
+          text.substring(it.start, it.end) == "Injured" && it.item.fontWeight == FontWeight.Bold
+        }
+    )
+  }
+
+  @Test
+  fun reporterWithoutTrust_showsNoBadge_soNewIsOnlyTheStatus() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            reporterTrustLevels = mapOf(PENDING.reporterId to TrustLevel.NEW),
+        )
+    )
+
+    node("myalert_trustBadge").assertDoesNotExist()
+    composeTestRule
+        .onAllNodes(
+            hasText("New") and
+                hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(PENDING.id))),
+            useUnmergedTree = true,
+        )
+        .assertCountEquals(1)
+  }
+
+  @Test
+  fun trustedReporter_showsTheTrustBadge() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            reporterTrustLevels = mapOf(PENDING.reporterId to TrustLevel.TRUSTED),
+        )
+    )
+
+    node("myalert_trustBadge").assertExists()
   }
 
   @Test
   fun sightingWithoutDetails_displaysNoUnknownValues() {
     setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)))
 
-    node(MyAlertScreenTestTags.detail(PENDING.id, "activity")).assertDoesNotExist()
-    node(MyAlertScreenTestTags.detail(PENDING.id, "conditions")).assertDoesNotExist()
-    node(MyAlertScreenTestTags.detail(PENDING.id, "reactions")).assertDoesNotExist()
-    node(MyAlertScreenTestTags.detail(PENDING.id, "place")).assertDoesNotExist()
-    node(MyAlertScreenTestTags.detail(PENDING.id, "collar")).assertDoesNotExist()
+    node(MyAlertScreenTestTags.details(PENDING.id)).assertDoesNotExist()
     composeTestRule.onNodeWithText("Unknown", useUnmergedTree = true).assertDoesNotExist()
   }
 
   @Test
-  fun sightingWithSingleDetails_displaysEachValueWithoutUnknowns() {
-    val withReaction =
-        PENDING.copy(id = "s-reaction", reactions = setOf(AnimalReaction.CAME_CLOSER))
-    val withPlace = PENDING.copy(id = "s-place", placeType = PlaceType.PARK)
-    val withCollar = PENDING.copy(id = "s-collar", collar = CollarStatus.WORE_COLLAR)
+  fun sightingTitle_showsTheStreet() {
     setContent(
         MyAlertUiState(
             isLoading = false,
             alert = MILO_ALERT,
-            sightings = listOf(withReaction, withPlace, withCollar),
+            sightings = listOf(PENDING),
+            streetNames = mapOf(PENDING.id to "Rue de Veyrier"),
+            nowMillis = PENDING.seenAtMillis + 20 * 60_000L,
         )
     )
 
-    node(MyAlertScreenTestTags.detail(withReaction.id, "reactions"))
-        .performScrollTo()
-        .assertTextEquals("Reaction: Came Closer")
-    node(MyAlertScreenTestTags.detail(withPlace.id, "place"))
-        .performScrollTo()
-        .assertTextEquals("Place: Park")
-    node(MyAlertScreenTestTags.detail(withCollar.id, "collar"))
-        .performScrollTo()
-        .assertTextEquals("Collar: Wore Collar")
-    composeTestRule.onNodeWithText("Unknown", useUnmergedTree = true).assertDoesNotExist()
+    composeTestRule.onNodeWithText("20 min ago · Rue de Veyrier").assertExists()
+  }
+
+  @Test
+  fun sightingTitle_withoutAStreet_showsTheCoordinates() {
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(CONFIRMED)))
+
+    composeTestRule
+        .onNode(
+            hasText("46.1950, 6.1580", substring = true) and
+                hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(CONFIRMED.id))),
+            useUnmergedTree = true,
+        )
+        .assertExists()
+  }
+
+  @Test
+  fun likelyArea_showsItsChip() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            likelyArea = AREA,
+        )
+    )
+
+    node(MyAlertScreenTestTags.LIKELY_AREA).assertExists()
+    composeTestRule.onNodeWithText("Most likely area · 400 m").assertExists()
   }
 
   @Test

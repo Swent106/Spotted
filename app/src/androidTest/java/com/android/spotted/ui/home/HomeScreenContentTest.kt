@@ -177,6 +177,13 @@ class HomeScreenContentTest {
   }
 
   @Test
+  fun header_withAFullName_greetsByFirstNameOnly() {
+    setContent(HomeUiState(userName = "Rayen ELAFRIT"))
+
+    composeTestRule.onNodeWithText("Hey Rayen").assertIsDisplayed()
+  }
+
+  @Test
   fun header_withoutAName_saysHey() {
     setContent(HomeUiState(userName = ""))
 

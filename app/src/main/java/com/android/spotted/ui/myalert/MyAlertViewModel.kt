@@ -49,6 +49,8 @@ class MyAlertViewModel(
   // Tracks the stream error so a successful snapshot clears only that error, not action errors.
   private var sightingsError: String? = null
   private var trustLevelsRequestId = 0L
+  // Sightings whose street was already asked for, so a failure or a new snapshot never re-asks
+  private val streetRequested = mutableSetOf<String>()
 
   init {
     loadAlert()
@@ -73,6 +75,7 @@ class MyAlertViewModel(
                           alert = alert,
                           isLoading = false,
                           isClosed = alert.status == AlertStatus.CLOSED,
+                          nowMillis = now(),
                       )
                     }
                     observeSightings(alert)
@@ -114,12 +117,14 @@ class MyAlertViewModel(
                           reporterId in reporterIds
                         },
                     likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
+                    nowMillis = now(),
                     errorMessage = if (it.errorMessage == sightingsError) null else it.errorMessage,
                 )
               }
               sightingsError = null
               loadTrustLevels(sightings)
               loadHiddenVoteCounts(hiddenIds)
+              loadStreetNames(sightings)
             },
             onFailure = { failure ->
               val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
@@ -129,6 +134,23 @@ class MyAlertViewModel(
         )
       }
     }
+  }
+
+  /**
+   * Names the street of each sighting ("Rue de Veyrier"). A sighting keeps the same place, so its
+   * street is asked for once, even if that fails; without a name, the screen shows its coordinates.
+   */
+  private fun loadStreetNames(sightings: List<Sighting>) {
+    val repository = addressRepository ?: return
+    sightings
+        .filter { streetRequested.add(it.id) }
+        .forEach { sighting ->
+          viewModelScope.launch {
+            repository.streetName(sighting.location).onSuccess { street ->
+              _uiState.update { it.copy(streetNames = it.streetNames + (sighting.id to street)) }
+            }
+          }
+        }
   }
 
   /** Loads optional trust metadata separately so a failed read never hides its sighting. */

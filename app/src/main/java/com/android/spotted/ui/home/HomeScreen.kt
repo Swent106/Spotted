@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -453,7 +454,16 @@ private fun ReportMissingButton(onClick: () -> Unit) {
   }
 }
 
-/** "Hey Rayen", then the scan a tag, settings and notifications buttons. */
+/**
+ * The first word of [userName], the full profile name (e.g. "Rayen ELAFRIT"), or an empty string
+ * while there is no name.
+ */
+internal fun firstName(userName: String): String = userName.trim().split(Regex("\\s+")).first()
+
+/**
+ * "Hey Rayen" (just "Hey" while there is no name), then the scan a tag, settings and notifications
+ * buttons.
+ */
 @Composable
 private fun Header(
     userName: String,
@@ -463,6 +473,7 @@ private fun Header(
     onSettingsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
 ) {
+  val firstName = firstName(userName)
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
     // Avatar: the profile photo, or the default one while there is none
     PetPhoto(
@@ -475,7 +486,8 @@ private fun Header(
     )
     Spacer(Modifier.width(12.dp))
     Text(
-        if (userName.isBlank()) "Hey" else "Hey $userName",
+        if (firstName.isEmpty()) stringResource(R.string.home_greeting)
+        else stringResource(R.string.home_greeting_name, firstName),
         style = jakarta(22, 28f, FontWeight.Bold, SpottedTheme.colors.ink),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
