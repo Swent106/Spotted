@@ -76,6 +76,9 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION)
         .performScrollTo()
         .assertIsDisplayed()
+
+    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
@@ -98,6 +101,36 @@ class ReportSightingContentTest {
     val location = selectedLocation ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, 0.01)
     assertEquals(DefaultMapCenter.longitude, location.longitude, 0.01)
+
+  fun alertReport_skipsPetSelection() {
+    composeTestRule.setContent {
+      ReportSightingContent(
+          state =
+              ReportSightingUiState(
+                  isAlertPreselected = true,
+                  selectedAlertId = "alert_1",
+                  nearbyAlerts =
+                      listOf(
+                          NearbyAlertOption(
+                              alertId = "alert_1",
+                              petName = "Milo",
+                              description = "Orange tabby",
+                          ),
+                      ),
+              ),
+      )
+    }
+
+    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.LOCATION_CARD).assertExists()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
+        .performScrollTo()
+        .assertExists()
   }
 
   @Test
@@ -292,7 +325,8 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.OFFLINE_BANNER)
         .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("You are offline").assertIsDisplayed()
+    // "You're offline" is said by the app-wide banner only
+    composeTestRule.onNodeWithText("You are offline").assertDoesNotExist()
     composeTestRule.onNodeWithText("Saved on your phone, sent when signal is back").assertExists()
   }
 
@@ -455,22 +489,7 @@ class ReportSightingContentTest {
   @Test
   fun reportSightingScreen_wrapper_fullInteraction_triggersSubmittedCallback() = runBlocking {
     var submittedCalled = false
-    val sightingRepo =
-        object : SightingRepository {
-          override fun getNewId(): String = "id_1"
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
-        }
+    val sightingRepo = InMemorySightingRepository()
     val photoRepo = FakePhotoRepository()
     val authRepo = FakeAuthRepository()
     authRepo.signInWithGoogle("token")
@@ -718,6 +737,9 @@ class ReportSightingContentTest {
 
     override fun observeSightingsForAlert(alertId: String) =
         flowOf(Result.success(sightings.filter { it.alertId == alertId }))
+
+    override fun observeSightingsByReporter(reporterId: String) =
+        flowOf(Result.success(sightings.filter { it.reporterId == reporterId }))
 
     override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
         Result.success(Unit)

@@ -22,14 +22,12 @@ import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
 import com.android.spotted.model.sighting.CollarStatus
 import com.android.spotted.model.sighting.PlaceType
-import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -102,7 +100,7 @@ class ReportSightingViewModelTest {
   }
 
   @Test
-  fun factory_executesFactoryAndInnerRepo() = runTest {
+  fun factory_executesFactory() = runTest {
     runCatching {
       val factoryVm = ReportSightingViewModel.Factory.create(ReportSightingViewModel::class.java)
       factoryVm.setSpecies(Species.CAT)
@@ -110,30 +108,6 @@ class ReportSightingViewModelTest {
       factoryVm.selectNoMatchingAlert()
       factoryVm.submitSighting()
     }
-
-    val innerRepo =
-        object : SightingRepository {
-          override fun getNewId(): String = "id"
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
-        }
-    assertEquals("id", innerRepo.getNewId())
-    assertTrue(
-        innerRepo
-            .reportSighting(Sighting("id", "rep", Location(0.0, 0.0), 1L, Species.DOG))
-            .isSuccess,
-    )
-    assertTrue(innerRepo.getSightingsForAlert("alert-1").getOrNull()?.isEmpty() == true)
   }
 
   @Test
@@ -415,20 +389,9 @@ class ReportSightingViewModelTest {
   @Test
   fun submitSighting_unexpectedException_setsErrorMessage() = runTest {
     val throwingRepo =
-        object : SightingRepository {
+        // Only getNewId differs from the fake
+        object : SightingRepository by FakeSightingRepository() {
           override fun getNewId(): String = throw RuntimeException("Unexpected crash")
-
-          override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-              Result.success(Unit)
-
-          override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
-              Result.success(emptyList())
-
-          override fun observeSightingsForAlert(alertId: String) =
-              flowOf(Result.success(emptyList<Sighting>()))
-
-          override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-              Result.success(Unit)
         }
     val vm =
         ReportSightingViewModel(
@@ -476,9 +439,123 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertEquals("alert-milo", state.selectedAlertId)
+    assertTrue(state.isAlertPreselected)
     assertEquals(Species.CAT, state.selectedSpecies)
     assertEquals(listOf("Milo"), state.nearbyAlerts.map { it.petName })
     assertTrue(state.canSubmit)
+  }
+
+  @Test
+  fun generalReport_doesNotPreselectAnAlert() = runTest {
+    val alertRepository = FakeAlertRepository()
+    alertRepository.publishAlert(
+        Alert(
+            id = "alert-milo",
+            petId = "pet-milo",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+        )
+    )
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository = alertRepository,
+        )
+
+    vm.setLocation(Location(46.52, 6.63))
+    advanceUntilIdle()
+    vm.selectAlert("alert-milo")
+
+    assertFalse(viewModel.uiState.value.isAlertPreselected)
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertEquals(listOf("Milo"), vm.uiState.value.nearbyAlerts.map { it.petName })
+  }
+
+  @Test
+  fun preselectAlert_setsFlagBeforeDelayedLookup() = runTest {
+    val alertRepository = FakeAlertRepository()
+    val alert =
+        Alert(
+            id = "alert-milo",
+            petId = "pet-milo",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+        )
+    alertRepository.publishAlert(alert)
+
+    val lookupStarted = CompletableDeferred<Unit>()
+    val lookupResult = CompletableDeferred<Result<Alert?>>()
+    val delayedRepository =
+        object : AlertRepository by alertRepository {
+          override suspend fun getAlertById(id: String): Result<Alert?> {
+            lookupStarted.complete(Unit)
+            return lookupResult.await()
+          }
+        }
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository = delayedRepository,
+        )
+
+    vm.preselectAlert(alert.id)
+    lookupStarted.await()
+
+    assertTrue(vm.uiState.value.isAlertPreselected)
+
+    lookupResult.complete(Result.success(alert))
+    advanceUntilIdle()
+
+    assertTrue(vm.uiState.value.isAlertPreselected)
+    assertEquals(alert.id, vm.uiState.value.selectedAlertId)
+  }
+
+  @Test
+  fun preselectAlert_closedOrMissingAlertFallsBackToGeneralReport() = runTest {
+    val alertRepository = FakeAlertRepository()
+    val closedAlert =
+        Alert(
+            id = "alert-closed",
+            petId = "pet-closed",
+            ownerId = "owner",
+            lastKnownLocation = Location(46.52, 6.63),
+            lostAtMillis = 0L,
+            petName = "Milo",
+            petSpecies = Species.CAT,
+            status = AlertStatus.CLOSED,
+        )
+    val vm =
+        ReportSightingViewModel(
+            sightingRepository = sightingRepository,
+            photoRepository = photoRepository,
+            authRepository = authRepository,
+            alertRepository =
+                object : AlertRepository by alertRepository {
+                  override suspend fun getAlertById(id: String): Result<Alert?> =
+                      if (id == closedAlert.id) Result.success(closedAlert)
+                      else Result.success(null)
+                },
+        )
+
+    vm.preselectAlert(closedAlert.id)
+    advanceUntilIdle()
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertNull(vm.uiState.value.selectedAlertId)
+
+    vm.preselectAlert("missing-alert")
+    advanceUntilIdle()
+    assertFalse(vm.uiState.value.isAlertPreselected)
+    assertNull(vm.uiState.value.selectedAlertId)
   }
 
   @Test
@@ -1405,6 +1482,21 @@ class ReportSightingViewModelTest {
   @Test
   fun isOffline_isFalseWithoutANetworkMonitor() {
     assertFalse(viewModel.uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOffline_followsTheConnection_whileTheFormStaysOpen() {
+    network.online = true
+    val vm = offlineViewModel()
+    assertFalse(vm.uiState.value.isOffline)
+
+    network.online = false
+    assertTrue(vm.uiState.value.isOffline)
+
+    network.online = true
+    assertFalse(vm.uiState.value.isOffline)
+    // Watched only through the ViewModel, which keeps listening while it lives
+    assertTrue(network.isWatched)
   }
 
   @Test

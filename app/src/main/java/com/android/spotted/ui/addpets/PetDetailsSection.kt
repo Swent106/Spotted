@@ -37,9 +37,9 @@ object PetDetailsSectionTestTags {
 }
 
 /**
- * The optional details of a pet (Figma 03c and 21e): breed, birth year, then one row of chips per
- * detail. Written for both pet forms; Edit pet shows it under "Characteristics". Stateless: every
- * change goes to a callback, and the screen's ViewModel decides what to keep.
+ * The optional details of a pet, shared by the Add pet details page (Figma 03c) and Edit pet (Figma
+ * 21e): breed, birth year, then one row of chips per detail. Stateless: every change goes to a
+ * callback, and the screen's ViewModel decides what to keep.
  *
  * @param typedBreed the breed typed by hand before the list existed, shown until one is picked.
  * @param birthYearError why the year is refused, already resolved by the screen; null when valid.

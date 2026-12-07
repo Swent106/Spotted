@@ -1,371 +1,551 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="4700" height="1400" viewBox="0 0 4700 1400" font-family="Helvetica, Arial, sans-serif">
-<defs>
-<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
-<marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/></marker>
-</defs>
-<rect width="4700" height="1400" fill="#ffffff"/>
-<text x="20" y="52" font-size="32" fill="#111827" font-weight="bold">Spotted: architecture (MVVM) · M2</text>
-<text x="20" y="80" font-size="18" fill="#4b5563">View → ViewModel → repository interface (model/) → implementation (data/) → Android platform &amp; Firebase</text>
-<rect x="20" y="100" width="4660" height="150" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="130" font-size="17" fill="#374151" font-weight="bold">View</text>
-<text x="34" y="152" font-size="17" fill="#374151">(Compose)</text>
-<text x="34" y="174" font-size="17" fill="#374151">ui/&lt;feature&gt;/</text>
-<rect x="20" y="270" width="4660" height="250" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="300" font-size="17" fill="#374151" font-weight="bold">ViewModel</text>
-<text x="34" y="322" font-size="17" fill="#374151">StateFlow&lt;UiState&gt;</text>
-<text x="34" y="344" font-size="17" fill="#374151">Factory injects</text>
-<text x="34" y="366" font-size="17" fill="#374151">interfaces</text>
-<rect x="20" y="540" width="4660" height="230" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="570" font-size="17" fill="#374151" font-weight="bold">Model</text>
-<text x="34" y="592" font-size="17" fill="#374151">model/</text>
-<text x="34" y="614" font-size="17" fill="#374151">interfaces +</text>
-<text x="34" y="636" font-size="17" fill="#374151">data classes</text>
-<rect x="20" y="790" width="4660" height="230" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="820" font-size="17" fill="#374151" font-weight="bold">Data</text>
-<text x="34" y="842" font-size="17" fill="#374151">data/</text>
-<text x="34" y="864" font-size="17" fill="#374151">implementations</text>
-<rect x="20" y="1040" width="4660" height="170" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="1070" font-size="17" fill="#374151" font-weight="bold">Android</text>
-<text x="34" y="1092" font-size="17" fill="#374151">platform &amp;</text>
-<text x="34" y="1114" font-size="17" fill="#374151">Firebase</text>
-<rect x="20" y="1230" width="4660" height="150" rx="10" fill="#fafafa" stroke="#9ca3af" stroke-dasharray="8 6"/>
-<text x="34" y="1260" font-size="17" fill="#374151" font-weight="bold">Outside</text>
-<text x="34" y="1282" font-size="17" fill="#374151">the app</text>
-<rect x="300" y="115" width="484" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="542" y="150" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">MainActivity</text>
-<text x="542" y="170" font-size="16" text-anchor="middle" fill="#111827">NavHost · NotificationRouting</text>
-<text x="542" y="190" font-size="16" text-anchor="middle" fill="#111827">new-sighting notifications</text>
-<text x="542" y="210" font-size="16" text-anchor="middle" fill="#111827">deep link spotted://alert/{id}</text>
-<rect x="300" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="416" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">MainViewModel</text>
-<text x="416" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Auth · User</text>
-<rect x="552" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="668" y="335" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NearbyAlertsViewModel</text>
-<text x="668" y="355" font-size="16" text-anchor="middle" fill="#111827">uses: Auth · User</text>
-<text x="668" y="375" font-size="16" text-anchor="middle" fill="#111827">Alert · Notifier</text>
-<text x="668" y="395" font-size="16" text-anchor="middle" fill="#111827">AlertsToNotify</text>
-<rect x="804" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="920" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">SignInScreen</text>
-<text x="920" y="190" font-size="16" text-anchor="middle" fill="#111827">Credential Manager</text>
-<rect x="804" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="920" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">SignInViewModel</text>
-<text x="920" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Auth</text>
-<rect x="1056" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="1172" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PersonalInfoScreen</text>
-<text x="1172" y="190" font-size="16" text-anchor="middle" fill="#111827">MapPicker · photo picker</text>
-<rect x="1056" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="1172" y="345" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PersonalInfoViewModel</text>
-<text x="1172" y="365" font-size="16" text-anchor="middle" fill="#111827">uses: User · Location</text>
-<text x="1172" y="385" font-size="16" text-anchor="middle" fill="#111827">Address · Photo</text>
-<rect x="1308" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="1424" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AddPetsScreen</text>
-<text x="1424" y="190" font-size="16" text-anchor="middle" fill="#111827">PetPhotoPicker</text>
-<rect x="1308" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="1424" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AddPetsViewModel</text>
-<text x="1424" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Pet · Photo</text>
-<rect x="1560" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="1676" y="160" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">HomeScreen</text>
-<text x="1676" y="180" font-size="16" text-anchor="middle" fill="#111827">+ AlertsMapScreen</text>
-<text x="1676" y="200" font-size="16" text-anchor="middle" fill="#111827">bell · scan a tag</text>
-<rect x="1560" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="1676" y="335" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">HomeViewModel</text>
-<text x="1676" y="355" font-size="16" text-anchor="middle" fill="#111827">uses: Auth · User · Pet</text>
-<text x="1676" y="375" font-size="16" text-anchor="middle" fill="#111827">Alert · Address</text>
-<text x="1676" y="395" font-size="16" text-anchor="middle" fill="#111827">Photo · Location</text>
-<rect x="1812" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="1928" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">HelperProfileScreen</text>
-<text x="1928" y="190" font-size="16" text-anchor="middle" fill="#111827">delete account dialog</text>
-<rect x="1812" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="1928" y="345" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">HelperProfileViewModel</text>
-<text x="1928" y="365" font-size="16" text-anchor="middle" fill="#111827">uses: User · Auth · Pet</text>
-<text x="1928" y="385" font-size="16" text-anchor="middle" fill="#111827">Alert · Photo</text>
-<rect x="2064" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="2180" y="160" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetProfileScreen</text>
-<text x="2180" y="180" font-size="16" text-anchor="middle" fill="#111827">edit · delete</text>
-<text x="2180" y="200" font-size="16" text-anchor="middle" fill="#111827">link a tag</text>
-<rect x="2064" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="2180" y="345" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetProfileViewModel</text>
-<text x="2180" y="365" font-size="16" text-anchor="middle" fill="#111827">uses: Pet</text>
-<text x="2180" y="385" font-size="16" text-anchor="middle" fill="#111827">(delete: EditPetViewModel)</text>
-<rect x="2316" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="2432" y="180" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">EditPetScreen</text>
-<rect x="2316" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="2432" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">EditPetViewModel</text>
-<text x="2432" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Pet · Alert · Photo</text>
-<rect x="2568" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="2684" y="160" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">LinkTagScreen</text>
-<text x="2684" y="180" font-size="16" text-anchor="middle" fill="#111827">TagWriter (NFC)</text>
-<text x="2684" y="200" font-size="16" text-anchor="middle" fill="#111827">choose contacts</text>
-<rect x="2568" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="2684" y="335" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">LinkTagViewModel</text>
-<text x="2684" y="355" font-size="16" text-anchor="middle" fill="#111827">uses: PetTag · Pet</text>
-<text x="2684" y="375" font-size="16" text-anchor="middle" fill="#111827">User · Auth</text>
-<text x="2684" y="395" font-size="16" text-anchor="middle" fill="#111827">TagLinker</text>
-<rect x="2820" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="2936" y="160" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ScanTagScreen</text>
-<text x="2936" y="180" font-size="16" text-anchor="middle" fill="#111827">TagReader (NFC)</text>
-<text x="2936" y="200" font-size="16" text-anchor="middle" fill="#111827">call / email intents</text>
-<rect x="2820" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="2936" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ScanTagViewModel</text>
-<text x="2936" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: PetTag · Pet · Alert</text>
-<rect x="3072" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="3188" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ReportMissingScreen</text>
-<text x="3188" y="190" font-size="16" text-anchor="middle" fill="#111827">MapPicker</text>
-<rect x="3072" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="3188" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ReportMissingViewModel</text>
-<text x="3188" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Alert · Pet · Auth</text>
-<rect x="3324" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="3440" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AlertDetailScreen</text>
-<text x="3440" y="190" font-size="16" text-anchor="middle" fill="#111827">share alert link</text>
-<rect x="3324" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="3440" y="335" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AlertDetailViewModel</text>
-<text x="3440" y="355" font-size="16" text-anchor="middle" fill="#111827">uses: Alert · Location</text>
-<text x="3440" y="375" font-size="16" text-anchor="middle" fill="#111827">Auth · User</text>
-<text x="3440" y="395" font-size="16" text-anchor="middle" fill="#111827">Address</text>
-<rect x="3576" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="3692" y="160" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ReportSightingScreen</text>
-<text x="3692" y="180" font-size="16" text-anchor="middle" fill="#111827">DirectionPicker</text>
-<text x="3692" y="200" font-size="16" text-anchor="middle" fill="#111827">camera / photo picker</text>
-<rect x="3576" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="3692" y="335" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ReportSightingViewModel</text>
-<text x="3692" y="355" font-size="16" text-anchor="middle" fill="#111827">uses: Sighting · Photo</text>
-<text x="3692" y="375" font-size="16" text-anchor="middle" fill="#111827">Location · Auth</text>
-<text x="3692" y="395" font-size="16" text-anchor="middle" fill="#111827">Alert · AnimalDetector</text>
-<rect x="3828" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="3944" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">MyAlertScreen</text>
-<text x="3944" y="190" font-size="16" text-anchor="middle" fill="#111827">likely area · share</text>
-<rect x="3828" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="3944" y="345" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">MyAlertViewModel</text>
-<text x="3944" y="365" font-size="16" text-anchor="middle" fill="#111827">uses: Alert · Sighting · Auth</text>
-<text x="3944" y="385" font-size="16" text-anchor="middle" fill="#111827">LikelyAreaEstimation</text>
-<rect x="4080" y="115" width="232" height="120" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="4196" y="170" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NotificationsScreen</text>
-<text x="4196" y="190" font-size="16" text-anchor="middle" fill="#111827">new sightings list</text>
-<rect x="4080" y="285" width="232" height="150" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="4196" y="355" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NotificationsViewModel</text>
-<text x="4196" y="375" font-size="16" text-anchor="middle" fill="#111827">uses: Auth · Notification</text>
-<rect x="4332" y="115" width="272" height="150" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="4468" y="145" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ui/components (shared)</text>
-<text x="4468" y="165" font-size="16" text-anchor="middle" fill="#111827">SpottedTopBar · MapPicker</text>
-<text x="4468" y="185" font-size="16" text-anchor="middle" fill="#111827">PhotoPickerActions</text>
-<text x="4468" y="205" font-size="16" text-anchor="middle" fill="#111827">CameraPhotoFile</text>
-<text x="4468" y="225" font-size="16" text-anchor="middle" fill="#111827">LocationPermission</text>
-<text x="4468" y="245" font-size="16" text-anchor="middle" fill="#111827">NfcTagScan</text>
-<rect x="300" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="416" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AuthRepository</text>
-<text x="416" y="625" font-size="16" text-anchor="middle" fill="#111827">User</text>
-<rect x="552" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="668" y="595" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">UserRepository</text>
-<text x="668" y="615" font-size="16" text-anchor="middle" fill="#111827">UserProfile</text>
-<text x="668" y="635" font-size="16" text-anchor="middle" fill="#111827">observeUser</text>
-<rect x="804" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="920" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetRepository</text>
-<text x="920" y="625" font-size="16" text-anchor="middle" fill="#111827">Pet</text>
-<rect x="1056" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="1172" y="595" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AlertRepository</text>
-<text x="1172" y="615" font-size="16" text-anchor="middle" fill="#111827">Alert</text>
-<text x="1172" y="635" font-size="16" text-anchor="middle" fill="#111827">offline cache (last alerts)</text>
-<rect x="1308" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="1424" y="595" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">SightingRepository</text>
-<text x="1424" y="615" font-size="16" text-anchor="middle" fill="#111827">Sighting · CompassLabel</text>
-<text x="1424" y="635" font-size="16" text-anchor="middle" fill="#111827">SightingPlausibility</text>
-<rect x="1560" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="1676" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetTagRepository</text>
-<text x="1676" y="625" font-size="16" text-anchor="middle" fill="#111827">PetTag</text>
-<rect x="1812" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="1928" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PhotoRepository</text>
-<text x="1928" y="625" font-size="16" text-anchor="middle" fill="#111827">AnimalDetection</text>
-<rect x="2064" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="2180" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NotificationRepository</text>
-<text x="2180" y="625" font-size="16" text-anchor="middle" fill="#111827">SightingNotification</text>
-<rect x="2316" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="2432" y="615" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Notifier</text>
-<rect x="2568" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="2684" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">TagReader · TagWriter</text>
-<text x="2684" y="625" font-size="16" text-anchor="middle" fill="#111827">TagUri</text>
-<rect x="2820" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="2936" y="605" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">LocationRepository</text>
-<text x="2936" y="625" font-size="16" text-anchor="middle" fill="#111827">Location</text>
-<rect x="3072" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="3188" y="615" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AddressRepository</text>
-<rect x="3324" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="3440" y="615" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AnimalDetector</text>
-<rect x="3576" y="555" width="232" height="110" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="3692" y="585" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Domain logic</text>
-<text x="3692" y="605" font-size="16" text-anchor="middle" fill="#111827">TagLinker · NewIds</text>
-<text x="3692" y="625" font-size="16" text-anchor="middle" fill="#111827">AlertsToNotify</text>
-<text x="3692" y="645" font-size="16" text-anchor="middle" fill="#111827">LikelyAreaEstimation</text>
-<rect x="300" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="416" y="865" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AuthRepositoryFirebase</text>
-<rect x="552" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="668" y="865" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">UserRepositoryFirestore</text>
-<rect x="804" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="920" y="855" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetRepositoryFirestore</text>
-<text x="920" y="875" font-size="16" text-anchor="middle" fill="#111827">(uses PhotoRepository)</text>
-<rect x="1056" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="1172" y="855" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AlertRepositoryFirestore</text>
-<text x="1172" y="875" font-size="16" text-anchor="middle" fill="#111827">AlertDto</text>
-<rect x="1308" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="1424" y="855" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">SightingRepository</text>
-<text x="1424" y="875" font-size="16" text-anchor="middle" fill="#111827">Firestore</text>
-<rect x="1560" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="1676" y="865" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PetTagRepositoryFirestore</text>
-<rect x="1812" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="1928" y="835" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">PhotoRepositoryFirestore</text>
-<text x="1928" y="855" font-size="16" text-anchor="middle" fill="#111827">+ FirestorePhotoFetcher</text>
-<text x="1928" y="875" font-size="16" text-anchor="middle" fill="#111827">PhotoRepository</text>
-<text x="1928" y="895" font-size="16" text-anchor="middle" fill="#111827">FirebaseStorage</text>
-<rect x="2064" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="2180" y="845" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NotificationRepository</text>
-<text x="2180" y="865" font-size="16" text-anchor="middle" fill="#111827">Default</text>
-<text x="2180" y="885" font-size="16" text-anchor="middle" fill="#111827">(Alert + Sighting repos)</text>
-<rect x="2316" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="2432" y="845" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">SystemNotifier</text>
-<text x="2432" y="865" font-size="16" text-anchor="middle" fill="#111827">channels: sightings,</text>
-<text x="2432" y="885" font-size="16" text-anchor="middle" fill="#111827">nearby_alerts</text>
-<rect x="2568" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="2684" y="845" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NfcTagReader</text>
-<text x="2684" y="865" font-size="16" text-anchor="middle" fill="#111827">NfcTagWriter</text>
-<text x="2684" y="885" font-size="16" text-anchor="middle" fill="#111827">NdefTagParsing</text>
-<rect x="2820" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="2936" y="855" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">LocationRepositoryFused</text>
-<text x="2936" y="875" font-size="16" text-anchor="middle" fill="#111827">+ Provider</text>
-<rect x="3072" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="3188" y="855" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AddressRepository</text>
-<text x="3188" y="875" font-size="16" text-anchor="middle" fill="#111827">Geocoder</text>
-<rect x="3324" y="805" width="232" height="110" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="3440" y="865" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">AnimalDetectorMlKit</text>
-<rect x="300" y="1060" width="232" height="110" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-<text x="416" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Firebase Auth</text>
-<text x="416" y="1130" font-size="16" text-anchor="middle" fill="#111827">Google sign-in</text>
-<rect x="552" y="1060" width="1240" height="110" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-<text x="1172" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Cloud Firestore</text>
-<text x="1172" y="1130" font-size="16" text-anchor="middle" fill="#111827">users · pets · alerts · sightings · petTags · photos</text>
-<rect x="1812" y="1060" width="232" height="110" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-<text x="1928" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Cloud Storage</text>
-<text x="1928" y="1130" font-size="16" text-anchor="middle" fill="#111827">pet photos</text>
-<rect x="2316" y="1060" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="2432" y="1120" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">NotificationManager</text>
-<rect x="2568" y="1060" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="2684" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Android NFC</text>
-<text x="2684" y="1130" font-size="16" text-anchor="middle" fill="#111827">NDEF</text>
-<rect x="2820" y="1060" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="2936" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Fused Location</text>
-<text x="2936" y="1130" font-size="16" text-anchor="middle" fill="#111827">Play Services</text>
-<rect x="3072" y="1060" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="3188" y="1120" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Android Geocoder</text>
-<rect x="3324" y="1060" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="3440" y="1110" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ML Kit</text>
-<text x="3440" y="1130" font-size="16" text-anchor="middle" fill="#111827">image labeling</text>
-<rect x="2568" y="1250" width="232" height="110" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="2684" y="1290" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Physical NFC tag</text>
-<text x="2684" y="1310" font-size="16" text-anchor="middle" fill="#111827">on the pet's collar</text>
-<text x="2684" y="1330" font-size="16" text-anchor="middle" fill="#111827">https://…/t/{tagId}</text>
-<line x1="501.13513513513516" y1="235" x2="467.0810810810811" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="582.8648648648649" y1="235" x2="616.918918918919" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="920" y1="235" x2="920" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1172" y1="235" x2="1172" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1424" y1="235" x2="1424" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1676" y1="235" x2="1676" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1928" y1="235" x2="1928" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2180" y1="235" x2="2180" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2432" y1="235" x2="2432" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2684" y1="235" x2="2684" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2936" y1="235" x2="2936" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3188" y1="235" x2="3188" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3440" y1="235" x2="3440" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3692" y1="235" x2="3692" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3944" y1="235" x2="3944" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="4196" y1="235" x2="4196" y2="285" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="416" y1="805" x2="416" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="668" y1="805" x2="668" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="920" y1="805" x2="920" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="1172" y1="805" x2="1172" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="1424" y1="805" x2="1424" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="1676" y1="805" x2="1676" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="1928" y1="805" x2="1928" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="2180" y1="805" x2="2180" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="2432" y1="805" x2="2432" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="2684" y1="805" x2="2684" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="2936" y1="805" x2="2936" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="3188" y1="805" x2="3188" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="3440" y1="805" x2="3440" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<line x1="1928" y1="435" x2="1928" y2="555" stroke="#374151" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1776.75" y="483" width="302.5" height="22" rx="4" fill="#ffffff"/>
-<text x="1928" y="499" font-size="14" text-anchor="middle" fill="#374151">constructor injection (interfaces only)</text>
-<line x1="416" y1="915" x2="416" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="772" y1="915" x2="1063.2941176470588" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="974.3529411764706" y1="915" x2="1117.6470588235295" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1172" y1="915" x2="1172" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1369.6470588235295" y1="915" x2="1226.3529411764705" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1572" y1="915" x2="1280.7058823529412" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1824" y1="915" x2="1335.0588235294117" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="1928" y1="915" x2="1928" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2076" y1="805" x2="1276" y2="665" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2076" y1="805" x2="1528" y2="665" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2432" y1="915" x2="2432" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2684" y1="915" x2="2684" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2936" y1="915" x2="2936" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3188" y1="915" x2="3188" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="3440" y1="915" x2="3440" y2="1060" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="2684" y1="1250" x2="2684" y2="1170" stroke="#374151" stroke-width="1.5" stroke-dasharray="3 5" marker-end="url(#arrow)"/>
-<rect x="2634" y="1198" width="100" height="22" rx="4" fill="#ffffff"/>
-<text x="2684" y="1214" font-size="14" text-anchor="middle" fill="#374151">read / write</text>
-<!-- Legend -->
-<text x="150" y="1282" font-size="20" font-weight="bold" fill="#111827">Legend</text>
-<rect x="260" y="1252" width="210" height="34" rx="10" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
-<text x="365" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">View (Compose)</text>
-<rect x="480" y="1252" width="210" height="34" rx="10" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
-<text x="585" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">ViewModel</text>
-<rect x="700" y="1252" width="210" height="34" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
-<text x="805" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Interface / model</text>
-<rect x="920" y="1252" width="210" height="34" rx="10" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
-<text x="1025" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Implementation</text>
-<rect x="1140" y="1252" width="210" height="34" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
-<text x="1245" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Android platform / device</text>
-<rect x="1360" y="1252" width="210" height="34" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-<text x="1465" y="1274" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Firebase product</text>
-<line x1="260" y1="1326" x2="330" y2="1326" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="345" y="1331" font-size="16" fill="#111827">calls / uses</text>
-<line x1="560" y1="1326" x2="630" y2="1326" stroke="#374151" stroke-width="2" stroke-dasharray="10 6" marker-end="url(#tri)"/>
-<text x="645" y="1331" font-size="16" fill="#111827">implements</text>
-<line x1="860" y1="1326" x2="930" y2="1326" stroke="#374151" stroke-width="2" stroke-dasharray="3 5" marker-end="url(#arrow)"/>
-<text x="945" y="1331" font-size="16" fill="#111827">physical interaction</text>
-<rect x="1200" y="1309" width="260" height="34" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="1330" y="1331" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Planned (upcoming sprints)</text>
-<!-- Planned components -->
-<rect x="3828" y="555" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="3944" y="584" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">TrustScore</text>
-<text x="3944" y="604" font-size="16" text-anchor="middle" fill="#111827">from confirmed and</text>
-<text x="3944" y="624" font-size="16" text-anchor="middle" fill="#111827">false sightings · levels</text>
-<text x="3944" y="655" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<rect x="3828" y="805" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="3944" y="834" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">TrustedScoreWriter</text>
-<text x="3944" y="854" font-size="16" text-anchor="middle" fill="#111827">only path that updates</text>
-<text x="3944" y="874" font-size="16" text-anchor="middle" fill="#111827">trust counters</text>
-<text x="3944" y="905" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<line x1="3944" y1="805" x2="3944" y2="665" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="4080" y="555" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="4196" y="594" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">BlockRepository</text>
-<text x="4196" y="614" font-size="16" text-anchor="middle" fill="#111827">blocked users</text>
-<text x="4196" y="655" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<rect x="4080" y="805" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="4196" y="844" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">BlockRepository</text>
-<text x="4196" y="864" font-size="16" text-anchor="middle" fill="#111827">Firestore</text>
-<text x="4196" y="905" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<line x1="4196" y1="805" x2="4196" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#tri)"/>
-<rect x="4332" y="555" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="4448" y="594" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">UserReportRepository</text>
-<text x="4448" y="614" font-size="16" text-anchor="middle" fill="#111827">UserReport · reason</text>
-<text x="4448" y="655" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<rect x="4332" y="805" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="4448" y="844" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">UserReportRepository</text>
-<text x="4448" y="864" font-size="16" text-anchor="middle" fill="#111827">Firestore</text>
-<text x="4448" y="905" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<line x1="4448" y1="805" x2="4448" y2="665" stroke="#374151" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#tri)"/>
-<rect x="2860" y="1250" width="232" height="110" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="2976" y="1289" font-size="16" text-anchor="middle" fill="#111827" font-weight="bold">Tag web page</text>
-<text x="2976" y="1309" font-size="16" text-anchor="middle" fill="#111827">for finders without the app</text>
-<text x="2976" y="1350" font-size="12" text-anchor="middle" fill="#be185d" font-style="italic">Planned · upcoming sprints</text>
-<line x1="2800" y1="1305" x2="2860" y2="1305" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="6640" height="1400" viewBox="0.0 0.0 6640.0 1400.0">
+<rect x="0" y="0" width="6640" height="1400" fill="#ffffff"/>
+<rect x="20" y="100" width="6600" height="150" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="20" y="270" width="6600" height="250" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="20" y="540" width="6600" height="230" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="20" y="790" width="6600" height="230" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="20" y="1040" width="6600" height="170" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="20" y="1230" width="6600" height="150" rx="32" fill="#fafafa" stroke="#9ca3af" stroke-width="1" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="300" y="115" width="484" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="300" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="552" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="804" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="804" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="1056" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="1056" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="1308" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="1308" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="1560" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="1560" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="1812" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="1812" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="2064" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="2064" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="2316" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="2316" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="2568" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="2568" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="2820" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="2820" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="3072" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="3072" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="3324" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="3324" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="3576" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="3576" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="3828" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="3828" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="4080" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="4080" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="4332" y="115" width="272" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="300" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="552" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="804" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="1056" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="1308" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="1560" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="1812" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="2064" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="2316" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="2568" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="2820" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="3072" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="3324" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="3576" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="300" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="552" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="804" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="1056" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="1308" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="1560" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="1812" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="2064" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="2316" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="2568" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="2820" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="3072" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="3324" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="300" y="1070.0" width="232" height="110" rx="27.5" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+<rect x="552" y="1070.0" width="1240" height="110" rx="27.5" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+<rect x="1812" y="1070.0" width="232" height="110" rx="27.5" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+<rect x="2316" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="2568" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="2820" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="3072" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="3324" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="2568" y="1250" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="260" y="1252" width="210" height="34" rx="8.5" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="480" y="1252" width="210" height="34" rx="8.5" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="700" y="1252" width="210" height="34" rx="8.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="920" y="1252" width="210" height="34" rx="8.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="1140" y="1252" width="210" height="34" rx="8.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="1360" y="1252" width="210" height="34" rx="8.5" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+<rect x="1200" y="1309" width="260" height="34" rx="8.5" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="3828" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="3828" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="4080" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="4080" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="4332" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="4332" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="2860" y="1250" width="232" height="110" rx="27.5" fill="#fdf2f8" stroke="#be185d" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="3828" y="1070.0" width="1492" height="110" rx="27.5" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+<rect x="5088" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="5592" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="4584" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="4584" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="4836" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="4836" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="4836" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="5088" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="5088" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="5340" y="115" width="484" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+<rect x="5340" y="320.0" width="232" height="150" rx="32" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2"/>
+<rect x="5340" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="5340" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="5340" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="5592" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="5592" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="5592" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="5844" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="5844" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="5844" y="1070.0" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+<rect x="6096" y="600.0" width="232" height="110" rx="27.5" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+<rect x="6096" y="850.0" width="232" height="110" rx="27.5" fill="#ffedd5" stroke="#9a3412" stroke-width="2"/>
+<rect x="6096" y="1250" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="6348" y="1250" width="232" height="110" rx="27.5" fill="#f3f4f6" stroke="#374151" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<rect x="4836" y="115" width="232" height="120" rx="30.0" fill="#dbeafe" stroke="#1e40af" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 260.0 1326.0 L 330.0 1326.0" fill="none" stroke="#374151" stroke-width="2"/>
+<path d="M 319.2 1331.2 L 330.0 1326.0 L 319.2 1320.8" fill="none" stroke="#374151" stroke-width="2" stroke-linejoin="round"/>
+<path d="M 560.0 1326.0 L 630.0 1326.0" fill="none" stroke="#374151" stroke-width="2" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 619.2 1331.2 L 630.0 1326.0 L 619.2 1320.8 Z" fill="#ffffff" stroke="#374151" stroke-width="2"/>
+<path d="M 860.0 1326.0 L 930.0 1326.0" fill="none" stroke="#374151" stroke-width="2" stroke-dasharray="1.5 6" stroke-linecap="round"/>
+<path d="M 919.2 1331.2 L 930.0 1326.0 L 919.2 1320.8" fill="none" stroke="#374151" stroke-width="2" stroke-linejoin="round"/>
+<path d="M 416.0 235.0 L 416.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 410.8 309.2 L 416.0 320.0 L 421.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 668.0 235.0 L 668.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 662.8 309.2 L 668.0 320.0 L 673.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 920.0 235.0 L 920.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 914.8 309.2 L 920.0 320.0 L 925.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1172.0 235.0 L 1172.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1166.8 309.2 L 1172.0 320.0 L 1177.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1424.0 235.0 L 1424.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1418.8 309.2 L 1424.0 320.0 L 1429.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1676.0 235.0 L 1676.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1670.8 309.2 L 1676.0 320.0 L 1681.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1928.0 235.0 L 1928.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1922.8 309.2 L 1928.0 320.0 L 1933.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2180.0 235.0 L 2180.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2174.8 309.2 L 2180.0 320.0 L 2185.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2432.0 235.0 L 2432.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2426.8 309.2 L 2432.0 320.0 L 2437.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2684.0 235.0 L 2684.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2678.8 309.2 L 2684.0 320.0 L 2689.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2936.0 235.0 L 2936.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2930.8 309.2 L 2936.0 320.0 L 2941.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3188.0 235.0 L 3188.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3182.8 309.2 L 3188.0 320.0 L 3193.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3440.0 235.0 L 3440.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3434.8 309.2 L 3440.0 320.0 L 3445.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3692.0 235.0 L 3692.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3686.8 309.2 L 3692.0 320.0 L 3697.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3944.0 235.0 L 3944.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3938.8 309.2 L 3944.0 320.0 L 3949.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4196.0 235.0 L 4196.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4190.8 309.2 L 4196.0 320.0 L 4201.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 416.0 850.0 L 416.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 421.2 720.8 L 416.0 710.0 L 410.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 668.0 850.0 L 668.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 673.2 720.8 L 668.0 710.0 L 662.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 920.0 850.0 L 920.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 925.2 720.8 L 920.0 710.0 L 914.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1172.0 850.0 L 1172.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 1177.2 720.8 L 1172.0 710.0 L 1166.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1424.0 850.0 L 1424.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 1429.2 720.8 L 1424.0 710.0 L 1418.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1676.0 850.0 L 1676.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 1681.2 720.8 L 1676.0 710.0 L 1670.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1928.0 850.0 L 1928.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 1933.2 720.8 L 1928.0 710.0 L 1922.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2180.0 850.0 L 2180.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 2185.2 720.8 L 2180.0 710.0 L 2174.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2432.0 850.0 L 2432.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 2437.2 720.8 L 2432.0 710.0 L 2426.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2684.0 850.0 L 2684.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 2689.2 720.8 L 2684.0 710.0 L 2678.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2936.0 850.0 L 2936.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 2941.2 720.8 L 2936.0 710.0 L 2930.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3188.0 850.0 L 3188.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 3193.2 720.8 L 3188.0 710.0 L 3182.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3440.0 850.0 L 3440.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 3445.2 720.8 L 3440.0 710.0 L 3434.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1928.0 470.0 L 1928.0 600.0" fill="none" stroke="#374151" stroke-width="3"/>
+<path d="M 1922.8 589.2 L 1928.0 600.0 L 1933.2 589.2" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round"/>
+<path d="M 416.0 960.0 L 416.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 410.8 1059.2 L 416.0 1070.0 L 421.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 668.0 960.0 L 668.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 662.8 1059.2 L 668.0 1070.0 L 673.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 920.0 960.0 L 920.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 914.8 1059.2 L 920.0 1070.0 L 925.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1172.0 960.0 L 1172.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1166.8 1059.2 L 1172.0 1070.0 L 1177.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1424.0 960.0 L 1424.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1418.8 1059.2 L 1424.0 1070.0 L 1429.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1676.0 960.0 L 1676.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1670.8 1059.2 L 1676.0 1070.0 L 1681.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1928.0 960.0 L 1928.0 1030.0 L 1772.0 1030.0 L 1772.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1766.8 1059.2 L 1772.0 1070.0 L 1777.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 1928.0 960.0 L 1928.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1922.8 1059.2 L 1928.0 1070.0 L 1933.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2180.0 850.0 L 2180.0 780.0 L 1172.0 780.0 L 1172.0 710.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1177.2 720.8 L 1172.0 710.0 L 1166.8 720.8" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2180.0 850.0 L 2180.0 780.0 L 1424.0 780.0 L 1424.0 710.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 1429.2 720.8 L 1424.0 710.0 L 1418.8 720.8" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2432.0 960.0 L 2432.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2426.8 1059.2 L 2432.0 1070.0 L 2437.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2684.0 960.0 L 2684.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2678.8 1059.2 L 2684.0 1070.0 L 2689.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2936.0 960.0 L 2936.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 2930.8 1059.2 L 2936.0 1070.0 L 2941.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3188.0 960.0 L 3188.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3182.8 1059.2 L 3188.0 1070.0 L 3193.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 3440.0 960.0 L 3440.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3434.8 1059.2 L 3440.0 1070.0 L 3445.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2684.0 1250.0 L 2684.0 1180.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="1.5 6" stroke-linecap="round"/>
+<path d="M 2689.2 1190.8 L 2684.0 1180.0 L 2678.8 1190.8" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 2800.0 1305.0 L 2860.0 1305.0" fill="none" stroke="#374151" stroke-width="2"/>
+<path d="M 2849.2 1310.2 L 2860.0 1305.0 L 2849.2 1299.8" fill="none" stroke="#374151" stroke-width="2" stroke-linejoin="round"/>
+<path d="M 3944.0 850.0 L 3944.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 3949.2 720.8 L 3944.0 710.0 L 3938.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4196.0 850.0 L 4196.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 4201.2 720.8 L 4196.0 710.0 L 4190.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4448.0 850.0 L 4448.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 4453.2 720.8 L 4448.0 710.0 L 4442.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3944.0 960.0 L 3944.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 3938.8 1059.2 L 3944.0 1070.0 L 3949.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4196.0 960.0 L 4196.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4190.8 1059.2 L 4196.0 1070.0 L 4201.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4448.0 960.0 L 4448.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4442.8 1059.2 L 4448.0 1070.0 L 4453.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4700.0 850.0 L 4700.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 4705.2 720.8 L 4700.0 710.0 L 4694.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4700.0 960.0 L 4700.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4694.8 1059.2 L 4700.0 1070.0 L 4705.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4952.0 850.0 L 4952.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 4957.2 720.8 L 4952.0 710.0 L 4946.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4952.0 960.0 L 4952.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4946.8 1059.2 L 4952.0 1070.0 L 4957.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5204.0 850.0 L 5204.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 5209.2 720.8 L 5204.0 710.0 L 5198.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5204.0 960.0 L 5204.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5198.8 1059.2 L 5204.0 1070.0 L 5209.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5456.0 235.0 L 5456.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5450.8 309.2 L 5456.0 320.0 L 5461.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5708.0 235.0 L 5708.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5702.8 309.2 L 5708.0 320.0 L 5713.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5456.0 850.0 L 5456.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 5461.2 720.8 L 5456.0 710.0 L 5450.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5456.0 960.0 L 5456.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5450.8 1059.2 L 5456.0 1070.0 L 5461.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5708.0 850.0 L 5708.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 5713.2 720.8 L 5708.0 710.0 L 5702.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5708.0 960.0 L 5708.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5702.8 1059.2 L 5708.0 1070.0 L 5713.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 5960.0 850.0 L 5960.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 5965.2 720.8 L 5960.0 710.0 L 5954.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5960.0 960.0 L 5960.0 1070.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5954.8 1059.2 L 5960.0 1070.0 L 5965.2 1059.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 6212.0 850.0 L 6212.0 710.0" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="8 8" stroke-linecap="round"/>
+<path d="M 6217.2 720.8 L 6212.0 710.0 L 6206.8 720.8 Z" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+<path d="M 6212.0 960.0 L 6212.0 1250.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 6206.8 1239.2 L 6212.0 1250.0 L 6217.2 1239.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 4952.0 235.0 L 4952.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 4946.8 309.2 L 4952.0 320.0 L 4957.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 542.0 115.0 L 542.0 88.0 L 5204.0 88.0 L 5204.0 320.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M 5198.8 309.2 L 5204.0 320.0 L 5209.2 309.2" fill="none" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="20.0" y="51.2" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="32" fill="#111827">Spotted: architecture (MVVM) · M3</text>
+<text x="20.0" y="79.5" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#4b5563">View → ViewModel → repository interface (model/) → implementation (data/) → Android platform &amp; Firebase</text>
+<text x="34.0" y="128.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">View</text>
+<text x="34.0" y="149.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">(Compose)</text>
+<text x="34.0" y="171.1" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">ui/&lt;feature&gt;/</text>
+<text x="34.0" y="298.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">ViewModel</text>
+<text x="34.0" y="319.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">StateFlow&lt;UiState&gt;</text>
+<text x="34.0" y="341.1" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Factory injects</text>
+<text x="34.0" y="362.3" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">interfaces</text>
+<text x="34.0" y="568.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Model</text>
+<text x="34.0" y="589.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">model/</text>
+<text x="34.0" y="611.1" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">interfaces +</text>
+<text x="34.0" y="632.3" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">data classes</text>
+<text x="34.0" y="818.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Data</text>
+<text x="34.0" y="839.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">data/</text>
+<text x="34.0" y="861.1" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">implementations</text>
+<text x="34.0" y="1068.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Android</text>
+<text x="34.0" y="1089.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">platform &amp;</text>
+<text x="34.0" y="1111.1" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Firebase</text>
+<text x="34.0" y="1258.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">Outside</text>
+<text x="34.0" y="1279.8" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#374151">the app</text>
+<text x="542.0" y="150.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MainActivity</text>
+<text x="542.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NavHost · NotificationRouting</text>
+<text x="542.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">offline banner · theme</text>
+<text x="542.0" y="210.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">deep link spotted://alert/{id}</text>
+<text x="416.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MainViewModel</text>
+<text x="416.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · User</text>
+<text x="416.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Settings · NetworkMonitor</text>
+<text x="668.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NearbyAlertsViewModel</text>
+<text x="668.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · User</text>
+<text x="668.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Alert · Notifier</text>
+<text x="920.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SignInScreen</text>
+<text x="920.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Credential Manager</text>
+<text x="920.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SignInViewModel</text>
+<text x="920.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth</text>
+<text x="1172.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PersonalInfoScreen</text>
+<text x="1172.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MapPicker · photo picker</text>
+<text x="1172.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PersonalInfoViewModel</text>
+<text x="1172.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: User · Location</text>
+<text x="1172.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Address · Photo</text>
+<text x="1424.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AddPetsScreen</text>
+<text x="1424.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetPhotoPicker</text>
+<text x="1424.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AddPetsViewModel</text>
+<text x="1424.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Pet · Photo</text>
+<text x="1676.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">HomeScreen</text>
+<text x="1676.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">+ AlertsMapScreen</text>
+<text x="1676.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">carousel · waiting sightings</text>
+<text x="1676.0" y="360.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">HomeViewModel</text>
+<text x="1676.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · User · Pet</text>
+<text x="1676.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Alert · Address · Photo</text>
+<text x="1676.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Location · Notification</text>
+<text x="1676.0" y="440.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PendingSighting · Block</text>
+<text x="1928.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">HelperProfileScreen</text>
+<text x="1928.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">trust score · badges</text>
+<text x="1928.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">HelperProfileViewModel</text>
+<text x="1928.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: User · Auth</text>
+<text x="1928.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Photo · Trust</text>
+<text x="2180.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetProfileScreen</text>
+<text x="2180.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">edit · delete</text>
+<text x="2180.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">link a tag</text>
+<text x="2180.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetProfileViewModel</text>
+<text x="2180.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Pet</text>
+<text x="2180.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(delete: EditPetViewModel)</text>
+<text x="2432.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">EditPetScreen</text>
+<text x="2432.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">EditPetViewModel</text>
+<text x="2432.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Pet · Alert · Photo</text>
+<text x="2684.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LinkTagScreen</text>
+<text x="2684.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagWriter (NFC)</text>
+<text x="2684.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">choose contacts</text>
+<text x="2684.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LinkTagViewModel</text>
+<text x="2684.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: PetTag · Pet</text>
+<text x="2684.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">User · Auth</text>
+<text x="2684.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagLinker</text>
+<text x="2936.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ScanTagScreen</text>
+<text x="2936.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagReader (NFC)</text>
+<text x="2936.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">call / email intents</text>
+<text x="2936.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ScanTagViewModel</text>
+<text x="2936.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: PetTag · Pet · Alert</text>
+<text x="3188.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportMissingScreen</text>
+<text x="3188.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MapPicker</text>
+<text x="3188.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportMissingViewModel</text>
+<text x="3188.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Alert · Pet · Auth</text>
+<text x="3440.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertDetailScreen</text>
+<text x="3440.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">last seen map → maps app</text>
+<text x="3440.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">share alert link</text>
+<text x="3440.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertDetailViewModel</text>
+<text x="3440.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Alert · Location</text>
+<text x="3440.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Auth · User</text>
+<text x="3440.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Address</text>
+<text x="3692.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportSightingScreen</text>
+<text x="3692.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">camera · photo picker</text>
+<text x="3692.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">sent later when offline</text>
+<text x="3692.0" y="360.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportSightingViewModel</text>
+<text x="3692.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Sighting · Photo</text>
+<text x="3692.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Location · Auth · Alert</text>
+<text x="3692.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AnimalDetector · Network</text>
+<text x="3692.0" y="440.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PendingSighting</text>
+<text x="3944.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MyAlertScreen</text>
+<text x="3944.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">likely area · share</text>
+<text x="3944.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">MyAlertViewModel</text>
+<text x="3944.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Alert · Sighting · Auth</text>
+<text x="3944.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Address · Trust</text>
+<text x="3944.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LikelyAreaEstimation</text>
+<text x="4196.0" y="170.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationsScreen</text>
+<text x="4196.0" y="190.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">new sightings list</text>
+<text x="4196.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationsViewModel</text>
+<text x="4196.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · Notification</text>
+<text x="4468.0" y="140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ui/components (shared)</text>
+<text x="4468.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SpottedTopBar · MapPicker</text>
+<text x="4468.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PhotoPickerActions · Share</text>
+<text x="4468.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">BreedPicker · PetDetails</text>
+<text x="4468.0" y="220.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Permissions · NfcTagScan</text>
+<text x="416.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AuthRepository</text>
+<text x="416.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">User</text>
+<text x="668.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">UserRepository</text>
+<text x="668.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">UserProfile</text>
+<text x="668.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">observeUser</text>
+<text x="920.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetRepository</text>
+<text x="920.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Pet</text>
+<text x="1172.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertRepository</text>
+<text x="1172.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Alert</text>
+<text x="1172.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">offline cache (last alerts)</text>
+<text x="1424.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SightingRepository</text>
+<text x="1424.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Sighting · CompassLabel</text>
+<text x="1424.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SightingPlausibility</text>
+<text x="1676.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetTagRepository</text>
+<text x="1676.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetTag</text>
+<text x="1928.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PhotoRepository</text>
+<text x="1928.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AnimalDetection</text>
+<text x="2180.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationRepository</text>
+<text x="2180.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SightingNotification</text>
+<text x="2432.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Notifier</text>
+<text x="2684.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagReader · TagWriter</text>
+<text x="2684.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagUri</text>
+<text x="2936.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LocationRepository</text>
+<text x="2936.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Location</text>
+<text x="3188.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AddressRepository</text>
+<text x="3440.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AnimalDetector</text>
+<text x="3692.0" y="630.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Domain logic</text>
+<text x="3692.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TagLinker · NewIds</text>
+<text x="3692.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertsToNotify · VoteRules</text>
+<text x="3692.0" y="690.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LikelyAreaEstimation</text>
+<text x="416.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AuthRepositoryFirebase</text>
+<text x="668.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">UserRepositoryFirestore</text>
+<text x="920.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetRepositoryFirestore</text>
+<text x="920.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(uses PhotoRepository)</text>
+<text x="1172.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertRepositoryFirestore</text>
+<text x="1172.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AlertDto</text>
+<text x="1424.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SightingRepository</text>
+<text x="1424.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firestore</text>
+<text x="1676.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PetTagRepositoryFirestore</text>
+<text x="1928.0" y="880.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PhotoRepositoryFirestore</text>
+<text x="1928.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">+ FirestorePhotoFetcher</text>
+<text x="1928.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PhotoRepository</text>
+<text x="1928.0" y="940.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">FirebaseStorage</text>
+<text x="2180.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationRepository</text>
+<text x="2180.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Default</text>
+<text x="2180.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(Alert + Sighting repos)</text>
+<text x="2432.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SystemNotifier</text>
+<text x="2432.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">channels: sightings,</text>
+<text x="2432.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">nearby_alerts</text>
+<text x="2684.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NfcTagReader</text>
+<text x="2684.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NfcTagWriter</text>
+<text x="2684.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NdefTagParsing</text>
+<text x="2936.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">LocationRepositoryFused</text>
+<text x="2936.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">+ Provider</text>
+<text x="3188.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AddressRepository</text>
+<text x="3188.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Geocoder</text>
+<text x="3440.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">AnimalDetectorMlKit</text>
+<text x="416.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firebase Auth</text>
+<text x="416.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Google sign-in</text>
+<text x="1172.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Cloud Firestore</text>
+<text x="1172.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">users · pets · alerts · sightings · petTags · photos</text>
+<text x="1928.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Cloud Storage</text>
+<text x="1928.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">pet photos</text>
+<text x="2432.0" y="1130.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationManager</text>
+<text x="2684.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Android NFC</text>
+<text x="2684.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NDEF</text>
+<text x="2936.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Fused Location</text>
+<text x="2936.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Play Services</text>
+<text x="3188.0" y="1130.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Android Geocoder</text>
+<text x="3440.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ML Kit</text>
+<text x="3440.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">image labeling</text>
+<text x="2684.0" y="1290.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Physical NFC tag</text>
+<text x="2684.0" y="1310.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">on the pet&#x27;s collar</text>
+<text x="2684.0" y="1330.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">https://…/t/{tagId}</text>
+<text x="150.0" y="1281.5" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#111827">Legend</text>
+<text x="365.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">View (Compose)</text>
+<text x="585.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ViewModel</text>
+<text x="805.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Interface / model</text>
+<text x="1025.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Implementation</text>
+<text x="1245.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Android platform / device</text>
+<text x="1465.0" y="1274.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firebase product</text>
+<text x="345.0" y="1331.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">calls / uses</text>
+<text x="645.0" y="1331.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">implements</text>
+<text x="945.0" y="1331.6" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">physical interaction</text>
+<text x="1928.0" y="499.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#374151">constructor injection (interfaces only)</text>
+<text x="2684.0" y="1214.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#374151">read / write</text>
+<text x="1330.0" y="1331.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Planned (upcoming sprints)</text>
+<text x="3944.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TrustRepository</text>
+<text x="3944.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TrustScore</text>
+<text x="3944.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">confirmed / false sightings</text>
+<text x="3944.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TrustRepository</text>
+<text x="3944.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firestore</text>
+<text x="3944.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">TrustDocuments</text>
+<text x="4196.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">BlockRepository</text>
+<text x="4196.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">blocked users</text>
+<text x="4196.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">BlockRepository</text>
+<text x="4196.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firestore</text>
+<text x="4448.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportRepository</text>
+<text x="4448.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">UserReport · reason</text>
+<text x="4448.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="4448.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ReportRepository</text>
+<text x="4448.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firestore</text>
+<text x="4448.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="2976.0" y="1289.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Tag web page</text>
+<text x="2976.0" y="1309.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">for finders without the app</text>
+<text x="2976.0" y="1349.7" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#be185d">Planned · upcoming sprints</text>
+<text x="4574.0" y="1110.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Cloud Firestore (same database)</text>
+<text x="4574.0" y="1130.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">trust · reports · voteQuota</text>
+<text x="4574.0" y="1150.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">thanks · users/{uid}.notificationPrefs</text>
+<text x="5204.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SightingNotifierViewModel</text>
+<text x="5204.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(MainActivity)</text>
+<text x="5204.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · Notification</text>
+<text x="5204.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Notifier</text>
+<text x="5708.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationPreferences</text>
+<text x="5708.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ViewModel</text>
+<text x="5708.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth</text>
+<text x="5708.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationPreferences</text>
+<text x="4700.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationPreferences</text>
+<text x="4700.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Repository</text>
+<text x="4700.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">QuietHours</text>
+<text x="4700.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NotificationPreferences</text>
+<text x="4700.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">RepositoryFirestore</text>
+<text x="4952.0" y="370.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">VoteViewModel</text>
+<text x="4952.0" y="390.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(Alert detail)</text>
+<text x="4952.0" y="410.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · Sighting</text>
+<text x="4952.0" y="430.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Trust · Vote</text>
+<text x="4952.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">VoteRepository</text>
+<text x="4952.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">VoteRules</text>
+<text x="4952.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">VoteRepositoryFirestore</text>
+<text x="4952.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">vote quota</text>
+<text x="5204.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ThanksRepository</text>
+<text x="5204.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Thanks</text>
+<text x="5204.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="5204.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ThanksRepository</text>
+<text x="5204.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Firestore</text>
+<text x="5204.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="5582.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SettingsScreen</text>
+<text x="5582.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">theme · notifications</text>
+<text x="5582.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">sign out · delete account</text>
+<text x="5456.0" y="380.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SettingsViewModel</text>
+<text x="5456.0" y="400.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">uses: Auth · User · Pet</text>
+<text x="5456.0" y="420.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Alert · Settings</text>
+<text x="5456.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SettingsRepository</text>
+<text x="5456.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ThemeMode</text>
+<text x="5456.0" y="900.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">SettingsRepository</text>
+<text x="5456.0" y="920.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">DataStore</text>
+<text x="5456.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">DataStore</text>
+<text x="5456.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">app settings</text>
+<text x="5708.0" y="650.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NetworkMonitor</text>
+<text x="5708.0" y="670.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">online / offline</text>
+<text x="5708.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">NetworkMonitorAndroid</text>
+<text x="5708.0" y="1130.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">ConnectivityManager</text>
+<text x="5960.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PendingSighting</text>
+<text x="5960.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Repository</text>
+<text x="5960.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PendingSightingSender</text>
+<text x="5960.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PendingSighting</text>
+<text x="5960.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">RepositoryFile</text>
+<text x="5960.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">+ SendWorker</text>
+<text x="5960.0" y="1120.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">WorkManager</text>
+<text x="5960.0" y="1140.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">sends when online</text>
+<text x="6212.0" y="640.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PlacesRepository</text>
+<text x="6212.0" y="660.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Place</text>
+<text x="6212.0" y="680.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="6212.0" y="890.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">PlacesRepository</text>
+<text x="6212.0" y="910.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Overpass</text>
+<text x="6212.0" y="930.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next)</text>
+<text x="6212.0" y="1290.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">OpenStreetMap</text>
+<text x="6212.0" y="1310.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Overpass API</text>
+<text x="6212.0" y="1330.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(+ map tiles, osmdroid)</text>
+<text x="6464.0" y="1300.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Phone&#x27;s maps app</text>
+<text x="6464.0" y="1320.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">geo: intent</text>
+<text x="4952.0" y="160.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Vote buttons</text>
+<text x="4952.0" y="180.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">Hidden section</text>
+<text x="4952.0" y="200.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#111827">(UI next, #554)</text>
 </svg>

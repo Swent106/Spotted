@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -50,8 +51,10 @@ import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.ui.addpets.ChipFlow
 import com.android.spotted.ui.addpets.FormChip
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -175,6 +178,7 @@ fun ReportMissingContent(
           location = state.location,
           radiusKm = ALERT_RADIUS_KM,
           onLocationChange = onLocationChange,
+          title = stringResource(R.string.report_missing_map_title),
           modifier = Modifier.fillMaxWidth().height(180.dp),
           hint = "Tap where you last saw your pet",
       )
@@ -403,27 +407,27 @@ private fun PetOption(pet: Pet, selected: Boolean, alreadyMissing: Boolean, onCl
               .padding(12.dp)
               .testTag("${ReportMissingScreenTestTags.PET_OPTION_PREFIX}${pet.id}"),
   ) {
-    Box(
-        modifier =
-            Modifier.size(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SpottedTheme.colors.avatarBackground),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) {
+      // The species' illustration (#546), covered by the photo once loaded
+      DefaultAvatar(pet.species.avatarKind(), Modifier.matchParentSize())
       if (pet.photoUrl != null) {
         AsyncImage(
             model = pet.photoUrl,
             contentDescription = pet.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.matchParentSize(),
         )
-      } else {
-        Text(pet.name.take(1), style = jakarta(18, 22f, 700, SpottedTheme.colors.ink))
       }
     }
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(pet.name, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+      // One line: a long name must not push the rest of the list down (#533)
+      Text(
+          pet.name,
+          style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+      )
       if (alreadyMissing) {
         Text(
             "Already reported missing",

@@ -8,11 +8,13 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
+import com.android.spotted.model.fakes.FakeVoteRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.trust.TrustLevel
@@ -43,6 +45,7 @@ class MyAlertViewModelTest {
   private lateinit var sightingRepository: FakeSightingRepository
   private lateinit var trustRepository: FakeTrustRepository
   private lateinit var authRepository: FakeAuthRepository
+  private lateinit var voteRepository: FakeVoteRepository
 
   @Before
   fun setUp() {
@@ -51,6 +54,7 @@ class MyAlertViewModelTest {
     sightingRepository = FakeSightingRepository()
     trustRepository = FakeTrustRepository(sightings = sightingRepository)
     authRepository = FakeAuthRepository()
+    voteRepository = FakeVoteRepository()
   }
 
   @After
@@ -198,21 +202,71 @@ class MyAlertViewModelTest {
       runTest(testDispatcher) {
         signIn()
         val alert = alert()
-        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        val sighting = sighting(status = SightingStatus.PENDING)
         alertRepository.publishAlert(alert)
-        sightingRepository.reportSighting(hidden)
+        sightingRepository.reportSighting(sighting)
+        trustRepository.hideByVotes(sighting.id)
         val viewModel = viewModel(alert.id)
         advanceUntilIdle()
 
-        assertEquals(listOf(hidden), viewModel.uiState.value.hiddenSightings)
-        assertEquals(SightingStatus.VOTED_FALSE, viewModel.uiState.value.sightings.single().status)
+        assertEquals(
+            listOf(sighting.copy(status = SightingStatus.VOTED_FALSE)),
+            viewModel.uiState.value.hiddenSightings,
+        )
         assertTrue(viewModel.uiState.value.mapSightings.isEmpty())
 
-        viewModel.restore(hidden.id)
+        viewModel.restore(sighting.id)
         advanceUntilIdle()
 
         assertEquals(SightingStatus.PENDING, viewModel.uiState.value.sightings.single().status)
         assertTrue(viewModel.uiState.value.hiddenSightings.isEmpty())
+        // The penalty of the reporter is cancelled
+        val trust = trustRepository.getTrust(sighting.reporterId).getOrThrow()
+        assertEquals(TrustScore.INITIAL.score, trust.score, 1e-9)
+        assertEquals(0, trust.falseSightings)
+      }
+
+  @Test
+  fun hiddenSighting_countsTheUsersWhoFlaggedIt_andForgetsItOnceRestored() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        val hidden = sighting(status = SightingStatus.PENDING)
+        val pending = sighting(id = "sighting-2", status = SightingStatus.PENDING)
+        alertRepository.publishAlert(alert)
+        sightingRepository.reportSighting(hidden)
+        sightingRepository.reportSighting(pending)
+        // Hidden by the votes, with the reporter's penalty, so it can be restored (#500)
+        trustRepository.hideByVotes(hidden.id)
+        listOf("voter-1", "voter-2", "voter-3").forEach { voteRepository.castVote(hidden.id, it) }
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        // Only hidden sightings get a count, and "Latest sightings" leaves them out
+        assertEquals(mapOf(hidden.id to 3), viewModel.uiState.value.hiddenVoteCounts)
+        assertEquals(listOf(pending), viewModel.uiState.value.latestSightings)
+
+        viewModel.restore(hidden.id)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hiddenVoteCounts.isEmpty())
+      }
+
+  @Test
+  fun hiddenSighting_voteCountReadFails_staysHiddenWithoutCount() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        alertRepository.publishAlert(alert)
+        sightingRepository.reportSighting(hidden)
+        voteRepository.failure = IllegalStateException("offline")
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        assertEquals(listOf(hidden), viewModel.uiState.value.hiddenSightings)
+        assertTrue(viewModel.uiState.value.hiddenVoteCounts.isEmpty())
+        assertNull(viewModel.uiState.value.errorMessage)
       }
 
   @Test
@@ -220,14 +274,15 @@ class MyAlertViewModelTest {
       runTest(testDispatcher) {
         signIn()
         val alert = alert()
-        val hidden = sighting(status = SightingStatus.VOTED_FALSE)
+        val sighting = sighting(status = SightingStatus.PENDING)
         alertRepository.publishAlert(alert)
-        sightingRepository.reportSighting(hidden)
+        sightingRepository.reportSighting(sighting)
+        trustRepository.hideByVotes(sighting.id)
         val viewModel = viewModel(alert.id)
         advanceUntilIdle()
-        sightingRepository.statusFailure = IllegalStateException()
+        trustRepository.failure = IllegalStateException()
 
-        viewModel.restore(hidden.id)
+        viewModel.restore(sighting.id)
         advanceUntilIdle()
 
         assertEquals(SightingStatus.VOTED_FALSE, viewModel.uiState.value.sightings.single().status)
@@ -440,6 +495,7 @@ class MyAlertViewModelTest {
 
         assertEquals("offline", viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
         assertEquals(AlertStatus.OPEN, viewModel.uiState.value.alert?.status)
         // Back to idle: the owner can try again
         assertFalse(viewModel.uiState.value.isClosing)
@@ -491,6 +547,7 @@ class MyAlertViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
         assertEquals(alert, viewModel.uiState.value.alert)
       }
 
@@ -580,6 +637,7 @@ class MyAlertViewModelTest {
         assertEquals(NOW, viewModel.uiState.value.alert?.closedAtMillis)
         assertFalse(viewModel.uiState.value.isClosing)
         assertFalse(viewModel.uiState.value.canMarkFound)
+        assertTrue(viewModel.uiState.value.showFoundNextSteps)
       }
 
   @Test
@@ -675,10 +733,10 @@ class MyAlertViewModelTest {
     val gate = CompletableDeferred<Unit>()
     var closeCalls = 0
 
-    override suspend fun closeAlert(alertId: String): Result<Unit> {
+    override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
       closeCalls++
       gate.await()
-      return delegate.closeAlert(alertId)
+      return delegate.closeAlert(alertId, found)
     }
   }
 
@@ -724,6 +782,7 @@ class MyAlertViewModelTest {
           authRepository = authRepository,
           now = { NOW },
           addressRepository = addressRepository,
+          voteRepository = voteRepository,
       )
 
   @Test

@@ -2,8 +2,13 @@
 // Portions of this code were generated with the help of GitHub Copilot.
 package com.android.spotted.ui.alertdetail
 
-import androidx.compose.foundation.Canvas
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,23 +31,33 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
 import com.android.spotted.model.Location
@@ -50,14 +65,24 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.FullScreenPhoto
+import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
-import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
+import com.android.spotted.ui.vote.VoteUiState
+import com.android.spotted.ui.vote.VoteViewModel
 import java.util.Locale
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 object AlertDetailTestTags {
   const val SCREEN = "alertDetail_screen"
@@ -73,6 +98,8 @@ object AlertDetailTestTags {
   const val LOST_AT = "alertDetail_lostAt"
   const val LOSS_SUMMARY = "alertDetail_lossSummary"
   const val MAP = "alertDetail_map"
+  /** The tappable layer over the map, which opens the location in the phone's maps app. */
+  const val OPEN_MAP = "alertDetail_openMap"
   const val LOCATION = "alertDetail_location"
   const val PLACE = "alertDetail_place"
   const val DISTANCE = "alertDetail_distance"
@@ -84,8 +111,23 @@ object AlertDetailTestTags {
   const val REPORT_SIGHTING = "alertDetail_reportSighting"
   const val BACK = "alertDetail_back"
   const val SHARE = "alertDetail_share"
+  const val SIGHTINGS = "alertDetail_sightings"
+  const val NO_SIGHTINGS = "alertDetail_noSightings"
+  const val SIGHTINGS_ERROR = "alertDetail_sightingsError"
+
+  fun sighting(id: String) = "alertDetail_sighting_$id"
+
+  fun vote(id: String) = "alertDetail_vote_$id"
+
+  fun flagged(id: String) = "alertDetail_flagged_$id"
+
+  fun voteError(id: String) = "alertDetail_voteError_$id"
 }
 
+/**
+ * Alert detail wired to [viewModel]. Each sighting gets its own [VoteViewModel], made by
+ * [voteViewModel], which decides whether the user may flag it as false.
+ */
 @Composable
 fun AlertDetailScreen(
     viewModel: AlertDetailViewModel,
@@ -93,12 +135,20 @@ fun AlertDetailScreen(
     onReportSighting: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    voteViewModel: @Composable (sightingId: String) -> VoteViewModel = { sightingId ->
+      viewModel(key = "vote_$sightingId", factory = VoteViewModel.Factory(sightingId, alertId))
+    },
 ) {
   LaunchedEffect(alertId) { viewModel.loadAlert(alertId) }
   // Once granted, reload so the distance is measured from the GPS instead of the home area
   RequestLocationPermissionOnce { viewModel.loadAlert(alertId) }
   val state by viewModel.uiState.collectAsState()
   val context = LocalContext.current
+  // The owner reviews their own sightings in My alert: no vote, so no VoteViewModel either
+  val voteViewModels =
+      if (state.isOwnAlert) emptyMap()
+      else state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
+  val voteStates = voteViewModels.mapValues { (_, vm) -> vm.uiState.collectAsState().value }
   AlertDetailContent(
       state = state,
       onReportSighting = onReportSighting,
@@ -106,9 +156,19 @@ fun AlertDetailScreen(
       onBack = onBack,
       // The system share sheet, launched from the View
       onShare = { alert -> viewModel.prepareShare(alert).onSuccess(context::shareText) },
+      voteStates = voteStates,
+      onVote = { sightingId -> voteViewModels[sightingId]?.vote() },
+      // The phone's maps app, launched from the View
+      onOpenLocation = context::openInMaps,
   )
 }
 
+/**
+ * Stateless alert detail.
+ *
+ * @param voteStates the vote state of each sighting of [state], by sighting ID.
+ * @param onVote flags the sighting with the given ID as false.
+ */
 @Composable
 fun AlertDetailContent(
     state: AlertDetailUiState,
@@ -116,6 +176,9 @@ fun AlertDetailContent(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onShare: (Alert) -> Unit = {},
+    voteStates: Map<String, VoteUiState> = emptyMap(),
+    onVote: (sightingId: String) -> Unit = {},
+    onOpenLocation: (Location) -> Unit = {},
 ) {
   when {
     state.isLoading || (state.alert == null && !state.notFound && state.errorMessage == null) ->
@@ -148,7 +211,17 @@ fun AlertDetailContent(
             onBack = onBack,
             shareErrorMessage = state.shareErrorMessage,
             onShare = { onShare(state.alert) },
+            onOpenLocation = { onOpenLocation(state.alert.lastKnownLocation) },
             modifier = modifier,
+            sightings = {
+              LatestSightings(
+                  state.sightings,
+                  state.sightingsErrorMessage,
+                  // Their own alert, e.g. opened from a link they shared: they dismiss in My alert
+                  if (state.isOwnAlert) emptyMap() else voteStates,
+                  onVote,
+              )
+            },
         )
   }
 }
@@ -187,7 +260,9 @@ private fun AlertDetails(
     onBack: () -> Unit,
     shareErrorMessage: String?,
     onShare: () -> Unit,
+    onOpenLocation: () -> Unit,
     modifier: Modifier = Modifier,
+    sightings: @Composable () -> Unit = {},
 ) {
   Column(
       modifier =
@@ -216,7 +291,8 @@ private fun AlertDetails(
       }
       PetSummary(alert, ageYears, distanceText, placeName)
       PetWarnings(alert)
-      LastSeenArea(alert.lastKnownLocation, placeName)
+      LastSeenArea(alert.lastKnownLocation, placeName, onOpenLocation)
+      sightings()
     }
     BottomActions(
         canReportSighting = canReportSighting,
@@ -239,33 +315,35 @@ private fun AlertDetails(
 
 @Composable
 private fun PetPhotoHeader(alert: Alert, onBack: () -> Unit) {
-  Box(
-      modifier =
-          Modifier.fillMaxWidth()
-              .height(255.dp)
-              .background(
-                  Brush.verticalGradient(
-                      listOf(
-                          SpottedIllustration.photoPlaceholderStart,
-                          SpottedIllustration.photoPlaceholderEnd,
-                      ),
-                  )
-              ),
-  ) {
+  Box(modifier = Modifier.fillMaxWidth().height(255.dp)) {
+    // The species' illustration, under the photo while it loads, and alone without one (#546)
+    DefaultAvatar(
+        kind = alert.petSpecies.avatarKind(),
+        illustrationFraction = 0.42f,
+        modifier =
+            Modifier.fillMaxSize()
+                .then(
+                    if (alert.petPhotoUrl == null)
+                        Modifier.testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER)
+                    else Modifier
+                ),
+    )
     if (alert.petPhotoUrl != null) {
+      // A UI toggle only, kept across a rotation
+      var showPhoto by rememberSaveable { mutableStateOf(false) }
       AsyncImage(
           model = alert.petPhotoUrl,
           contentDescription = "Photo of ${alert.petName}",
           contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize().testTag(AlertDetailTestTags.PHOTO),
-      )
-    } else {
-      Text(
-          "[ PHOTO OF THE PET ]",
-          style = jakarta(13, 18f, 700, SpottedTheme.colors.onAccent),
           modifier =
-              Modifier.align(Alignment.Center).testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER),
+              Modifier.fillMaxSize()
+                  .clickable(onClickLabel = "Open photo") { showPhoto = true }
+                  .testTag(AlertDetailTestTags.PHOTO),
       )
+      // #564: the photo opens full screen; without a photo, the default avatar above stays
+      if (showPhoto) {
+        FullScreenPhoto(alert.petPhotoUrl, "Photo of ${alert.petName}") { showPhoto = false }
+      }
     }
     SpottedBackButton(
         onClick = onBack,
@@ -450,8 +528,12 @@ private fun WarningCard(
   }
 }
 
+/**
+ * A small OpenStreetMap map centred on the last known location, with a pin. Tapping it calls
+ * [onOpen]: the map itself doesn't pan, so scrolling the page over it still scrolls the page.
+ */
 @Composable
-private fun LastSeenArea(location: Location, placeName: String?) {
+private fun LastSeenArea(location: Location, placeName: String?, onOpen: () -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text("LAST SEEN AREA", style = jakarta(11, 14f, 600, SpottedTheme.colors.textSecondary))
     Box(
@@ -462,31 +544,17 @@ private fun LastSeenArea(location: Location, placeName: String?) {
                 .background(SpottedTheme.colors.mapBackground)
                 .testTag(AlertDetailTestTags.MAP),
     ) {
-      // Read before drawing: the Canvas lambda is not composable
-      val areaColor = SpottedTheme.colors.error
-      Canvas(Modifier.fillMaxSize()) {
-        val center = Offset(size.width * 0.5f, size.height * 0.43f)
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(areaColor.copy(alpha = 0.33f), areaColor.copy(alpha = 0f)),
-                    center = center,
-                    radius = size.minDimension * 0.4f,
-                ),
-            radius = size.minDimension * 0.4f,
-            center = center,
-        )
-        drawCircle(
-            color = areaColor,
-            radius = 12.dp.toPx(),
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
+      // The Android map view can't be drawn in Studio previews
+      if (!LocalInspectionMode.current) {
+        LastSeenMap(location, Modifier.fillMaxSize())
       }
-      Text(
-          "[ MAP ]",
-          modifier = Modifier.align(Alignment.TopStart).padding(11.dp),
-          style = jakarta(9, 12f, 700, SpottedTheme.colors.textSecondary),
+      // On top of the map, so it gets the taps instead of the map. Named for TalkBack, which has
+      // no text to read on a map
+      Box(
+          Modifier.fillMaxSize()
+              .semantics { contentDescription = OPEN_MAP_DESCRIPTION }
+              .clickable(onClickLabel = "Open in maps", role = Role.Button, onClick = onOpen)
+              .testTag(AlertDetailTestTags.OPEN_MAP),
       )
       Column(
           modifier =
@@ -510,6 +578,59 @@ private fun LastSeenArea(location: Location, placeName: String?) {
     }
   }
 }
+
+/** The map view behind [LastSeenArea], set up like the app's other maps ([createMapView]). */
+@Composable
+private fun LastSeenMap(location: Location, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val mapView = remember { createMapView(context) }
+  DisposableEffect(mapView) {
+    mapView.onResume()
+    onDispose {
+      mapView.onPause()
+      mapView.onDetach()
+    }
+  }
+  val point = GeoPoint(location.latitude, location.longitude)
+  // Centre when the location changes, not on every recomposition
+  LaunchedEffect(location) {
+    mapView.controller.setZoom(LAST_SEEN_ZOOM)
+    mapView.controller.setCenter(point)
+  }
+  AndroidView(factory = { mapView }, modifier = modifier, update = { it.showPin(point) })
+}
+
+/** Replaces the pin with one at [point]. */
+private fun MapView.showPin(point: GeoPoint) {
+  overlays.removeAll { it is Marker }
+  overlays.add(
+      Marker(this).apply {
+        position = point
+        icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
+        setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
+        infoWindow = null
+      }
+  )
+  invalidate()
+}
+
+/**
+ * Opens [location] in the phone's maps app (Google Maps or another one), with a pin on it. Does
+ * nothing if no app can open it.
+ */
+private fun Context.openInMaps(location: Location) {
+  val coordinates = "${location.latitude},${location.longitude}"
+  try {
+    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coordinates?q=$coordinates")))
+  } catch (e: ActivityNotFoundException) {
+    // No maps app on this phone: the coordinates stay shown under the map
+  }
+}
+
+private const val LAST_SEEN_ZOOM = 15.0
+
+/** What TalkBack reads for the map of the last seen area. */
+internal const val OPEN_MAP_DESCRIPTION = "Map of the last seen area. Opens in your maps app."
 
 /**
  * The actions at the bottom (Figma "07 · Alert detail"): "I have seen this pet" while the alert is
@@ -551,6 +672,101 @@ private fun BottomActions(
       Text(
           stringResource(R.string.share),
           style = jakarta(14, 18f, 700, SpottedTheme.colors.ink),
+      )
+    }
+  }
+}
+
+/**
+ * "Latest sightings" (Figma "5 · I saw a pet"): number, time and place of each sighting, with "⚑
+ * This looks false" when the user may flag it, or "✓ Flagged" once they did. The reporter and users
+ * not trusted enough see neither.
+ */
+@Composable
+private fun LatestSightings(
+    sightings: List<Sighting>,
+    errorMessage: String?,
+    voteStates: Map<String, VoteUiState>,
+    onVote: (sightingId: String) -> Unit,
+) {
+  Column(
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+      modifier = Modifier.fillMaxWidth().testTag(AlertDetailTestTags.SIGHTINGS),
+  ) {
+    Text("LATEST SIGHTINGS", style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel))
+    when {
+      errorMessage != null ->
+          Text(
+              errorMessage,
+              style = jakarta(13, 18f, 500, SpottedTheme.colors.error),
+              modifier = Modifier.testTag(AlertDetailTestTags.SIGHTINGS_ERROR),
+          )
+      sightings.isEmpty() ->
+          Text(
+              "No sightings yet.",
+              style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.testTag(AlertDetailTestTags.NO_SIGHTINGS),
+          )
+    }
+    sightings.forEachIndexed { index, sighting ->
+      val vote = voteStates[sighting.id]
+      SightingVoteRow(index + 1, sighting, vote) { onVote(sighting.id) }
+      // E.g. the rules refused the vote: the user must know it was not counted
+      vote?.errorMessage?.let {
+        Text(
+            it,
+            style = jakarta(12, 16f, 600, SpottedTheme.colors.error),
+            modifier = Modifier.testTag(AlertDetailTestTags.voteError(sighting.id)),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SightingVoteRow(
+    number: Int,
+    sighting: Sighting,
+    vote: VoteUiState?,
+    onVote: () -> Unit,
+) {
+  Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier =
+          Modifier.fillMaxWidth()
+              .clip(RoundedCornerShape(16.dp))
+              .background(SpottedTheme.colors.inputBackground)
+              .padding(12.dp)
+              .testTag(AlertDetailTestTags.sighting(sighting.id)),
+  ) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(SpottedTheme.colors.blue),
+        contentAlignment = Alignment.Center,
+    ) {
+      Text("$number", style = jakarta(13, 16f, 700, SpottedTheme.colors.onAccent))
+    }
+    Spacer(Modifier.width(12.dp))
+    Text(
+        "${timeSinceLost(sighting.seenAtMillis)} · ${locationCoordinates(sighting.location)}",
+        style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
+        modifier = Modifier.weight(1f),
+    )
+    val canVote = vote?.canVote == true
+    if (canVote || vote?.alreadyVoted == true) {
+      val color = if (canVote) SpottedTheme.colors.error else SpottedTheme.colors.textSecondary
+      Text(
+          if (canVote) "⚑ This looks false" else "✓ Flagged",
+          style = jakarta(12, 16f, 700, color),
+          modifier =
+              Modifier.padding(start = 8.dp)
+                  .clip(RoundedCornerShape(100.dp))
+                  .background(color.copy(alpha = 0.12f))
+                  .clickable(enabled = canVote, onClick = onVote)
+                  .padding(horizontal = 10.dp, vertical = 6.dp)
+                  .testTag(
+                      if (canVote) AlertDetailTestTags.vote(sighting.id)
+                      else AlertDetailTestTags.flagged(sighting.id)
+                  ),
       )
     }
   }
@@ -615,6 +831,37 @@ private fun AlertDetailScreenPreview() {
                                 Behavior.DOESNT_LIKE_BEING_TOUCHED,
                             ),
                     ),
+            ),
+    )
+  }
+}
+
+/** Figma "5 · I saw a pet": one sighting to flag, one already flagged; light and dark. */
+@Preview(showBackground = true, name = "Alert detail · vote")
+@Preview(showBackground = true, name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AlertDetailVotePreview() {
+  val recent = Sighting("recent", "marc", Location(46.52, 6.633), 0L, Species.CAT)
+  SpottedTheme {
+    AlertDetailContent(
+        state =
+            AlertDetailUiState(
+                alert =
+                    Alert(
+                        "a",
+                        "p",
+                        "o",
+                        Location(46.52, 6.632),
+                        0L,
+                        petName = "Milo",
+                        petSpecies = Species.CAT,
+                    ),
+                sightings = listOf(recent, recent.copy(id = "older")),
+            ),
+        voteStates =
+            mapOf(
+                "recent" to VoteUiState(canVote = true, isLoading = false),
+                "older" to VoteUiState(alreadyVoted = true, isLoading = false),
             ),
     )
   }

@@ -13,9 +13,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.HomeNavigation
 import com.android.spotted.Route
 import com.android.spotted.homeDestinations
+import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.ui.home.HomeScreenContent
 import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.home.HomeUiState
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -38,7 +41,12 @@ class SettingsNavigationTest {
   private var settingsBack: () -> Unit = {}
 
   @Before
-  fun setUp() {
+  fun setUp() = runTest {
+    // The Notifications section runs on fakes, so the test never reaches Firebase
+    val authRepository = FakeAuthRepository()
+    authRepository.signInWithGoogle("token").getOrThrow()
+    val notificationsViewModel =
+        NotificationPreferencesViewModel(authRepository, FakeNotificationPreferencesRepository())
     composeTestRule.setContent {
       navController = rememberNavController()
       NavHost(navController = navController, startDestination = Route.HOME) {
@@ -53,7 +61,7 @@ class SettingsNavigationTest {
             },
             settingsContent = { onBack ->
               settingsBack = onBack
-              SettingsScreen(onBack = onBack)
+              SettingsScreen(notificationsViewModel = notificationsViewModel, onBack = onBack)
             },
         )
       }

@@ -12,6 +12,7 @@ import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
+import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
@@ -23,6 +24,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.trust.TrustRepository
+import com.android.spotted.model.vote.VoteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,8 @@ class MyAlertViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     /** Names the place the pet was last seen, for the shared text; null: coordinates instead. */
     private val addressRepository: AddressRepository? = null,
+    /** Counts the votes on hidden sightings, for "Flagged as false by 4 people"; null: no count. */
+    private val voteRepository: VoteRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MyAlertUiState())
@@ -99,9 +103,12 @@ class MyAlertViewModel(
         result.fold(
             onSuccess = { sightings ->
               val reporterIds = sightings.mapTo(mutableSetOf()) { it.reporterId }
+              val hiddenIds =
+                  sightings.filter { it.status == SightingStatus.VOTED_FALSE }.map { it.id }
               _uiState.update {
                 it.copy(
                     sightings = sightings,
+                    hiddenVoteCounts = it.hiddenVoteCounts.filterKeys { id -> id in hiddenIds },
                     reporterTrustLevels =
                         it.reporterTrustLevels.filterKeys { reporterId ->
                           reporterId in reporterIds
@@ -112,6 +119,7 @@ class MyAlertViewModel(
               }
               sightingsError = null
               loadTrustLevels(sightings)
+              loadHiddenVoteCounts(hiddenIds)
             },
             onFailure = { failure ->
               val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
@@ -160,6 +168,22 @@ class MyAlertViewModel(
         }
   }
 
+  /** Loads how many users flagged each hidden sighting; a failed read only leaves out its count. */
+  private fun loadHiddenVoteCounts(hiddenIds: List<String>) {
+    val repository = voteRepository ?: return
+    hiddenIds.forEach { id ->
+      viewModelScope.launch {
+        repository.getVoteCount(id).onSuccess { count ->
+          _uiState.update { state ->
+            // The sighting may have been restored while its votes were being counted
+            if (state.hiddenSightings.none { it.id == id }) state
+            else state.copy(hiddenVoteCounts = state.hiddenVoteCounts + (id to count))
+          }
+        }
+      }
+    }
+  }
+
   /**
    * Confirms the sighting [id], allowing it to inform the likely area. The first time, it also
    * counts for the trust score of its reporter (once, even if confirmed again later). If it is
@@ -182,10 +206,13 @@ class MyAlertViewModel(
           failedMessage = DISMISS_FAILED,
       )
 
-  /** Restores a sighting hidden by votes to the owner's review queue. */
+  /**
+   * Restores the sighting [id], hidden by votes, to the owner's review queue, and cancels the false
+   * verdict its reporter took when it was hidden. Votes can never hide it again.
+   */
   fun restore(id: String) =
       review(
-          update = { sightingRepository.setSightingStatus(id, SightingStatus.PENDING) },
+          update = { trustRepository.restoreSighting(id) },
           failedMessage = RESTORE_FAILED,
       )
 
@@ -261,6 +288,7 @@ class MyAlertViewModel(
                           ),
                       isClosed = true,
                       isClosing = false,
+                      showFoundNextSteps = true,
                   )
                 }
               },
@@ -307,6 +335,7 @@ class MyAlertViewModel(
                   this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {
                     AddressRepositoryGeocoder(it)
                   },
+              voteRepository = VoteRepositoryFirestore(),
           )
         }
       }

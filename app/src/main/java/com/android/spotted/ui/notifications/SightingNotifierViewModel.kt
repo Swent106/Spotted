@@ -7,19 +7,29 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
+import com.android.spotted.data.notification.NotificationPreferencesRepositoryFirestore
 import com.android.spotted.data.notification.NotificationRepositoryDefault
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.notification.NotificationDelivery
+import com.android.spotted.model.notification.NotificationPreferences
+import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.NotificationRepository
+import com.android.spotted.model.notification.NotificationType
 import com.android.spotted.model.notification.Notifier
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.model.notification.minuteOfDay
 import com.android.spotted.model.notification.newIds
+import com.android.spotted.model.notification.shouldNotify
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -35,12 +45,19 @@ import kotlinx.coroutines.launch
  *
  * Sightings already pending when the owner's watch starts are not notified, only later ones; the
  * Notifications screen shows the rest. A failed read notifies nothing.
+ *
+ * The owner's [NotificationPreferences] decide how each one is posted: not at all if they turned
+ * sightings off, silently during their quiet hours ([now] in [zone]). Until they are read, or if
+ * they can't be, everything is on.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SightingNotifierViewModel(
     private val authRepository: AuthRepository,
     private val notificationRepository: NotificationRepository,
     private val notifier: Notifier,
+    private val preferencesRepository: NotificationPreferencesRepository,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(SightingNotifierUiState())
@@ -52,8 +69,37 @@ class SightingNotifierViewModel(
           .map { it?.uid }
           .distinctUntilChanged()
           .onEach { uid -> _uiState.value = SightingNotifierUiState(isSignedIn = uid != null) }
-          .flatMapLatest { uid -> if (uid == null) emptyFlow() else newSightingsOf(uid) }
-          .collect(notifier::notifySighting)
+          .flatMapLatest { uid -> if (uid == null) emptyFlow() else notifyNewSightingsOf(uid) }
+          .collect {}
+    }
+  }
+
+  /** Posts each new sighting of [ownerId] as their latest preferences say. */
+  private fun notifyNewSightingsOf(ownerId: String): Flow<Unit> = flow {
+    coroutineScope {
+      // The latest preferences read; null until then, which means everything on
+      var preferences: NotificationPreferences? = null
+      launch {
+        preferencesRepository
+            .observePreferences(ownerId)
+            // Reading them may throw: notifications then go on with the last ones known
+            .catch {}
+            .collect { result ->
+              // A failed read keeps the last preferences known
+              result.getOrNull()?.let { preferences = it }
+            }
+      }
+      newSightingsOf(ownerId).collect { sighting ->
+        val delivery =
+            shouldNotify(
+                NotificationType.NEW_SIGHTING_ON_MY_ALERT,
+                preferences,
+                minuteOfDay(now(), zone),
+            )
+        if (delivery != NotificationDelivery.NONE) {
+          notifier.notifySighting(sighting, silent = delivery == NotificationDelivery.SILENT)
+        }
+      }
     }
   }
 
@@ -85,6 +131,7 @@ class SightingNotifierViewModel(
                       sightingRepository = SightingRepositoryFirestore(),
                   ),
               notifier = notifier,
+              preferencesRepository = NotificationPreferencesRepositoryFirestore(),
           )
         }
       }
