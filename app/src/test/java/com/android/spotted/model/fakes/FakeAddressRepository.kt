@@ -8,7 +8,7 @@ import com.android.spotted.model.location.AddressSuggestion
 /**
  * [AddressRepository] for ViewModel tests.
  * - [name]: the name returned for any position.
- * - [street]: the street returned for any position.
+ * - [street]: the street returned for any position; [streetCalls] counts the requests.
  * - [location]: the position returned for any place name.
  * - [suggestions]: the places proposed for any query; [suggestQueries] records each query and
  *   [lastSuggestNear] the last reference position.
@@ -23,6 +23,7 @@ class FakeAddressRepository(
   var failure: Throwable? = null
   val suggestQueries = mutableListOf<String>()
   var lastSuggestNear: Location? = null
+  var streetCalls = 0
 
   override suspend fun suggest(query: String, near: Location?): Result<List<AddressSuggestion>> {
     suggestQueries += query
@@ -41,6 +42,7 @@ class FakeAddressRepository(
   }
 
   override suspend fun streetName(location: Location): Result<String> {
+    streetCalls++
     failure?.let {
       return Result.failure(it)
     }

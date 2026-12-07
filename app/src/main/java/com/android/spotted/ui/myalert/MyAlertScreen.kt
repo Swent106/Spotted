@@ -670,12 +670,16 @@ private fun LikelyAreaChip(area: LikelyArea, modifier: Modifier) {
   }
 }
 
+/**
+ * A star badge for a trusted reporter. As in the Figma, a New or Low reporter has no badge, so
+ * "New" on a card is only the sighting's status.
+ */
 @Composable
 private fun TrustBadge(level: TrustLevel) {
   val label =
       when (level) {
-        TrustLevel.NEW -> "New"
-        TrustLevel.LOW -> "Low"
+        TrustLevel.NEW,
+        TrustLevel.LOW -> return
         TrustLevel.TRUSTED -> "Trusted"
         TrustLevel.VERY_TRUSTED -> "Very trusted"
       }

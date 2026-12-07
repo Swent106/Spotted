@@ -49,6 +49,8 @@ class MyAlertViewModel(
   // Tracks the stream error so a successful snapshot clears only that error, not action errors.
   private var sightingsError: String? = null
   private var trustLevelsRequestId = 0L
+  // Sightings whose street was already asked for, so a failure or a new snapshot never re-asks
+  private val streetRequested = mutableSetOf<String>()
 
   init {
     loadAlert()
@@ -135,13 +137,13 @@ class MyAlertViewModel(
   }
 
   /**
-   * Names the street of each sighting not named yet ("Rue de Veyrier"). A sighting keeps the same
-   * place, so it is named once; without a name, the screen shows its coordinates.
+   * Names the street of each sighting ("Rue de Veyrier"). A sighting keeps the same place, so its
+   * street is asked for once, even if that fails; without a name, the screen shows its coordinates.
    */
   private fun loadStreetNames(sightings: List<Sighting>) {
     val repository = addressRepository ?: return
     sightings
-        .filter { it.id !in _uiState.value.streetNames }
+        .filter { streetRequested.add(it.id) }
         .forEach { sighting ->
           viewModelScope.launch {
             repository.streetName(sighting.location).onSuccess { street ->

@@ -5,16 +5,22 @@ package com.android.spotted.ui.myalert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
@@ -27,6 +33,7 @@ import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.trust.TrustLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -394,8 +401,11 @@ class MyAlertContentTest {
         MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(withDirection))
     )
 
-    node("alertDetail_sightingDirection_${withDirection.id}").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("NE", useUnmergedTree = true).assertExists()
+    val chip = "alertDetail_sightingDirection_${withDirection.id}"
+    node(chip).performScrollTo().assertIsDisplayed()
+    composeTestRule
+        .onNode(hasText("NE") and hasAnyAncestor(hasTestTag(chip)), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -418,6 +428,58 @@ class MyAlertContentTest {
   }
 
   @Test
+  fun sightingWithAnInjury_showsTheInjuryInBold() {
+    val injured = PENDING.copy(conditions = setOf(AnimalCondition.INJURED))
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(injured)))
+
+    val text =
+        node(MyAlertScreenTestTags.details(injured.id))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .first()
+    assertTrue(
+        text.spanStyles.any {
+          text.substring(it.start, it.end) == "Injured" && it.item.fontWeight == FontWeight.Bold
+        }
+    )
+  }
+
+  @Test
+  fun reporterWithoutTrust_showsNoBadge_soNewIsOnlyTheStatus() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            reporterTrustLevels = mapOf(PENDING.reporterId to TrustLevel.NEW),
+        )
+    )
+
+    node("myalert_trustBadge").assertDoesNotExist()
+    composeTestRule
+        .onAllNodes(
+            hasText("New") and
+                hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(PENDING.id))),
+            useUnmergedTree = true,
+        )
+        .assertCountEquals(1)
+  }
+
+  @Test
+  fun trustedReporter_showsTheTrustBadge() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            reporterTrustLevels = mapOf(PENDING.reporterId to TrustLevel.TRUSTED),
+        )
+    )
+
+    node("myalert_trustBadge").assertExists()
+  }
+
+  @Test
   fun sightingWithoutDetails_displaysNoUnknownValues() {
     setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)))
 
@@ -426,21 +488,44 @@ class MyAlertContentTest {
   }
 
   @Test
-  fun sightingTitle_showsTheStreet_elseTheCoordinates_andTheLikelyAreaChip() {
-    val named = PENDING.copy(id = "s-named")
+  fun sightingTitle_showsTheStreet() {
     setContent(
         MyAlertUiState(
             isLoading = false,
             alert = MILO_ALERT,
-            sightings = listOf(named, CONFIRMED),
-            streetNames = mapOf(named.id to "Rue de Veyrier"),
-            nowMillis = named.seenAtMillis + 20 * 60_000L,
-            likelyArea = AREA,
+            sightings = listOf(PENDING),
+            streetNames = mapOf(PENDING.id to "Rue de Veyrier"),
+            nowMillis = PENDING.seenAtMillis + 20 * 60_000L,
         )
     )
 
     composeTestRule.onNodeWithText("20 min ago · Rue de Veyrier").assertExists()
-    composeTestRule.onNodeWithText("46.1950, 6.1580", substring = true).assertExists()
+  }
+
+  @Test
+  fun sightingTitle_withoutAStreet_showsTheCoordinates() {
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(CONFIRMED)))
+
+    composeTestRule
+        .onNode(
+            hasText("46.1950, 6.1580", substring = true) and
+                hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(CONFIRMED.id))),
+            useUnmergedTree = true,
+        )
+        .assertExists()
+  }
+
+  @Test
+  fun likelyArea_showsItsChip() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            likelyArea = AREA,
+        )
+    )
+
     node(MyAlertScreenTestTags.LIKELY_AREA).assertExists()
     composeTestRule.onNodeWithText("Most likely area · 400 m").assertExists()
   }
