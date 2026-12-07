@@ -22,6 +22,12 @@ interface ThanksRepository {
    */
   suspend fun thank(thanks: Thanks): Result<Unit>
 
+  /**
+   * The thanks the owner gave on the alert [alertId], sorted by [Thanks.id]: an empty list when
+   * nobody was thanked yet.
+   */
+  suspend fun getThanksForAlert(alertId: String): Result<List<Thanks>>
+
   /** How many times [helperId] was thanked, over all alerts: 0 when never. */
   suspend fun getThanksCount(helperId: String): Result<Int>
 
