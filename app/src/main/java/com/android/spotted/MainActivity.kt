@@ -8,8 +8,18 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -20,16 +30,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.Coil
 import coil.ImageLoader
@@ -45,6 +61,7 @@ import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import com.android.spotted.ui.authentification.SignInScreen
+import com.android.spotted.ui.components.OfflineBanner
 import com.android.spotted.ui.components.RequestNotificationPermissionOnce
 import com.android.spotted.ui.components.isResumed
 import com.android.spotted.ui.components.popBackStackSafely
@@ -236,10 +253,19 @@ fun SpottedApp(
   StartRouting(destination, navController)
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
+  // Added here once, so every screen gets it without adding it itself
+  WithAppOfflineBanner(state.isOnline, navController, modifier) { contentModifier ->
+    AppNavHost(navController, contentModifier)
+  }
+}
+
+/** Every screen of the app, starting from Sign in. */
+@Composable
+private fun AppNavHost(navController: NavHostController, modifier: Modifier) {
   NavHost(
       navController = navController,
       startDestination = Route.SIGNIN,
-      modifier = modifier.fillMaxSize(),
+      modifier = modifier,
   ) {
     composable(Route.SIGNIN) {
       // No navigation here: once signed in, MainViewModel picks Home or Personal info depending
@@ -252,6 +278,55 @@ fun SpottedApp(
     }
     addPetsDestination(navController)
     homeDestinations(navController)
+  }
+}
+
+/** Sign in and onboarding: there is no saved data to show yet, so no "showing saved data". */
+private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Route.ADD_PETS)
+
+/**
+ * Whether the app-wide offline banner shows on the screen at [route]: only offline, never before
+ * the first screen is open, and never before sign-in is done. It is the only "You're offline" in
+ * the app and follows the connection live: Home and Report sighting keep their own notes (saved
+ * alerts with Retry, sighting kept on the phone), without saying it again.
+ */
+fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
+    !isOnline && route != null && route !in ROUTES_BEFORE_SIGN_IN
+
+/**
+ * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],
+ * when [showsAppOfflineBanner] says so. The screen is pushed down instead of covered, so the banner
+ * never hides anything whatever the screen's top bar.
+ *
+ * @param content the screens, drawn with the modifier it is given.
+ */
+@Composable
+fun WithAppOfflineBanner(
+    isOnline: Boolean,
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
+  val route = navController.currentBackStackEntryAsState().value?.destination?.route
+  val showsBanner = showsAppOfflineBanner(isOnline, route)
+  // The screens' background and paw texture (as on Home) behind the banner, so the strip above
+  // the screen looks like part of it in both themes
+  Box(modifier.fillMaxSize().background(SpottedTheme.colors.homeBackground)) {
+    Image(
+        painterResource(R.drawable.background_textures),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.matchParentSize().alpha(0.4f),
+    )
+    Column(Modifier.fillMaxSize()) {
+      if (showsBanner) {
+        OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+      }
+      // The banner already leaves room for the status bar: the screens must not add it again
+      val insets =
+          if (showsBanner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+      content(Modifier.fillMaxWidth().weight(1f).then(insets))
+    }
   }
 }
 
