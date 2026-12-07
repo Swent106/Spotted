@@ -225,6 +225,76 @@ class PersonalInfoScreenTest {
   }
 
   @Test
+  fun typingAWalletAddress_callsOnWalletAddressChange() {
+    var state by mutableStateOf(validState)
+    composeTestRule.setContent {
+      PersonalInfoContent(
+          state = state,
+          onBackClick = {},
+          onChangePhotoClick = {},
+          onUsernameChange = {},
+          onFirstNameChange = {},
+          onLastNameChange = {},
+          onHomeAreaChange = {},
+          onUseMyLocationClick = {},
+          onHomeLocationChange = {},
+          onAlertRadiusSelect = {},
+          onCreateProfileClick = {},
+          onWalletAddressChange = { state = state.copy(walletAddress = it) },
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.WALLET_ADDRESS_INPUT)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .performTextInput(WALLET_ADDRESS)
+
+    assertEquals(WALLET_ADDRESS, state.walletAddress)
+  }
+
+  @Test
+  fun invalidWalletAddress_showsTheError_andDisablesSaving() {
+    setContent(validState.copy(walletAddress = "0x1234"))
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.WALLET_ADDRESS_ERROR)
+        .performScrollTo()
+        .assertIsDisplayed()
+    button().assertIsNotEnabled()
+  }
+
+  @Test
+  fun validOrEmptyWalletAddress_showsNoError() {
+    var state by mutableStateOf(validState.copy(walletAddress = WALLET_ADDRESS))
+    composeTestRule.setContent {
+      PersonalInfoContent(
+          state = state,
+          onBackClick = {},
+          onChangePhotoClick = {},
+          onUsernameChange = {},
+          onFirstNameChange = {},
+          onLastNameChange = {},
+          onHomeAreaChange = {},
+          onUseMyLocationClick = {},
+          onHomeLocationChange = {},
+          onAlertRadiusSelect = {},
+          onCreateProfileClick = {},
+      )
+    }
+
+    listOf(WALLET_ADDRESS, "").forEach { address ->
+      state = validState.copy(walletAddress = address)
+      composeTestRule.waitForIdle()
+
+      composeTestRule
+          .onNodeWithTag(PersonalInfoScreenTestTags.WALLET_ADDRESS_ERROR)
+          .assertDoesNotExist()
+      button().assertIsEnabled()
+    }
+  }
+
+  @Test
   fun onboarding_withNowhereToGoBack_showsNoBackButton() {
     setContent(PersonalInfoUiState(), onBackClick = null)
 
@@ -539,5 +609,9 @@ class PersonalInfoScreenTest {
     composeTestRule
         .onNodeWithText(context().getString(R.string.photo_camera_unavailable))
         .assertIsDisplayed()
+  }
+
+  private companion object {
+    const val WALLET_ADDRESS = "0x52908400098527886E0F7030069857D2E4169EE7"
   }
 }

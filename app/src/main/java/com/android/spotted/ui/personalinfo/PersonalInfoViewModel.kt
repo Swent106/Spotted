@@ -9,6 +9,7 @@ import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.data.wallet.WalletRepositoryFirestore
 import com.android.spotted.model.Location
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.User
@@ -18,6 +19,7 @@ import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.model.wallet.WalletRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,7 @@ class PersonalInfoViewModel(
     private val locationRepository: LocationRepository? = null,
     private val addressRepository: AddressRepository? = null,
     private val photoRepository: PhotoRepository? = null,
+    private val walletRepository: WalletRepository? = null,
 ) : ViewModel() {
 
   private val _uiState =
@@ -65,6 +68,15 @@ class PersonalInfoViewModel(
             }
             return@launch
           }
+      // Saving writes the address field back, so a failed read must not look like "no address",
+      // or saving would remove the real one
+      val walletAddress =
+          walletRepository?.getWalletAddress(signedInUser.uid)?.getOrElse {
+            _uiState.update {
+              it.copy(isProfileLoadFailed = true, errorMessage = PROFILE_LOAD_FAILED)
+            }
+            return@launch
+          }
       // The name is saved as one string: the first word is the first name, the rest the last
       // name
       val firstName = profile.name.substringBefore(' ')
@@ -79,6 +91,7 @@ class PersonalInfoViewModel(
             homeArea = profile.homeArea,
             homeLocation = profile.homeLocation,
             alertRadiusKm = profile.alertRadiusKm,
+            walletAddress = walletAddress.orEmpty(),
             // Shows the current photo; it is only uploaded again if the user picks another one
             photoUri = photoRepository?.profilePhotoUrl(signedInUser.uid),
             isEditing = true,
@@ -119,6 +132,11 @@ class PersonalInfoViewModel(
           errorMessage = null,
       )
     }
+  }
+
+  /** The wallet address as typed; its shape is checked by [PersonalInfoUiState.canSave]. */
+  fun onWalletAddressChanged(walletAddress: String) {
+    _uiState.update { it.copy(walletAddress = walletAddress, isSaved = false, errorMessage = null) }
   }
 
   fun onAlertRadiusChanged(radiusKm: Int) {
@@ -294,16 +312,23 @@ class PersonalInfoViewModel(
           return@launch
         }
       }
-      userRepository
-          .saveUser(profile)
-          .fold(
-              onSuccess = { _uiState.update { it.copy(isSaving = false, isSaved = true) } },
-              onFailure = {
-                _uiState.update {
-                  it.copy(isSaving = false, isSaved = false, errorMessage = SAVE_FAILED)
-                }
-              },
+      userRepository.saveUser(profile).onFailure {
+        _uiState.update { it.copy(isSaving = false, isSaved = false, errorMessage = SAVE_FAILED) }
+        return@launch
+      }
+      // An empty field removes the address
+      walletRepository
+          ?.setWalletAddress(
+              signedInUser.uid,
+              currentState.cleanWalletAddress.ifEmpty { null },
           )
+          ?.onFailure {
+            _uiState.update {
+              it.copy(isSaving = false, isSaved = false, errorMessage = WALLET_SAVE_FAILED)
+            }
+            return@launch
+          }
+      _uiState.update { it.copy(isSaving = false, isSaved = true) }
     }
   }
 
@@ -320,6 +345,8 @@ class PersonalInfoViewModel(
     const val SAVE_FAILED = "Couldn't save your profile. Please try again."
     const val PHOTO_UPLOAD_FAILED =
         "Couldn't upload your photo. Try again, or remove it to save without one."
+    const val WALLET_SAVE_FAILED =
+        "Your profile was saved, but not your wallet address. Please try again."
     const val PHOTO_DELETE_FAILED = "Couldn't remove your photo. Please try again."
     const val LOCATION_UNAVAILABLE =
         "Couldn't find your position. Tap the map to place your home instead."
@@ -341,6 +368,7 @@ class PersonalInfoViewModel(
                             application?.let { LocationRepositoryProvider.create(it) },
                         addressRepository = application?.let { AddressRepositoryGeocoder(it) },
                         photoRepository = application?.let { PhotoRepositoryFirestore(it) },
+                        walletRepository = WalletRepositoryFirestore(),
                     )
                 )
             )

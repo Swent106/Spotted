@@ -131,6 +131,10 @@
     <string name="personal_info_radius_km">%1$d km</string>
     <string name="personal_info_create_profile">Create profile</string>
     <string name="personal_info_save_changes">Save changes</string>
+    <string name="personal_info_wallet_section">WALLET ADDRESS (OPTIONAL)</string>
+    <string name="personal_info_wallet_placeholder">0x… (Ethereum)</string>
+    <string name="personal_info_wallet_explanation">Shown to owners who thank you, so they can send you a tip. Anyone with this address can see its public transactions.</string>
+    <string name="personal_info_wallet_invalid">Enter an Ethereum address: 0x followed by 40 letters or digits (0–9, a–f).</string>
     <string name="photo_camera_unavailable">Unable to open the camera. Choose a photo from your gallery instead.</string>
     <string name="pet_photo_description">Pet photo</string>
     <string name="pet_photo_upload">Upload a photo</string>

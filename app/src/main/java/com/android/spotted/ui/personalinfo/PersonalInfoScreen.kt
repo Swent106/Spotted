@@ -102,6 +102,9 @@ object PersonalInfoScreenTestTags {
   const val ADDRESS_SUGGESTIONS = "personalInfo_addressSuggestions"
   const val NO_PLACE_FOUND = "personalInfo_noPlaceFound"
 
+  const val WALLET_ADDRESS_INPUT = "personalInfo_walletAddressInput"
+  const val WALLET_ADDRESS_ERROR = "personalInfo_walletAddressError"
+
   fun radiusChip(radiusKm: Int) = "personalInfo_radiusChip_$radiusKm"
 
   fun addressSuggestion(index: Int) = "personalInfo_addressSuggestion_$index"
@@ -159,6 +162,7 @@ fun PersonalInfoContent(
     onCreateProfileClick: () -> Unit,
     isPickingPhoto: Boolean = false,
     onSuggestionPick: (AddressSuggestion) -> Unit = {},
+    onWalletAddressChange: (String) -> Unit = {},
 ) {
   Box(
       Modifier.fillMaxSize()
@@ -191,6 +195,7 @@ fun PersonalInfoContent(
             onHomeLocationChange,
             onAlertRadiusSelect,
         )
+        WalletCard(state, onWalletAddressChange)
         state.errorMessage?.let { message ->
           Text(
               message,
@@ -404,6 +409,35 @@ private fun HomeLocationCard(
         RadiusChip(radiusKm, selected = radiusKm == state.alertRadiusKm, onAlertRadiusSelect)
       }
     }
+  }
+}
+
+/**
+ * Optional wallet address, so owners can tip the user. Only its shape is checked here: the
+ * ViewModel won't save one that is wrong.
+ */
+@Composable
+private fun WalletCard(state: PersonalInfoUiState, onWalletAddressChange: (String) -> Unit) {
+  Card {
+    Text(stringResource(R.string.personal_info_wallet_section), style = labelStyle)
+    InputField(
+        value = state.walletAddress,
+        onValueChange = onWalletAddressChange,
+        placeholder = stringResource(R.string.personal_info_wallet_placeholder),
+        testTag = PersonalInfoScreenTestTags.WALLET_ADDRESS_INPUT,
+        imeAction = ImeAction.Done,
+    )
+    if (!state.isWalletAddressValid) {
+      Text(
+          stringResource(R.string.personal_info_wallet_invalid),
+          style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.error),
+          modifier = Modifier.testTag(PersonalInfoScreenTestTags.WALLET_ADDRESS_ERROR),
+      )
+    }
+    Text(
+        stringResource(R.string.personal_info_wallet_explanation),
+        style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+    )
   }
 }
 
@@ -632,6 +666,7 @@ fun PersonalInfoScreen(
       },
       onHomeLocationChange = viewModel::onHomeLocationChanged,
       onAlertRadiusSelect = viewModel::onAlertRadiusChanged,
+      onWalletAddressChange = viewModel::onWalletAddressChanged,
       onCreateProfileClick = viewModel::saveProfile,
   )
 

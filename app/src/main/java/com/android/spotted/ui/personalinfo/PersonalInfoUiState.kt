@@ -4,6 +4,7 @@ package com.android.spotted.ui.personalinfo
 import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.model.wallet.isValidWalletAddress
 
 data class PersonalInfoUiState(
     val username: String = "",
@@ -27,6 +28,8 @@ data class PersonalInfoUiState(
     /** True when the saved profile couldn't be read: the button then reads it again. */
     val isProfileLoadFailed: Boolean = false,
     val alertRadiusKm: Int = DEFAULT_ALERT_RADIUS_KM,
+    /** Optional crypto wallet address, so owners can tip the user; empty when there is none. */
+    val walletAddress: String = "",
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isSignedOut: Boolean = false,
@@ -36,13 +39,22 @@ data class PersonalInfoUiState(
   val cleanUsername: String
     get() = username.trim().removePrefix("@").trim()
 
+  /** [walletAddress] as it is saved: without spaces around it. */
+  val cleanWalletAddress: String
+    get() = walletAddress.trim()
+
+  /** False when a wallet address is typed but doesn't have the right shape: it can't be saved. */
+  val isWalletAddressValid: Boolean
+    get() = cleanWalletAddress.isEmpty() || isValidWalletAddress(cleanWalletAddress)
+
   /** Whether the button can be tapped: to save the form, or to read the profile again. */
   val canSave: Boolean
     get() =
         (isProfileLoadFailed ||
-            (cleanUsername.isNotEmpty() && name.isNotBlank() && homeArea.isNotBlank())) &&
-            !isSaving &&
-            !isSignedOut
+            (cleanUsername.isNotEmpty() &&
+                name.isNotBlank() &&
+                homeArea.isNotBlank() &&
+                isWalletAddressValid)) && !isSaving && !isSignedOut
 
   companion object {
     val ALERT_RADIUS_OPTIONS_KM = listOf(1, 3, 5, 10)
