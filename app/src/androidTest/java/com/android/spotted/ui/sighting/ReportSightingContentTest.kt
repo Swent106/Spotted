@@ -101,7 +101,9 @@ class ReportSightingContentTest {
     val location = selectedLocation ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, 0.01)
     assertEquals(DefaultMapCenter.longitude, location.longitude, 0.01)
+  }
 
+  @Test
   fun alertReport_skipsPetSelection() {
     composeTestRule.setContent {
       ReportSightingContent(

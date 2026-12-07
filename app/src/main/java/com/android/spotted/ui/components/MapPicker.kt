@@ -94,7 +94,7 @@ val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
  * @param title shown above the full-screen map.
  * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
-*/
+ */
 @Composable
 fun MapPicker(
     location: Location?,
@@ -107,14 +107,20 @@ fun MapPicker(
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
   val openLabel = stringResource(R.string.map_picker_open_full_screen)
-  val label = if (location == null) null else radiusLabel(radiusKm)
+  val label = if (location == null || radiusKm == null) null else radiusLabel(radiusKm)
   Box(
       modifier
           .clip(RoundedCornerShape(16.dp))
           .background(SpottedTheme.colors.mapBackground)
           .testTag(MapPickerTestTags.MAP)
   ) {
-    PinMap(location, radiusKm, zoomFor(radiusKm), onTap = null, Modifier.matchParentSize())
+    PinMap(
+        location,
+        radiusKm,
+        radiusKm?.let(::zoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
+        onTap = null,
+        Modifier.matchParentSize(),
+    )
     val corner = Modifier.align(Alignment.BottomStart).padding(10.dp)
     if (label == null) MapLabel(hint, MapPickerTestTags.HINT, corner)
     else MapLabel(label, MapPickerTestTags.RADIUS_LABEL, corner)
@@ -146,7 +152,7 @@ fun MapPicker(
 @Composable
 private fun FullScreenMap(
     location: Location?,
-    radiusKm: Int,
+    radiusKm: Int?,
     onLocationChange: (Location) -> Unit,
     title: String,
     hint: String,
@@ -166,7 +172,7 @@ private fun FullScreenMap(
       PinMap(
           location,
           radiusKm,
-          fullScreenZoomFor(radiusKm),
+          radiusKm?.let(::fullScreenZoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
           onTap = onLocationChange,
           Modifier.fillMaxSize(),
       )
@@ -221,7 +227,7 @@ private fun FullScreenMap(
 @Composable
 private fun PinMap(
     location: Location?,
-    radiusKm: Int,
+    radiusKm: Int?,
     zoom: Float,
     onTap: ((Location) -> Unit)?,
     modifier: Modifier,
@@ -243,8 +249,8 @@ private fun PinMap(
   // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
   // the user's zoom and panning.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
-  LaunchedEffect(center, radiusKm) {
-    mapView.controller.setZoom(radiusKm?.let { zoomFor(it).toDouble() } ?: PIN_PICKER_ZOOM)
+  LaunchedEffect(center, radiusKm, zoom) {
+    mapView.controller.setZoom(zoom.toDouble())
     mapView.controller.setCenter(center)
   }
   // Read here: the circle is drawn by osmdroid, outside of Compose
@@ -290,32 +296,6 @@ private fun ExpandBadge(modifier: Modifier) {
       modifier.size(32.dp).clip(CircleShape).background(SpottedTheme.colors.surface),
       contentAlignment = Alignment.Center,
   ) {
-    AndroidView(
-        factory = { mapView },
-        modifier = Modifier.matchParentSize(),
-        update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
-    )
-    val (text, tag) =
-        if (location == null || radiusKm == null) hint to MapPickerTestTags.HINT
-        else radiusLabel(radiusKm) to MapPickerTestTags.RADIUS_LABEL
-    Text(
-        text,
-        style =
-            TextStyle(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.SemiBold,
-                color = SpottedTheme.colors.ink,
-            ),
-        modifier =
-            Modifier.align(Alignment.BottomStart)
-                .padding(10.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .background(SpottedTheme.colors.surface.copy(alpha = 0.95f))
-                .padding(horizontal = 10.dp, vertical = 5.dp)
-                .testTag(tag),
-
     Icon(
         painterResource(R.drawable.ic_open_in_full),
         contentDescription = null,

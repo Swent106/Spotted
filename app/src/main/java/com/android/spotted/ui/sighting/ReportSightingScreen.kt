@@ -55,8 +55,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
 import com.android.spotted.model.Location
-import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.rememberPhotoPickerActions
@@ -268,6 +268,7 @@ fun ReportSightingContent(
           location = state.location,
           radiusKm = null,
           onLocationChange = onLocationSelected,
+          title = stringResource(R.string.sighting_map_title),
           modifier = Modifier.fillMaxWidth().height(200.dp),
           hint = "Tap the map to place or adjust the pin",
       )

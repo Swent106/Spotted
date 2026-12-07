@@ -237,6 +237,7 @@
     <string name="report_missing_next">Next</string>
     <string name="report_missing_map_title">Last seen here</string>
     <string name="report_missing_publish">Publish alert</string>
+    <string name="sighting_map_title">Sighting location</string>
 
     <!-- Breed picker -->
     <string name="breed_mixed">Mixed</string>

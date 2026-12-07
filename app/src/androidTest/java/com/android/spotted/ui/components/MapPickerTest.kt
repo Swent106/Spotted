@@ -205,7 +205,9 @@ class MapPickerTest {
     val location = tapped ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
     assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
 
+  @Test
   fun tappingTheFullScreenMap_keepsTheUsersZoom() {
     var taps = 0
     composeTestRule.setContent {
