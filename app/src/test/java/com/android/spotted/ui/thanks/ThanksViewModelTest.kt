@@ -64,7 +64,7 @@ class ThanksViewModelTest {
         val state = loadedViewModel().uiState.value
 
         assertFalse(state.isLoading)
-        assertNull(state.errorMessage)
+        assertNull(state.loadErrorMessage)
         assertEquals(
             listOf(
                 ThankableHelper("alice", "s-new", "alice.jpg", NOW - HOUR, confirmedSightings = 2),
@@ -127,7 +127,7 @@ class ThanksViewModelTest {
 
         val state = loadedViewModel().uiState.value
 
-        assertNull(state.errorMessage)
+        assertNull(state.loadErrorMessage)
         assertEquals(listOf("alice"), state.helpers.map { it.helperId })
         assertFalse(state.helpers.single().thanked)
       }
@@ -156,6 +156,49 @@ class ThanksViewModelTest {
         signIn()
 
         assertLoadError(ThanksViewModel.ALERT_NOT_FOUND)
+      }
+
+  @Test
+  fun retry_afterALoadFailure_loadsTheHelpers() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        sightingRepository.queryFailure = IllegalStateException("offline")
+        val viewModel = loadedViewModel()
+        assertEquals(ThanksViewModel.LOAD_FAILED, viewModel.uiState.value.loadErrorMessage)
+
+        sightingRepository.queryFailure = null
+        viewModel.retry()
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.loadErrorMessage)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(listOf("alice"), viewModel.uiState.value.helpers.map { it.helperId })
+      }
+
+  @Test
+  fun retry_onceLoaded_isIgnored() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        val viewModel = loadedViewModel()
+        viewModel.toggle("alice")
+
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.helpers.single().selected)
+      }
+
+  @Test
+  fun load_signedOut_isRefused() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        authRepository.signOut()
+
+        assertLoadError(ThanksViewModel.NOT_SIGNED_IN)
       }
 
   @Test
@@ -226,7 +269,7 @@ class ThanksViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isSubmitting)
         assertTrue(state.done)
-        assertNull(state.errorMessage)
+        assertNull(state.submitErrorMessage)
         assertEquals(
             listOf(thanksFor("alice", "s-1")),
             thanksRepository.getThanksForAlert(ALERT_ID).getOrThrow(),
@@ -234,6 +277,30 @@ class ThanksViewModelTest {
         assertEquals(
             mapOf("alice" to true, "bob" to false),
             state.helpers.associate { it.helperId to it.thanked },
+        )
+      }
+
+  @Test
+  fun submit_whileSubmitting_ignoresASecondSubmitAndToggles() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        report(sighting("s-2", "bob"))
+        val repository = FailsFor(thanksRepository, failing = mutableSetOf())
+        val viewModel = loadedViewModel(repository)
+        viewModel.toggle("alice")
+
+        viewModel.submit()
+        assertTrue(viewModel.uiState.value.isSubmitting)
+        viewModel.submit()
+        viewModel.toggle("alice")
+        viewModel.toggle("bob")
+        advanceUntilIdle()
+
+        assertEquals(listOf("alice"), repository.thankCalls)
+        assertEquals(
+            mapOf("alice" to true, "bob" to false),
+            viewModel.uiState.value.helpers.associate { it.helperId to it.selected },
         )
       }
 
@@ -264,7 +331,7 @@ class ThanksViewModelTest {
         advanceUntilIdle()
 
         with(viewModel.uiState.value) {
-          assertEquals(ThanksViewModel.SUBMIT_FAILED, errorMessage)
+          assertEquals(ThanksViewModel.SUBMIT_FAILED, submitErrorMessage)
           assertFalse(done)
           assertTrue(helpers.single().selected)
           assertFalse(helpers.single().thanked)
@@ -276,7 +343,7 @@ class ThanksViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.done)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.submitErrorMessage)
       }
 
   @Test
@@ -294,7 +361,8 @@ class ThanksViewModelTest {
         advanceUntilIdle()
 
         with(viewModel.uiState.value) {
-          assertEquals(ThanksViewModel.SUBMIT_FAILED, errorMessage)
+          assertEquals(ThanksViewModel.SUBMIT_FAILED, submitErrorMessage)
+          assertNull(loadErrorMessage)
           assertFalse(done)
           assertEquals(
               mapOf("alice" to true, "bob" to false),
@@ -324,7 +392,7 @@ class ThanksViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.done)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.submitErrorMessage)
         assertTrue(viewModel.uiState.value.helpers.single().thanked)
       }
 
@@ -418,7 +486,7 @@ class ThanksViewModelTest {
   private fun TestScope.assertLoadError(expected: String) {
     val state = loadedViewModel().uiState.value
     assertFalse(state.isLoading)
-    assertEquals(expected, state.errorMessage)
+    assertEquals(expected, state.loadErrorMessage)
     assertTrue(state.helpers.isEmpty())
     assertFalse(state.isEmpty)
   }

@@ -29,19 +29,21 @@ data class ThankableHelper(
  * State of the "Thank your helpers" step, once the owner has closed their alert.
  *
  * @property helpers Each helper once, latest sighting first.
- * @property errorMessage Why the helpers couldn't be loaded or some thanks couldn't be sent.
+ * @property loadErrorMessage Why the helpers couldn't be loaded: shown instead of the list.
+ * @property submitErrorMessage Why some thanks couldn't be sent: shown with the list, which stays.
  * @property done Every selected helper was thanked: the View can leave the screen.
  */
 data class ThanksUiState(
     val helpers: List<ThankableHelper> = emptyList(),
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null,
+    val loadErrorMessage: String? = null,
+    val submitErrorMessage: String? = null,
     val done: Boolean = false,
 ) {
   /** Loaded without error, but nobody sent a confirmed sighting. */
   val isEmpty: Boolean
-    get() = !isLoading && errorMessage == null && helpers.isEmpty()
+    get() = !isLoading && loadErrorMessage == null && helpers.isEmpty()
 
   /** At least one picked helper still has to be thanked, and nothing is in progress. */
   val canSubmit: Boolean

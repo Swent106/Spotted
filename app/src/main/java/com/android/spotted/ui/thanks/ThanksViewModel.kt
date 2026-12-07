@@ -52,6 +52,13 @@ class ThanksViewModel(
     load()
   }
 
+  /** Loads the helpers again after a load error. Ignored while loading or once loaded. */
+  fun retry() {
+    if (_uiState.value.isLoading || alert != null) return
+    _uiState.update { it.copy(isLoading = true, loadErrorMessage = null) }
+    load()
+  }
+
   private fun load() {
     viewModelScope.launch {
       val loaded =
@@ -59,15 +66,20 @@ class ThanksViewModel(
             showLoadError(LOAD_FAILED)
             return@launch
           }
+              ?: run {
+                showLoadError(ALERT_NOT_FOUND)
+                return@launch
+              }
+      val uid = authRepository.currentUser.value?.uid
       val refusal =
           when {
-            loaded == null -> ALERT_NOT_FOUND
-            authRepository.currentUser.value?.uid != loaded.ownerId -> NOT_OWNER
+            uid == null -> NOT_SIGNED_IN
+            uid != loaded.ownerId -> NOT_OWNER
             loaded.status != AlertStatus.CLOSED -> NOT_CLOSED
             else -> null
           }
-      if (loaded == null || refusal != null) {
-        showLoadError(refusal ?: ALERT_NOT_FOUND)
+      if (refusal != null) {
+        showLoadError(refusal)
         return@launch
       }
       val sightings =
@@ -107,7 +119,7 @@ class ThanksViewModel(
     val alert = alert ?: return
     if (!_uiState.value.canSubmit) return
     val toThank = _uiState.value.helpers.filter { it.selected && !it.thanked }
-    _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+    _uiState.update { it.copy(isSubmitting = true, submitErrorMessage = null) }
     viewModelScope.launch {
       val thankedIds = mutableSetOf<String>()
       for (helper in toThank) {
@@ -135,7 +147,7 @@ class ThanksViewModel(
                   if (it.helperId in thankedIds) it.copy(thanked = true) else it
                 },
             isSubmitting = false,
-            errorMessage = if (allThanked) null else SUBMIT_FAILED,
+            submitErrorMessage = if (allThanked) null else SUBMIT_FAILED,
             done = allThanked,
         )
       }
@@ -143,12 +155,13 @@ class ThanksViewModel(
   }
 
   private fun showLoadError(message: String) {
-    _uiState.update { it.copy(isLoading = false, errorMessage = message) }
+    _uiState.update { it.copy(isLoading = false, loadErrorMessage = message) }
   }
 
   companion object {
     const val LOAD_FAILED = "Couldn't load your helpers. Please try again."
     const val ALERT_NOT_FOUND = "Alert not found."
+    const val NOT_SIGNED_IN = "Sign in to thank your helpers."
     const val NOT_OWNER = "You can only thank helpers on your own alerts."
     const val NOT_CLOSED = "You can thank helpers once your pet is marked as found."
     const val SUBMIT_FAILED = "Some thanks couldn't be sent. Please try again."
