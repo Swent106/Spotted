@@ -905,14 +905,14 @@ private val previewState =
                         ownerId = "me",
                         name = "Pixel",
                         species = Species.CAT,
-                        photoUrl = "preview://milo",
+                        photoUrls = listOf("preview://milo"),
                     ),
                     Pet(
                         id = "luna",
                         ownerId = "me",
                         name = "Luna",
                         species = Species.DOG,
-                        photoUrl = "preview://luna",
+                        photoUrls = listOf("preview://luna"),
                     ),
                 )
             ),
@@ -927,7 +927,7 @@ private val previewState =
                     lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                     petName = "Pixel",
                     petSpecies = Species.CAT,
-                    petPhotoUrl = "preview://milo",
+                    petPhotoUrls = listOf("preview://milo"),
                 )
             ),
         carouselAlerts =
@@ -941,7 +941,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                         petName = "Milo",
                         petSpecies = Species.CAT,
-                        petPhotoUrl = "preview://milo",
+                        petPhotoUrls = listOf("preview://milo"),
                     ),
                     Alert(
                         id = "nala",
@@ -951,7 +951,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 30 * HOUR,
                         petName = "Nala",
                         petSpecies = Species.DOG,
-                        petPhotoUrl = "preview://nala",
+                        petPhotoUrls = listOf("preview://nala"),
                     ),
                 )
             ),

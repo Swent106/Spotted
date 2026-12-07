@@ -79,7 +79,8 @@ data class Alert(
     val status: AlertStatus = AlertStatus.OPEN,
     val petName: String,
     val petSpecies: Species,
-    val petPhotoUrl: String? = null,
+    /** The pet's photos when the alert was published, cover first. */
+    val petPhotoUrls: List<String> = emptyList(),
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: Set<Behavior> = emptySet(),
     /**
@@ -104,6 +105,10 @@ data class Alert(
     /** Set when the owner closes the alert; all unknown while it is open. */
     val found: FoundDetails = FoundDetails(),
 ) {
+  /** The cover photo, shown where there is room for only one; null without photos. */
+  val petPhotoUrl: String?
+    get() = petPhotoUrls.firstOrNull()
+
   /** When the pet was last seen at [lastKnownLocation]: confirmed sighting, else when lost. */
   val lastSeenAt: Long
     get() = lastSeenAtMillis ?: lostAtMillis
