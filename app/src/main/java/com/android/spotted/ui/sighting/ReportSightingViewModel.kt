@@ -62,6 +62,15 @@ class ReportSightingViewModel(
       MutableStateFlow(ReportSightingUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<ReportSightingUiState> = _uiState.asStateFlow()
 
+  init {
+    // Follows the connection while the form is open, so the "saved on your phone" note stays true
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+      }
+    }
+  }
+
   /** Detection of the current photo, cancelled when another photo is chosen. */
   private var photoCheckJob: Job? = null
 
@@ -110,21 +119,38 @@ class ReportSightingViewModel(
    * with its pet's species, and selects it.
    */
   fun preselectAlert(alertId: String) {
+    preselectedAlert = null
+    _uiState.update {
+      it.copy(
+          isAlertPreselected = true,
+          selectedAlertId = null,
+          isNoMatchingAlertSelected = false,
+      )
+    }
+    refreshNearbyAlertOptions()
+
     val repository = alertRepository
     if (repository == null) {
       selectAlert(alertId)
       return
     }
     viewModelScope.launch {
-      repository
-          .getAlertById(alertId)
-          .getOrNull()
-          ?.takeIf { it.status == AlertStatus.OPEN }
-          ?.let { alert ->
-            preselectedAlert = alert
-            refreshNearbyAlertOptions()
-            selectAlert(alertId)
-          }
+      val alert = repository.getAlertById(alertId).getOrNull()
+      if (alert?.status == AlertStatus.OPEN) {
+        preselectedAlert = alert
+        refreshNearbyAlertOptions()
+        selectAlert(alertId)
+      } else {
+        preselectedAlert = null
+        _uiState.update {
+          it.copy(
+              isAlertPreselected = false,
+              selectedAlertId = null,
+              isNoMatchingAlertSelected = false,
+          )
+        }
+        refreshNearbyAlertOptions()
+      }
     }
   }
 

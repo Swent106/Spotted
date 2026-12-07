@@ -17,7 +17,8 @@ data class HelperProfileUiState(
     val username: String = "",
     val homeArea: String = "",
     /**
-     * The user's profile photo; the avatar shows [initial] behind it, and alone when there is none.
+     * The user's profile photo; the avatar shows the default one behind it, and alone when there is
+     * none (#546).
      */
     val photoUrl: String? = null,
     val alertRadiusKm: Int = PersonalInfoUiState.DEFAULT_ALERT_RADIUS_KM,
@@ -30,10 +31,6 @@ data class HelperProfileUiState(
   /** The user's own trust level; null while [trust] isn't loaded or if reading it failed. */
   val trustLevel: TrustLevel?
     get() = trust?.level
-
-  /** Letter shown in the avatar while there is no profile photo. */
-  val initial: String
-    get() = name.trim().firstOrNull()?.uppercase().orEmpty()
 
   /** "First find" badge: at least one pet brought home. */
   val hasFirstFind: Boolean

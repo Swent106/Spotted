@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
+import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.ageInYears
@@ -20,6 +21,9 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.formatDistance
 import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.LocationRepository
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +46,7 @@ import kotlinx.coroutines.launch
  * @property addressRepository names the place the pet was last seen and finds the position of the
  *   home area; null: no place name, and only the home pin.
  * @property now the current time in epoch millis, used to compute the pet's age.
+ * @property sightingRepository gives the alert's sightings; null: no sightings are shown.
  */
 class AlertDetailViewModel(
     private val alertRepository: AlertRepository,
@@ -50,6 +55,7 @@ class AlertDetailViewModel(
     private val userRepository: UserRepository? = null,
     private val addressRepository: AddressRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    private val sightingRepository: SightingRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(AlertDetailUiState())
@@ -78,6 +84,8 @@ class AlertDetailViewModel(
                 }
 
                 if (alert != null) {
+                  // Separately, so a slow sightings query doesn't delay the distance and place
+                  launch { loadSightings(alert) }
                   loadDistance(alert)
                   loadPlaceName(alert)
                 }
@@ -92,6 +100,29 @@ class AlertDetailViewModel(
               },
           )
     }
+  }
+
+  /** Loads the sightings anyone can see, so helpers can flag the false ones. */
+  private suspend fun loadSightings(alert: Alert) {
+    val repository = sightingRepository ?: return
+    repository
+        .getSightingsForAlert(alert.id)
+        .fold(
+            onSuccess = { sightings ->
+              _uiState.update {
+                it.copy(
+                    sightings =
+                        sightings
+                            .filter { sighting -> sighting.status in PUBLIC_STATUSES }
+                            .sortedByDescending(Sighting::seenAtMillis),
+                    sightingsErrorMessage = null,
+                )
+              }
+            },
+            onFailure = {
+              _uiState.update { it.copy(sightingsErrorMessage = SIGHTINGS_LOAD_FAILED) }
+            },
+        )
   }
 
   private suspend fun loadDistance(alert: Alert) {
@@ -130,6 +161,10 @@ class AlertDetailViewModel(
   companion object {
     const val LOAD_FAILED = "Couldn't load the alert. Please try again."
     const val SHARE_FAILED = "Couldn't prepare the alert link. Please try again."
+    const val SIGHTINGS_LOAD_FAILED = "Couldn't load the sightings."
+
+    /** Dismissed sightings and those hidden by the votes are only shown to the owner. */
+    private val PUBLIC_STATUSES = setOf(SightingStatus.PENDING, SightingStatus.CONFIRMED)
 
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
@@ -159,6 +194,7 @@ class AlertDetailViewModel(
                 authRepository = AuthRepositoryProvider.authRepository,
                 userRepository = UserRepositoryFirestore(),
                 addressRepository = addressRepository,
+                sightingRepository = SightingRepositoryFirestore(),
             )
                 as T
           }

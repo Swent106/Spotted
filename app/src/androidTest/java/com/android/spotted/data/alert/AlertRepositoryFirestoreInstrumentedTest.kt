@@ -11,6 +11,9 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertAlreadyOpenException
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundCondition
+import com.android.spotted.model.alert.FoundDetails
+import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.google.firebase.auth.FirebaseAuth
@@ -166,7 +169,8 @@ class AlertRepositoryFirestoreInstrumentedTest {
             status = AlertStatus.OPEN,
             petName = "Luna",
             petSpecies = Species.CAT,
-            petPhotoUrl = "https://example.com/luna.jpg",
+            petPhotoUrls =
+                listOf("https://example.com/luna-1.jpg", "https://example.com/luna-2.jpg"),
             petAllergies = listOf("chicken"),
             petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
         )
@@ -608,19 +612,43 @@ class AlertRepositoryFirestoreInstrumentedTest {
   }
 
   @Test
-  fun closeAlert_twice_keepsFirstClosingTime() = runBlocking {
+  fun closeAlert_withFoundDetails_savesThem() = runBlocking {
     val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
     nowMillis = 5_000L
-    repository.closeAlert(alert.id).getOrThrow()
+    val found =
+        FoundDetails(
+            location = Location(latitude = 46.01, longitude = 6.02),
+            how = FoundHow.NEIGHBOUR_OR_POSTER,
+            condition = FoundCondition.INJURED,
+            distanceKm = 1.9,
+        )
+
+    // Also checks that the rules accept what the app writes
+    val result = repository.closeAlert(alert.id, found)
+
+    assertTrue("Close should succeed: ${result.exceptionOrNull()?.message}", result.isSuccess)
+    assertEquals(
+        alert.copy(status = AlertStatus.CLOSED, closedAtMillis = 5_000L, found = found),
+        repository.getAlertById(alert.id).getOrThrow(),
+    )
+  }
+
+  @Test
+  fun closeAlert_twice_keepsFirstClosingTimeAndFoundDetails() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+    nowMillis = 5_000L
+    repository.closeAlert(alert.id, FoundDetails(how = FoundHow.TAG_SCAN)).getOrThrow()
     nowMillis = 9_000L
 
-    val result = repository.closeAlert(alert.id)
+    val result = repository.closeAlert(alert.id, FoundDetails(how = FoundHow.OTHER))
 
     assertTrue(
         "Second close should succeed: ${result.exceptionOrNull()?.message}",
         result.isSuccess,
     )
-    assertEquals(5_000L, repository.getAlertById(alert.id).getOrThrow()?.closedAtMillis)
+    val stored = repository.getAlertById(alert.id).getOrThrow()
+    assertEquals(5_000L, stored?.closedAtMillis)
+    assertEquals(FoundHow.TAG_SCAN, stored?.found?.how)
   }
 
   @Test

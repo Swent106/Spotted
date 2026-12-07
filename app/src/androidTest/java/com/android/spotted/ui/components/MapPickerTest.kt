@@ -1,17 +1,42 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.pressBack
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.android.spotted.model.Location
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +48,8 @@ import org.osmdroid.views.MapView
 
 class MapPickerTest {
 
-  @get:Rule val composeTestRule = createComposeRule()
+  // An activity rule, to reach the preview's MapView from the view tree
+  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
   private fun setContent(
       location: Location?,
@@ -35,10 +61,22 @@ class MapPickerTest {
           location = location,
           radiusKm = radiusKm,
           onLocationChange = onLocationChange,
+          title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
       )
     }
   }
+
+  private fun openFullScreen() {
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertIsDisplayed()
+  }
+
+  /** A node with [text] on the full-screen map, not on the preview behind it. */
+  private fun inFullScreen(text: String) =
+      composeTestRule.onNode(
+          hasText(text) and hasAnyAncestor(hasTestTag(MapPickerTestTags.FULL_SCREEN))
+      )
 
   @Test
   fun noLocation_showsMapAndHint_withoutRadiusLabel() {
@@ -72,6 +110,7 @@ class MapPickerTest {
           location = DefaultMapCenter,
           radiusKm = 10,
           onLocationChange = {},
+          title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
           radiusLabel = { "Alerts within $it km" },
       )
@@ -83,11 +122,58 @@ class MapPickerTest {
   }
 
   @Test
-  fun tappingTheMap_reportsTheTappedLocation() {
+  fun dragOnThePreview_scrollsThePage_andLeavesTheMapStill() {
+    lateinit var scroll: ScrollState
+    composeTestRule.setContent {
+      scroll = rememberScrollState()
+      Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        MapPicker(
+            location = DefaultMapCenter,
+            radiusKm = 3,
+            onLocationChange = {},
+            title = TITLE,
+            modifier = Modifier.fillMaxWidth().height(118.dp),
+        )
+        Spacer(Modifier.height(2000.dp))
+      }
+    }
+    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
+    val before = composeTestRule.runOnIdle { map.mapCenter.latitude }
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performTouchInput { swipeUp() }
+    composeTestRule.waitForIdle()
+
+    // #540: the same drag used to scroll the page and move the map at once
+    assertTrue("The page should scroll", scroll.value > 0)
+    assertEquals(before, composeTestRule.runOnIdle { map.mapCenter.latitude }, 0.0)
+  }
+
+  @Test
+  fun tappingThePreview_opensTheMapInFullScreen_withItsTexts() {
+    setContent(location = DefaultMapCenter, radiusKm = 3)
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+
+    openFullScreen()
+
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.FULL_SCREEN_TITLE)
+        .assertIsDisplayed()
+        .assertTextEquals(TITLE)
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.FULL_SCREEN_HINT)
+        .assertIsDisplayed()
+        .assertTextEquals("Tap the map to place a pin")
+    inFullScreen("Within 3 km").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapPickerTestTags.DONE).assertIsDisplayed()
+  }
+
+  @Test
+  fun tappingTheFullScreenMap_reportsTheTappedLocation() {
     var tapped: Location? = null
     setContent(location = null, onLocationChange = { tapped = it })
+    openFullScreen()
 
-    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).performClick()
     composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
 
     // The click lands on the centre of the map, which shows DefaultMapCenter when no location is
@@ -95,6 +181,64 @@ class MapPickerTest {
     val location = tapped!!
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
     assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
+
+  @Test
+  fun tappingTheFullScreenMap_keepsTheUsersZoom() {
+    var taps = 0
+    composeTestRule.setContent {
+      var location by remember { mutableStateOf(DefaultMapCenter) }
+      MapPicker(
+          location = location,
+          radiusKm = 3,
+          onLocationChange = {
+            location = it
+            taps++
+          },
+          title = TITLE,
+          modifier = Modifier.fillMaxWidth().height(200.dp),
+      )
+    }
+    openFullScreen()
+    lateinit var map: MapView
+    onView(isAssignableFrom(MapView::class.java)).inRoot(isDialog()).check { view, _ ->
+      map = view as MapView
+    }
+    val zoomed = composeTestRule.runOnIdle {
+      map.controller.setZoom(map.zoomLevelDouble + 3)
+      map.zoomLevelDouble
+    }
+
+    // Away from the centre, so the pin really moves to a new place
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).performTouchInput {
+      click(Offset(centerX + 100f, centerY))
+    }
+    composeTestRule.waitUntil(timeoutMillis = 10_000) { taps == 1 }
+
+    // The tap used to re-centre the map on the pin at the default zoom, undoing the user's zoom
+    assertEquals(zoomed, composeTestRule.runOnIdle { map.zoomLevelDouble }, 0.01)
+  }
+
+  @Test
+  fun done_closesTheFullScreenMap() {
+    setContent(location = DefaultMapCenter)
+    openFullScreen()
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.DONE).performClick()
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+  }
+
+  @Test
+  fun systemBack_closesTheFullScreenMap() {
+    setContent(location = DefaultMapCenter)
+    openFullScreen()
+
+    // Sent to the dialog's own window: Espresso.pressBack() goes to the focused window, which under
+    // load can still be the activity behind the dialog
+    onView(isRoot()).inRoot(isDialog()).perform(pressBack())
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
   }
 
   @Test
@@ -122,7 +266,20 @@ class MapPickerTest {
     }
   }
 
+  /** The only MapView under [view]: the preview's, while the full-screen map is closed. */
+  private fun findMapView(view: View): MapView =
+      checkNotNull(findMapViewOrNull(view)) { "No MapView on the screen" }
+
+  private fun findMapViewOrNull(view: View): MapView? =
+      view as? MapView
+          ?: (view as? ViewGroup)?.let { group ->
+            (0 until group.childCount).firstNotNullOfOrNull {
+              findMapViewOrNull(group.getChildAt(it))
+            }
+          }
+
   private companion object {
     const val COORDINATE_TOLERANCE = 0.01
+    const val TITLE = "Home location"
   }
 }

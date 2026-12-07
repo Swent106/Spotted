@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -61,7 +62,7 @@ class PetProfileScreenTest {
   fun petWithPhotoShowsDetailsAndImage() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )
@@ -76,7 +77,7 @@ class PetProfileScreenTest {
   fun tappingPhoto_opensViewerOnceUntilDismissed() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )
@@ -96,7 +97,8 @@ class PetProfileScreenTest {
     showContent(PetProfileUiState(pet = rex, isLoading = false))
 
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.IMAGE_PLACEHOLDER).assertIsDisplayed()
-    composeTestRule.onNodeWithText("No Photo").assertIsDisplayed()
+    // The species' illustration replaces the text (#546), still named for TalkBack
+    composeTestRule.onNodeWithContentDescription("No Photo").assertIsDisplayed()
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.IMAGE).assertDoesNotExist()
   }
 
@@ -117,7 +119,7 @@ class PetProfileScreenTest {
   fun photoClick_isLabelledForTalkBack() {
     showContent(
         PetProfileUiState(
-            pet = rex.copy(photoUrl = "https://example.com/rex.jpg"),
+            pet = rex.copy(photoUrls = listOf("https://example.com/rex.jpg")),
             isLoading = false,
         )
     )
