@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -67,9 +66,11 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
+import com.android.spotted.ui.components.LikelyAreaLegend
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
+import com.android.spotted.ui.components.showLikelyArea
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.text.SimpleDateFormat
@@ -78,13 +79,13 @@ import java.util.Locale
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polygon
 
 /** Test tags used by UI tests to find the elements of the My alert screen. */
 object MyAlertScreenTestTags {
   const val SCREEN = "myAlertScreen"
   const val BACK_BUTTON = "myAlertBackButton"
   const val MAP = "myAlertMap"
+  const val LIKELY_AREA_LEGEND = "myAlertLikelyAreaLegend"
   const val LOADING = "myAlertLoading"
   const val ERROR = "myAlertError"
   const val NO_SIGHTINGS = "myAlertNoSightings"
@@ -213,18 +214,29 @@ fun MyAlertContent(
       alert == null -> state.errorMessage?.let { ErrorMessage(it) }
       else -> {
         state.errorMessage?.let { ErrorMessage(it) }
-        map(
-            state.mapSightings.map { SightingMarker(numbers.getValue(it.id), it.location) },
-            state.likelyArea,
-            state.likelyArea?.center
-                ?: state.mapSightings.firstOrNull()?.location
-                ?: alert.lastKnownLocation,
+        Box(
             Modifier.fillMaxWidth()
                 .height(240.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(SpottedTheme.colors.mapBackground)
-                .testTag(MyAlertScreenTestTags.MAP),
-        )
+        ) {
+          map(
+              state.mapSightings.map { SightingMarker(numbers.getValue(it.id), it.location) },
+              state.likelyArea,
+              state.likelyArea?.center
+                  ?: state.mapSightings.firstOrNull()?.location
+                  ?: alert.lastKnownLocation,
+              Modifier.fillMaxSize().testTag(MyAlertScreenTestTags.MAP),
+          )
+          // Outside of [map], so it is shown whichever map is drawn
+          state.likelyArea?.let { area ->
+            LikelyAreaLegend(
+                radiusMeters = area.radiusMeters,
+                testTag = MyAlertScreenTestTags.LIKELY_AREA_LEGEND,
+                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+            )
+          }
+        }
 
         Text("LATEST SIGHTINGS", style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel))
         if (state.sightings.isEmpty()) {
@@ -692,8 +704,8 @@ private fun StatusChip(sighting: Sighting) {
 }
 
 /**
- * OpenStreetMap view with a numbered marker per sighting and the likely area as a circle. It reuses
- * the app's map setup ([createMapView]) and pauses the map with the screen.
+ * OpenStreetMap view with a numbered marker per sighting and the likely area ([showLikelyArea]). It
+ * reuses the app's map setup ([createMapView]) and pauses the map with the screen.
  */
 @Composable
 private fun MyAlertMap(
@@ -717,7 +729,7 @@ private fun MyAlertMap(
     mapView.controller.setCenter(GeoPoint(center.latitude, center.longitude))
   }
   // Read here: the likely area is drawn by osmdroid, outside of Compose
-  val areaColor = SpottedTheme.colors.error
+  val areaColor = SpottedTheme.colors.lostRed
   AndroidView(
       factory = { mapView },
       modifier = modifier,
@@ -725,28 +737,14 @@ private fun MyAlertMap(
   )
 }
 
-/** Replaces the markers and the likely-area circle. */
+/** Replaces the markers and the likely area (light red, with a dashed ring). */
 private fun MapView.showSightings(
     markers: List<SightingMarker>,
     likelyArea: LikelyArea?,
     areaColor: Color,
 ) {
-  overlays.removeAll { it is Marker || it is Polygon }
-  likelyArea?.let { area ->
-    overlays.add(
-        Polygon(this).apply {
-          // In metres, so the circle keeps its real size when the user zooms
-          points =
-              Polygon.pointsAsCircle(
-                  GeoPoint(area.center.latitude, area.center.longitude),
-                  area.radiusMeters,
-              )
-          fillPaint.color = areaColor.copy(alpha = 0.15f).toArgb()
-          outlinePaint.color = areaColor.toArgb()
-          outlinePaint.strokeWidth = 4f
-        }
-    )
-  }
+  overlays.removeAll { it is Marker }
+  showLikelyArea(likelyArea, areaColor)
   markers.forEach { marker ->
     overlays.add(
         Marker(this).apply {

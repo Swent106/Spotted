@@ -214,6 +214,31 @@ class MyAlertContentTest {
   }
 
   @Test
+  fun likelyArea_showsItsRadiusInTheLegend_overTheMap() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(CONFIRMED),
+            likelyArea = AREA,
+        )
+    )
+
+    node(MyAlertScreenTestTags.MAP).assertIsDisplayed()
+    node(MyAlertScreenTestTags.LIKELY_AREA_LEGEND)
+        .assertIsDisplayed()
+        .assertTextEquals("Most likely area · 400 m")
+  }
+
+  @Test
+  fun withoutALikelyArea_thereIsNoLegend() {
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)))
+
+    node(MyAlertScreenTestTags.MAP).assertIsDisplayed()
+    node(MyAlertScreenTestTags.LIKELY_AREA_LEGEND).assertDoesNotExist()
+  }
+
+  @Test
   fun petHome_closesTheAlertOnlyAfterConfirming() {
     var markedFound = false
     setContent(
