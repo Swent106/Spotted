@@ -18,11 +18,14 @@ import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -442,12 +445,23 @@ class AddPetsViewModelTest {
   /** The URIs on the device that the saved photos were uploaded from. */
   private fun Pet.uploadedUris() = photoUrls.map { photoRepository.uploadedPhotos[it] }
 
-  /** Records the photos added; adding [failingUri] fails. */
+  /**
+   * Records the photos added and deleted; adding [failingUri] fails. While [deleteGate] is set,
+   * each deletion waits for it.
+   */
   private class RecordingPhotoRepository(
       private val delegate: PhotoRepository,
       private val failingUri: String? = null,
   ) : PhotoRepository by delegate {
     val addedUris = mutableListOf<String>()
+    val deletedUrls = mutableListOf<String>()
+    var deleteGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
+      deleteGate?.await()
+      deletedUrls += photoUrl
+      return delegate.deletePetPhoto(ownerId, photoUrl)
+    }
 
     override suspend fun addPetPhoto(
         ownerId: String,
@@ -460,16 +474,129 @@ class AddPetsViewModelTest {
     }
   }
 
-  /** The first pet added fails. */
-  private class FailingOncePetRepository(private val delegate: PetRepository) :
-      PetRepository by delegate {
-    private var failed = false
+  /** The [failingAdd]-th pet added (the first by default) fails, the others are saved. */
+  private class FailingOncePetRepository(
+      private val delegate: PetRepository,
+      private val failingAdd: Int = 1,
+  ) : PetRepository by delegate {
+    private var adds = 0
 
     override suspend fun addPet(pet: Pet): Result<Unit> {
-      if (failed) return delegate.addPet(pet)
-      failed = true
+      adds++
+      if (adds != failingAdd) return delegate.addPet(pet)
       return Result.failure(IllegalStateException("Denied"))
     }
+  }
+
+  /** A save of Milo with photos [uris] fails after uploading them. Returns the photo repository. */
+  private suspend fun TestScope.failedSaveWithPhotos(
+      vararg uris: String,
+      pets: PetRepository = FailingOncePetRepository(petRepository),
+  ): RecordingPhotoRepository {
+    val photos = RecordingPhotoRepository(photoRepository)
+    viewModel = AddPetsViewModel(user, pets, photos, now = { MID_2035 })
+    fillForm(name = "Milo", species = Species.CAT)
+    uris.forEach(viewModel::onPhotoAdded)
+    viewModel.savePet()
+    advanceUntilIdle()
+    assertEquals(uris.size, photoRepository.uploadedPhotos.size)
+    assertTrue(savedPets().isEmpty())
+    return photos
+  }
+
+  @Test
+  fun skip_afterAFailedSave_deletesTheUploadedPhotosBeforeEndingTheStep() = runTest {
+    val photos = failedSaveWithPhotos("a", "b")
+    photos.deleteGate = CompletableDeferred()
+
+    viewModel.skip()
+    runCurrent()
+    // The screen closes once the step ends, which would cancel the deletions
+    assertFalse(viewModel.uiState.value.isDone)
+    assertTrue(viewModel.uiState.value.isSaving)
+    photos.deleteGate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertTrue(photoRepository.uploadedPhotos.isEmpty())
+    assertTrue(savedPets().isEmpty())
+  }
+
+  @Test
+  fun alreadyAddedPet_afterAFailedSave_deletesTheUploadedPhotos() = runTest {
+    val photos = RecordingPhotoRepository(photoRepository)
+    val pets = FailingOncePetRepository(petRepository, failingAdd = 2)
+    viewModel = AddPetsViewModel(user, pets, photos, now = { MID_2035 })
+    fillForm(name = "Rex", species = Species.DOG)
+    viewModel.savePet()
+    advanceUntilIdle()
+    fillForm(name = "Milo", species = Species.CAT)
+    viewModel.onPhotoAdded("a")
+    viewModel.savePet()
+    advanceUntilIdle()
+    val uploaded = photoRepository.uploadedPhotos.keys.single()
+
+    // Back to Rex, already added: it isn't saved again, and Milo's photo has no pet
+    fillForm(name = "rex", species = Species.DOG)
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertEquals(listOf("Rex"), savedPets().map { it.name })
+    assertEquals(listOf(uploaded), photos.deletedUrls)
+    assertTrue(photoRepository.uploadedPhotos.isEmpty())
+  }
+
+  @Test
+  fun savePet_afterAFailedSave_clearsTheFormBeforeDeletingTheRemovedPhoto() = runTest {
+    val photos = failedSaveWithPhotos("a", "b")
+    viewModel.onPhotoRemoved("a")
+    photos.deleteGate = CompletableDeferred()
+
+    viewModel.savePet()
+    runCurrent()
+
+    val state = viewModel.uiState.value
+    assertFalse(state.isSaving)
+    assertTrue(state.photoUris.isEmpty())
+    assertEquals(listOf("Milo"), state.addedPets.map { it.name })
+    assertTrue(photos.deletedUrls.isEmpty())
+    photos.deleteGate?.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(1, photos.deletedUrls.size)
+    assertEquals(listOf("b"), photoRepository.uploadedPhotos.values.toList())
+  }
+
+  @Test
+  fun finish_afterAFailedSave_deletesTheRemovedPhotoBeforeEndingTheStep() = runTest {
+    val photos = failedSaveWithPhotos("a", "b")
+    viewModel.onPhotoRemoved("a")
+    photos.deleteGate = CompletableDeferred()
+
+    viewModel.finish()
+    runCurrent()
+    assertFalse(viewModel.uiState.value.isDone)
+    photos.deleteGate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertEquals(listOf("b"), photoRepository.uploadedPhotos.values.toList())
+    assertEquals(listOf("Milo"), savedPets().map { it.name })
+  }
+
+  @Test
+  fun photoChanges_whileSaving_areIgnored() = runTest {
+    fillForm(name = "Milo", species = Species.CAT)
+    viewModel.onPhotoAdded("a")
+
+    viewModel.savePet()
+    viewModel.onPhotoAdded("late")
+    viewModel.onPhotoRemoved("a")
+    assertEquals(listOf("a"), viewModel.uiState.value.photoUris)
+    advanceUntilIdle()
+
+    assertEquals(listOf("a"), savedPets().single().uploadedUris())
   }
 
   @Test

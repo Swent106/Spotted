@@ -67,17 +67,22 @@ class EditPetViewModel(
     _uiState.update { it.copy(breed = breed, breedId = breedId, errorMessage = null) }
   }
 
-  /** Adds a photo after the others. Ignored if already there, or past [Pet.MAX_PHOTOS]. */
+  /**
+   * Adds a photo after the others. Ignored if already there, past [Pet.MAX_PHOTOS], or while
+   * saving: a save ends by showing the photos it saved, so a change made meanwhile would be lost.
+   */
   fun onPhotoAdded(photoUri: String) {
     _uiState.update {
-      if (!it.canAddPhoto || photoUri in it.photoUris) it
+      if (it.saving || !it.canAddPhoto || photoUri in it.photoUris) it
       else it.copy(photoUris = it.photoUris + photoUri, errorMessage = null)
     }
   }
 
-  /** Removes a photo; if it was the cover, the next one becomes the cover. */
+  /** Removes a photo; if it was the cover, the next one becomes the cover. Ignored while saving. */
   fun onPhotoRemoved(photoUri: String) {
-    _uiState.update { it.copy(photoUris = it.photoUris - photoUri, errorMessage = null) }
+    _uiState.update {
+      if (it.saving) it else it.copy(photoUris = it.photoUris - photoUri, errorMessage = null)
+    }
   }
 
   /** Longer input is cut, like the name. */
@@ -126,9 +131,9 @@ class EditPetViewModel(
 
   /**
    * Saves the form when [EditPetUiState.canSave]. Uploads the new photos, updates the pet, then the
-   * photos of its open alert, then deletes the removed photos. Ends with `saved = true`, or with an
-   * [EditPetUiState.errorMessage] and the form kept; saving again then retries, without uploading
-   * the same photo twice.
+   * photos of its open alert, then deletes the removed photos that no alert of the pet shows. Ends
+   * with `saved = true`, or with an [EditPetUiState.errorMessage] and the form kept; saving again
+   * then retries, without uploading the same photo twice.
    */
   fun save() {
     val state = _uiState.value
@@ -187,7 +192,14 @@ class EditPetViewModel(
       // Removed photos are deleted too, or any signed-in user could still read them. On failure,
       // originalPet keeps the old photos, so saving again retries the deletion.
       val removedPhotos = (pet.photoUrls + uploadedPhotos.values) - photoUrls.toSet()
-      for (url in removedPhotos) {
+      val keptPhotos =
+          photosOnAlerts(pet, removedPhotos).getOrElse {
+            _uiState.update {
+              it.copy(saving = false, errorMessage = R.string.edit_pet_photo_delete_error)
+            }
+            return@launch
+          }
+      for (url in removedPhotos - keptPhotos) {
         if (photoRepository.deletePetPhoto(pet.ownerId, url).isFailure) {
           _uiState.update {
             it.copy(saving = false, errorMessage = R.string.edit_pet_photo_delete_error)
@@ -249,6 +261,21 @@ class EditPetViewModel(
                 }
               },
           )
+    }
+  }
+
+  /**
+   * The [removedPhotos] that an alert of [pet] still shows. A closed alert can't be changed, so
+   * deleting one of its photos would leave it showing a missing image. Only the owner's newest
+   * [AlertRepository.MY_ALERTS_LIMIT] alerts are checked.
+   */
+  private suspend fun photosOnAlerts(pet: Pet, removedPhotos: List<String>): Result<Set<String>> {
+    if (removedPhotos.isEmpty()) return Result.success(emptySet())
+    return alertRepository.getMyAlerts(pet.ownerId).map { alerts ->
+      alerts
+          .filter { it.petId == pet.id }
+          .flatMap { it.petPhotoUrls }
+          .filterTo(mutableSetOf()) { it in removedPhotos }
     }
   }
 

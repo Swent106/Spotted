@@ -633,6 +633,71 @@ class EditPetViewModelTest {
       }
 
   @Test
+  fun save_removedPhotoStillOnAClosedAlert_isKeptAndTheOthersAreDeleted() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2", "fake://3", "fake://4"))
+        val viewModel = loadedViewModel(pet)
+        val closed =
+            alert(pet.id)
+                .copy(
+                    status = AlertStatus.CLOSED,
+                    closedAtMillis = 2L,
+                    petPhotoUrls = listOf("fake://1", "fake://2", "fake://3"),
+                )
+        alertRepository.publishAlert(closed).getOrThrow()
+        viewModel.onPhotoRemoved("fake://2")
+        viewModel.onPhotoRemoved("fake://4")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals(
+            listOf("fake://1", "fake://3"),
+            localPetRepository.getPet(pet.id).getOrThrow().photoUrls,
+        )
+        assertEquals(listOf("owner-1" to "fake://4"), photos.deletedPhotos)
+        assertEquals(closed, alertRepository.getAlertById(closed.id).getOrThrow())
+      }
+
+  @Test
+  fun save_whenTheAlertsCantBeListedBeforeDeleting_deletesNothingThenRetries() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet().copy(photoUrls = listOf("fake://1")))
+        alerts.myAlertsFailure = IllegalStateException("alerts unavailable")
+        viewModel.onPhotoRemoved("fake://1")
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(R.string.edit_pet_photo_delete_error, viewModel.uiState.value.errorMessage)
+        assertEquals(0, photos.deleteCalls)
+
+        alerts.myAlertsFailure = null
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals(listOf("owner-1" to "fake://1"), photos.deletedPhotos)
+      }
+
+  @Test
+  fun photoChanges_whileSaving_areIgnored() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet().copy(photoUrls = listOf("fake://1")))
+        viewModel.onNameChanged("Changed")
+
+        viewModel.save()
+        viewModel.onPhotoAdded("content://photos/late")
+        viewModel.onPhotoRemoved("fake://1")
+        assertEquals(listOf("fake://1"), viewModel.uiState.value.photoUris)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals(listOf("fake://1"), localPetRepository.getPet("pet-1").getOrThrow().photoUrls)
+        assertTrue(photos.addedUris.isEmpty())
+        assertEquals(0, photos.deleteCalls)
+      }
+
+  @Test
   fun save_withUnchangedPhotos_doesNotNeedTheAlerts() =
       runTest(testDispatcher) {
         val pet = pet().copy(photoUrls = listOf("fake://1"))
@@ -938,12 +1003,19 @@ class EditPetViewModelTest {
     }
   }
 
-  /** Updating the photos of an alert fails with [updatePhotosFailure]. */
+  /**
+   * Updating the photos of an alert fails with [updatePhotosFailure], listing the owner's alerts
+   * with [myAlertsFailure].
+   */
   private class RecordingAlertRepository(
       private val delegate: AlertRepository,
       private val steps: MutableList<String>,
   ) : AlertRepository by delegate {
     var updatePhotosFailure: Throwable? = null
+    var myAlertsFailure: Throwable? = null
+
+    override suspend fun getMyAlerts(ownerId: String): Result<List<Alert>> =
+        myAlertsFailure?.let { Result.failure(it) } ?: delegate.getMyAlerts(ownerId)
 
     override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit> {
       steps += "update alert"

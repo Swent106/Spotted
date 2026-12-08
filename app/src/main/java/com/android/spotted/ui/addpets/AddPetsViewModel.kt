@@ -69,17 +69,22 @@ class AddPetsViewModel(
     _uiState.update { it.copy(breed = breed, errorMessage = null) }
   }
 
-  /** Adds a photo after the others. Ignored if already there, or past [Pet.MAX_PHOTOS]. */
+  /**
+   * Adds a photo after the others. Ignored if already there, past [Pet.MAX_PHOTOS], or while
+   * saving: the save uses the photos it started with.
+   */
   fun onPhotoAdded(photoUri: String) {
     _uiState.update {
-      if (!it.canAddPhoto || photoUri in it.photoUris) it
+      if (it.isSaving || !it.canAddPhoto || photoUri in it.photoUris) it
       else it.copy(photoUris = it.photoUris + photoUri, errorMessage = null)
     }
   }
 
-  /** Removes a photo; if it was the cover, the next one becomes the cover. */
+  /** Removes a photo; if it was the cover, the next one becomes the cover. Ignored while saving. */
   fun onPhotoRemoved(photoUri: String) {
-    _uiState.update { it.copy(photoUris = it.photoUris - photoUri, errorMessage = null) }
+    _uiState.update {
+      if (it.isSaving) it else it.copy(photoUris = it.photoUris - photoUri, errorMessage = null)
+    }
   }
 
   fun onPhotoPickerError() {
@@ -155,7 +160,7 @@ class AddPetsViewModel(
     if (state.hasFormInput) {
       save(finishAfterSaving = true)
     } else {
-      _uiState.update { it.copy(isDone = true) }
+      deleteUnusedPhotos(forgetPendingPet()) { it.copy(isDone = true) }
     }
   }
 
@@ -177,10 +182,10 @@ class AddPetsViewModel(
     _uiState.update { it.copy(step = AddPetsStep.BASICS) }
   }
 
-  /** Ends the step without saving the current pet. */
+  /** Ends the step without saving the current pet; photos a failed save uploaded are deleted. */
   fun skip() {
     if (_uiState.value.isSaving) return
-    _uiState.update { it.copy(isDone = true) }
+    deleteUnusedPhotos(forgetPendingPet()) { it.copy(isDone = true) }
   }
 
   /**
@@ -201,7 +206,9 @@ class AddPetsViewModel(
           it.name.equals(state.name.trim(), ignoreCase = true) && it.species == species
         }
     ) {
-      _uiState.update { AddPetsUiState(addedPets = it.addedPets, isDone = finishAfterSaving) }
+      deleteUnusedPhotos(forgetPendingPet()) {
+        AddPetsUiState(addedPets = it.addedPets, isDone = finishAfterSaving)
+      }
       return
     }
     val ownerId = user?.uid
@@ -250,14 +257,9 @@ class AddPetsViewModel(
           .addPet(pet)
           .fold(
               onSuccess = {
-                // Uploaded before a failed save, then removed from the form: no pet shows them, so
-                // deleting them is best effort
-                (uploadedPhotos.values - photoUrls.toSet()).forEach { url ->
-                  photoRepository.deletePetPhoto(ownerId, url)
-                }
-                pendingPetId = null
-                uploadedPhotos.clear()
-                _uiState.update {
+                // Uploaded before a failed save, then removed from the form: no pet shows them
+                val unused = forgetPendingPet() - photoUrls.toSet()
+                deleteUnusedPhotos(unused) {
                   AddPetsUiState(
                       addedPets = it.addedPets + pet,
                       isDone = finishAfterSaving,
@@ -272,6 +274,36 @@ class AddPetsViewModel(
               },
               onFailure = { failure -> showError(failure) },
           )
+    }
+  }
+
+  /** Forgets the pet a failed save started, and returns the URLs of the photos it uploaded. */
+  private fun forgetPendingPet(): List<String> {
+    pendingPetId = null
+    return uploadedPhotos.values.toList().also { uploadedPhotos.clear() }
+  }
+
+  /**
+   * Deletes [urls], photos no pet shows, then applies [nextState]. Deleting is best effort: a
+   * failure is ignored. When [nextState] ends the step, the screen closes and this ViewModel's
+   * scope is cancelled, so the photos are deleted first (the form shows it is saving). Otherwise
+   * the form is updated at once and they are deleted in the background. Leaving the screen any
+   * other way (system back) keeps them.
+   */
+  private fun deleteUnusedPhotos(
+      urls: List<String>,
+      nextState: (AddPetsUiState) -> AddPetsUiState,
+  ) {
+    val ownerId = user?.uid
+    if (urls.isEmpty() || ownerId == null) {
+      _uiState.update(nextState)
+      return
+    }
+    val endsStep = nextState(_uiState.value).isDone
+    if (endsStep) _uiState.update { it.copy(isSaving = true) } else _uiState.update(nextState)
+    viewModelScope.launch {
+      urls.forEach { photoRepository.deletePetPhoto(ownerId, it) }
+      if (endsStep) _uiState.update { nextState(it).copy(isSaving = false) }
     }
   }
 
