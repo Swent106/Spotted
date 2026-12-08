@@ -3,6 +3,7 @@ package com.android.spotted.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.ColorMatrixColorFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -228,9 +229,10 @@ private fun PinMap(
 ) {
   val context = LocalContext.current
   val currentOnTap by rememberUpdatedState(onTap)
+  val darkTheme = SpottedTheme.isDark
   val mapView = remember {
-    if (onTap == null) createPreviewMapView(context)
-    else createMapView(context) { tapped -> currentOnTap?.invoke(tapped) }
+    if (onTap == null) createPreviewMapView(context, darkTheme)
+    else createMapView(context, darkTheme) { tapped -> currentOnTap?.invoke(tapped) }
   }
   DisposableEffect(mapView) {
     mapView.onResume()
@@ -258,8 +260,8 @@ private fun PinMap(
 
 /** A map that ignores touches: the preview's tap is handled by the Compose box above it. */
 @SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
-private fun createPreviewMapView(context: Context): MapView =
-    createMapView(context).apply { setOnTouchListener { _, _ -> true } }
+private fun createPreviewMapView(context: Context, darkTheme: Boolean): MapView =
+    createMapView(context, darkTheme).apply { setOnTouchListener { _, _ -> true } }
 
 /** The hint or the radius in a small pill over the map. */
 @Composable
@@ -319,8 +321,28 @@ internal fun fullScreenZoomFor(radiusKm: Int): Float = round(zoomFor(radiusKm) +
 
 private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
 
-/** An OpenStreetMap view set up for the app; [onTap] receives each tapped point, when given. */
-internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null): MapView {
+/**
+ * Turns the light OpenStreetMap tiles into a night map: grey and inverted, so the land is dark and
+ * the names are light, and a bit softened (from 230 down to 26, not pure white and black).
+ */
+private fun nightMapFilter(): ColorMatrixColorFilter {
+  // Each output channel is 230 - 0.8 x the tile's luminance
+  val row = floatArrayOf(-0.8f * 0.213f, -0.8f * 0.715f, -0.8f * 0.072f, 0f, 230f)
+  return ColorMatrixColorFilter(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f))
+}
+
+/**
+ * An OpenStreetMap view set up for the app, with dark tiles in [darkTheme]; [onTap] receives each
+ * tapped point, when given.
+ *
+ * [darkTheme] has no default, so no map can stay bright by mistake. It is the app's theme
+ * ([SpottedTheme.isDark]), which can differ from the phone's.
+ */
+internal fun createMapView(
+    context: Context,
+    darkTheme: Boolean,
+    onTap: ((Location) -> Unit)? = null,
+): MapView {
   Configuration.getInstance().apply {
     // OpenStreetMap's tile servers require an identifying user agent.
     userAgentValue = context.packageName
@@ -331,6 +353,7 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
     setTileSource(TileSourceFactory.MAPNIK)
     setMultiTouchControls(true)
     isTilesScaledToDpi = true
+    if (darkTheme) overlayManager.tilesOverlay.setColorFilter(nightMapFilter())
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     // A single world: when zoomed out, repeated copies drew each pin on another copy as the map
     // moved, so pins appeared more than once and jumped between them

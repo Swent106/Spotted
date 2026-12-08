@@ -133,7 +133,7 @@ fun AlertsMapContent(
   var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
   Column(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.homeBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .statusBarsPadding()
           .testTag(AlertsMapTestTags.SCREEN)
   ) {
@@ -257,7 +257,8 @@ private fun AlertsMap(
 ) {
   val context = LocalContext.current
   val currentOnPinClick by rememberUpdatedState(onPinClick)
-  val mapView = remember { createMapView(context) }
+  val darkTheme = SpottedTheme.isDark
+  val mapView = remember { createMapView(context, darkTheme) }
   // Where the user left the map (latitude, longitude, zoom), saved when an alert is opened above
   // it, so Back returns to the same view instead of the first alert
   var savedCamera by rememberSaveable { mutableStateOf<DoubleArray?>(null) }

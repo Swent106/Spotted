@@ -30,11 +30,11 @@ private fun SpottedColors.toColorScheme(dark: Boolean): ColorScheme {
       primary = blue,
       onPrimary = onAccent,
       primaryContainer = blueTint,
-      onPrimaryContainer = blue,
+      onPrimaryContainer = blueText,
       secondary = inkSoft,
       onSecondary = surface,
       error = error,
-      onError = onAccent,
+      onError = surface,
       background = screenBackground,
       onBackground = ink,
       surface = surface,
@@ -94,4 +94,8 @@ fun ThemeMode.isDarkTheme(systemInDarkTheme: Boolean): Boolean =
 object SpottedTheme {
   val colors: SpottedColors
     @Composable @ReadOnlyComposable get() = LocalSpottedColors.current
+
+  /** Whether the dark palette is shown, for what Compose doesn't draw (the map tiles). */
+  val isDark: Boolean
+    @Composable @ReadOnlyComposable get() = colors == DarkSpottedColors
 }

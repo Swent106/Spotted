@@ -294,7 +294,7 @@ private fun AlertDetails(
       if (alert.status == AlertStatus.CLOSED) {
         Text(
             text = stringResource(R.string.alert_detail_found_message, alert.petName),
-            style = jakarta(16, 22f, 700, SpottedTheme.colors.blue),
+            style = jakarta(16, 22f, 700, SpottedTheme.colors.blueText),
             modifier = Modifier.testTag(AlertDetailTestTags.FOUND_MESSAGE),
         )
       }
@@ -460,7 +460,7 @@ private fun PetSummary(
         // The place's name once it is known, e.g. "Ouchy, Lausanne"; until then, the coordinates
         "Lost ${timeSinceLost(alert.lostAtMillis)} · " +
             (placeName ?: locationCoordinates(alert.lastKnownLocation)),
-        style = jakarta(12, 17f, 600, SpottedTheme.colors.lostRed),
+        style = jakarta(12, 17f, 600, SpottedTheme.colors.error),
         modifier = Modifier.testTag(AlertDetailTestTags.LOST_AT),
     )
     LossSummaryChips(alert.lossCause, alert.lossEnvironment)
@@ -540,7 +540,7 @@ private fun WarningCard(
                   17,
                   20f,
                   700,
-                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
               ),
       )
     }
@@ -554,7 +554,7 @@ private fun WarningCard(
                     13,
                     17f,
                     700,
-                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                 ),
             modifier =
                 if (emphasis == null && valueTag != null) Modifier.testTag(valueTag) else Modifier,
@@ -568,7 +568,7 @@ private fun WarningCard(
                       13,
                       17f,
                       700,
-                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                   ),
               modifier = valueTag?.let(Modifier::testTag) ?: Modifier,
           )
@@ -637,7 +637,8 @@ private fun LastSeenArea(location: Location, placeName: String?, onOpen: () -> U
 @Composable
 private fun LastSeenMap(location: Location, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val mapView = remember { createMapView(context) }
+  val darkTheme = SpottedTheme.isDark
+  val mapView = remember { createMapView(context, darkTheme) }
   DisposableEffect(mapView) {
     mapView.onResume()
     onDispose {

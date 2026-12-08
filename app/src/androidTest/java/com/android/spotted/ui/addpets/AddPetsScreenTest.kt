@@ -1,9 +1,11 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.addpets
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,24 +58,29 @@ class AddPetsScreenTest {
   private var savePetClicks = 0
 
   private fun setContent(state: AddPetsUiState) {
-    composeTestRule.setContent {
-      AddPetsContent(
-          state = state,
-          onBackClick = { backClicks++ },
-          onSkipClick = { skipClicks++ },
-          onNameChange = { names += it },
-          onSpeciesSelect = { speciesSelected += it },
-          onPhotoChange = {},
-          onDescriptionChange = { descriptions += it },
-          onBehaviorToggle = { behaviorsToggled += it },
-          onSaveAndContinueClick = { saveAndContinueClicks++ },
-          onAddAnotherClick = { addAnotherClicks++ },
-          onBirthYearChange = { birthYears += it },
-          onDetailsChange = { detailsChanged += it },
-          onBackToBasicsClick = { backToBasicsClicks++ },
-          onSavePetClick = { savePetClicks++ },
-      )
-    }
+    composeTestRule.setContent { FormContent(state) }
+  }
+
+  /** The form in [state], counting the callbacks. */
+  @Composable
+  private fun FormContent(state: AddPetsUiState, isOnboarding: Boolean = true) {
+    AddPetsContent(
+        state = state,
+        onBackClick = { backClicks++ },
+        onSkipClick = { skipClicks++ },
+        onNameChange = { names += it },
+        onSpeciesSelect = { speciesSelected += it },
+        onPhotoChange = {},
+        onDescriptionChange = { descriptions += it },
+        onBehaviorToggle = { behaviorsToggled += it },
+        onSaveAndContinueClick = { saveAndContinueClicks++ },
+        onAddAnotherClick = { addAnotherClicks++ },
+        onBirthYearChange = { birthYears += it },
+        onDetailsChange = { detailsChanged += it },
+        onBackToBasicsClick = { backToBasicsClicks++ },
+        onSavePetClick = { savePetClicks++ },
+        isOnboarding = isOnboarding,
+    )
   }
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
@@ -80,6 +88,8 @@ class AddPetsScreenTest {
   private fun saveAndContinue() = node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON)
 
   private fun addAnother() = node(AddPetsScreenTestTags.ADD_ANOTHER_BUTTON)
+
+  private fun stepBar() = node(AddPetsScreenTestTags.STEP_BAR)
 
   private val completeForm = AddPetsUiState(name = "Rex", species = Species.DOG)
 
@@ -122,6 +132,31 @@ class AddPetsScreenTest {
 
     assertEquals(1, saveAndContinueClicks)
     assertEquals(1, addAnotherClicks)
+  }
+
+  @Test
+  fun addAnother_isATextButton_onBothPages() {
+    var state by mutableStateOf(completeForm)
+    composeTestRule.setContent { FormContent(state) }
+
+    addAnother().assertTextEquals("Save and add another pet").assertIsEnabled()
+
+    state = completeForm.copy(step = AddPetsStep.DETAILS)
+    addAnother().assertTextEquals("Save and add another pet").assertIsEnabled().performClick()
+    assertEquals(1, addAnotherClicks)
+  }
+
+  @Test
+  fun stepBar_followsThePage() {
+    var state by mutableStateOf(completeForm)
+    composeTestRule.setContent { FormContent(state) }
+
+    stepBar().assertIsDisplayed().assertRangeInfoEquals(ProgressBarRangeInfo(1f, 0f..2f))
+    composeTestRule.onNodeWithText("Step 1 of 2 · you can edit it later").assertIsDisplayed()
+
+    state = completeForm.copy(step = AddPetsStep.DETAILS)
+    stepBar().assertIsDisplayed().assertRangeInfoEquals(ProgressBarRangeInfo(2f, 0f..2f))
+    composeTestRule.onNodeWithText("Step 2 of 2 · all optional, helps finders").assertIsDisplayed()
   }
 
   @Test
@@ -402,24 +437,12 @@ class AddPetsScreenTest {
   }
 
   @Test
-  fun openedFromHome_hidesTheOnboardingStepAndSkip() {
-    composeTestRule.setContent {
-      AddPetsContent(
-          state = AddPetsUiState(),
-          onBackClick = {},
-          onSkipClick = {},
-          onNameChange = {},
-          onSpeciesSelect = {},
-          onPhotoChange = {},
-          onDescriptionChange = {},
-          onBehaviorToggle = {},
-          onSaveAndContinueClick = {},
-          onAddAnotherClick = {},
-          isOnboarding = false,
-      )
-    }
+  fun openedFromHome_hidesSkip_andKeepsTheSteps() {
+    composeTestRule.setContent { FormContent(AddPetsUiState(), isOnboarding = false) }
 
     node(AddPetsScreenTestTags.SKIP_BUTTON).assertDoesNotExist()
-    composeTestRule.onNodeWithText("Step 2 of 2 · you can edit it later").assertDoesNotExist()
+    // The steps are the two pages of this form, whether it is part of the onboarding or not
+    stepBar().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Step 1 of 2 · you can edit it later").assertIsDisplayed()
   }
 }

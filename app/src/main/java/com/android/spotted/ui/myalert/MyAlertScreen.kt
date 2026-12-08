@@ -526,7 +526,7 @@ private fun HiddenSightingRow(
     Spacer(Modifier.width(8.dp))
     Text(
         "Restore",
-        style = jakarta(11, 14f, 700, SpottedTheme.colors.blue),
+        style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText),
         modifier =
             Modifier.clip(CircleShape)
                 .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
@@ -547,7 +547,7 @@ private fun NumberPin(number: Int) {
           .border(2.dp, SpottedTheme.colors.blue, CircleShape),
       contentAlignment = Alignment.Center,
   ) {
-    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blue))
+    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blueText))
   }
 }
 
@@ -566,9 +566,9 @@ private fun DirectionChip(sightingId: String, heading: Int) {
     Text(
         "↑",
         modifier = Modifier.graphicsLayer { rotationZ = heading.toFloat() },
-        style = jakarta(12, 14f, 700, SpottedTheme.colors.blue),
+        style = jakarta(12, 14f, 700, SpottedTheme.colors.blueText),
     )
-    Text(compassLabel(heading), style = jakarta(11, 14f, 700, SpottedTheme.colors.blue))
+    Text(compassLabel(heading), style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText))
   }
 }
 
@@ -612,7 +612,7 @@ private fun LikelyAreaChip(area: LikelyArea, modifier: Modifier) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Box(Modifier.size(12.dp).clip(CircleShape).background(SpottedTheme.colors.error))
+    Box(Modifier.size(12.dp).clip(CircleShape).background(SpottedTheme.colors.lostRed))
     Text(
         "Most likely area · ${formatKm(area.radiusMeters / 1000)}",
         style = jakarta(12, 16f, 600, SpottedTheme.colors.ink),
@@ -643,8 +643,8 @@ private fun TrustBadge(level: TrustLevel) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Text("★", style = jakarta(14, 18f, 700, SpottedTheme.colors.rankYou))
-    Text(label, style = jakarta(12, 16f, 700, SpottedTheme.colors.rankYou))
+    Text("★", style = jakarta(14, 18f, 700, SpottedTheme.colors.blueText))
+    Text(label, style = jakarta(12, 16f, 700, SpottedTheme.colors.blueText))
   }
 }
 
@@ -693,7 +693,7 @@ private fun <T : Enum<T>> Iterable<T>.displayNames(): String = sortedBy {
 private fun StatusChip(sighting: Sighting) {
   val (label, color) =
       when (sighting.status) {
-        SightingStatus.PENDING -> "New" to SpottedTheme.colors.blue
+        SightingStatus.PENDING -> "New" to SpottedTheme.colors.blueText
         SightingStatus.CONFIRMED -> "Confirmed" to SpottedTheme.colors.success
         SightingStatus.DISMISSED -> "Dismissed" to SpottedTheme.colors.error
         SightingStatus.VOTED_FALSE -> "Hidden" to SpottedTheme.colors.textSecondary
@@ -722,7 +722,8 @@ private fun MyAlertMap(
     petPhotoUrl: String? = null,
 ) {
   val context = LocalContext.current
-  val mapView = remember { createMapView(context) }
+  val darkTheme = SpottedTheme.isDark
+  val mapView = remember { createMapView(context, darkTheme) }
   DisposableEffect(mapView) {
     mapView.onResume()
     onDispose {
@@ -740,7 +741,7 @@ private fun MyAlertMap(
       PinColors(
           blue = SpottedTheme.colors.blue.toArgb(),
           fill = SpottedTheme.colors.surface.toArgb(),
-          area = SpottedTheme.colors.error.toArgb(),
+          area = SpottedTheme.colors.lostRed.toArgb(),
       )
   // The pet's photo for the likely centre, loaded once; the red-ringed dot until then or without
   var petPin by remember { mutableStateOf<Drawable?>(null) }

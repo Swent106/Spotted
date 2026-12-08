@@ -1,6 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -14,11 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -38,6 +42,7 @@ import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.android.spotted.model.Location
+import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -246,7 +251,7 @@ class MapPickerTest {
     lateinit var mapView: MapView
     composeTestRule.setContent {
       AndroidView(
-          factory = { context -> createMapView(context).also { mapView = it } },
+          factory = { context -> createMapView(context, darkTheme = false).also { mapView = it } },
           modifier = Modifier.size(300.dp),
       )
     }
@@ -264,6 +269,51 @@ class MapPickerTest {
       // The east edge of the world stays at the edge of the map, so the centre can't reach it
       assertTrue(mapView.mapCenter.longitude < 179.0)
     }
+  }
+
+  @Test
+  fun mapTiles_areDarkInDarkTheme_andUnchangedInLightTheme() {
+    var darkTheme by mutableStateOf(false)
+    composeTestRule.setContent {
+      SpottedTheme(darkTheme = darkTheme) {
+        // A new map for each theme, as when the screen is opened
+        key(darkTheme) {
+          MapPicker(
+              location = null,
+              radiusKm = 3,
+              onLocationChange = {},
+              title = TITLE,
+              modifier = Modifier.fillMaxWidth().height(200.dp),
+          )
+        }
+      }
+    }
+
+    assertTrue("light theme: ${mapBrightness()}", mapBrightness() > 0.6f)
+
+    darkTheme = true
+    composeTestRule.waitForIdle()
+    assertTrue("dark theme: ${mapBrightness()}", mapBrightness() < 0.4f)
+  }
+
+  /**
+   * Average brightness (0 black, 1 white) of the middle of the map, away from the labels. The tiles
+   * may not be loaded: osmdroid then draws a light placeholder, which goes through the same filter.
+   */
+  private fun mapBrightness(): Float {
+    val bitmap = composeTestRule.runOnIdle {
+      val map = findMapView(composeTestRule.activity.window.decorView)
+      Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888).also {
+        map.draw(Canvas(it))
+      }
+    }
+    val middle =
+        (bitmap.width / 4 until bitmap.width * 3 / 4 step 8).flatMap { x ->
+          (bitmap.height / 4 until bitmap.height * 3 / 4 step 8).map { y ->
+            Color(bitmap.getPixel(x, y)).run { (red + green + blue) / 3 }
+          }
+        }
+    return middle.average().toFloat()
   }
 
   /** The only MapView under [view]: the preview's, while the full-screen map is closed. */

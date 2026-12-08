@@ -4,6 +4,10 @@ package com.android.spotted.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -79,6 +83,50 @@ class SpottedThemeTest {
   }
 
   @Test
+  fun textColours_areReadable_inBothPalettes() {
+    for ((name, palette) in mapOf("light" to LightSpottedColors, "dark" to DarkSpottedColors)) {
+      with(palette) {
+        val pairs =
+            mapOf(
+                "blue text on a card" to (blueText to surface),
+                "blue text on its tint" to (blueText to blueTint),
+                "red text on a card" to (error to surface),
+                "red text on the screen" to (error to screenBackground),
+                "red text on its tint" to (error to errorTint),
+                "amber text on its tint" to (warning to warningTint),
+                "secondary text on a card" to (textSecondary to surface),
+                "read-only tag" to (inkSoft to greyTint),
+                "blue button" to (onAccent to blue),
+                "red button" to (onAccent to lostRed),
+            )
+        for ((what, colours) in pairs) {
+          val contrast = contrast(colours.first, colours.second)
+          assertTrue("$what, $name: $contrast", contrast >= MIN_TEXT_CONTRAST)
+        }
+      }
+    }
+  }
+
+  /** Contrast ratio of the WCAG, from 1 (same colour) to 21 (black on white). */
+  private fun contrast(a: Color, b: Color): Float {
+    val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
+    return (light + 0.05f) / (dark + 0.05f)
+  }
+
+  @Test
+  fun isDark_followsTheThemeOfTheApp() {
+    var darkTheme by mutableStateOf(false)
+    var isDark: Boolean? = null
+    composeTestRule.setContent {
+      SpottedTheme(darkTheme = darkTheme) { isDark = SpottedTheme.isDark }
+    }
+    composeTestRule.runOnIdle { assertEquals(false, isDark) }
+
+    darkTheme = true
+    composeTestRule.runOnIdle { assertEquals(true, isDark) }
+  }
+
+  @Test
   fun materialTypography_usesPlusJakartaSans() {
     showTheme(darkTheme = false)
 
@@ -105,5 +153,10 @@ class SpottedThemeTest {
   fun darkTheme_isDark_whateverThePhoneSetting() {
     assertTrue(ThemeMode.DARK.isDarkTheme(systemInDarkTheme = true))
     assertTrue(ThemeMode.DARK.isDarkTheme(systemInDarkTheme = false))
+  }
+
+  private companion object {
+    /** Lowest contrast of normal text in the WCAG (level AA). */
+    const val MIN_TEXT_CONTRAST = 4.5f
   }
 }
