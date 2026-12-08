@@ -56,7 +56,12 @@ class MyAlertViewModel(
     loadAlert()
   }
 
-  private fun loadAlert() {
+  /** Reloads the closed alert and shows the optional post-found celebration. */
+  fun reloadAfterFound() {
+    loadAlert(showFoundNextSteps = true)
+  }
+
+  private fun loadAlert(showFoundNextSteps: Boolean = false) {
     viewModelScope.launch {
       alertRepository
           .getAlertById(alertId)
@@ -76,6 +81,8 @@ class MyAlertViewModel(
                           isLoading = false,
                           isClosed = alert.status == AlertStatus.CLOSED,
                           nowMillis = now(),
+                          showFoundNextSteps =
+                              showFoundNextSteps && alert.status == AlertStatus.CLOSED,
                       )
                     }
                     observeSightings(alert)

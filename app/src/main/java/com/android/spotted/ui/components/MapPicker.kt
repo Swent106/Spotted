@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.components
 
 import android.annotation.SuppressLint
@@ -107,7 +108,7 @@ fun MapPicker(
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
   val openLabel = stringResource(R.string.map_picker_open_full_screen)
-  val label = if (location == null) null else radiusLabel(radiusKm)
+  val label = if (location == null || radiusKm == 0) null else radiusLabel(radiusKm)
   Box(
       modifier
           .clip(RoundedCornerShape(16.dp))
@@ -365,13 +366,6 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
 private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Color) {
   overlays.removeAll { it is Marker || it is Polygon }
   if (position != null) {
-    val circle =
-        Polygon(this).apply {
-          points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
-          fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
-          outlinePaint.color = circleColor.toArgb()
-          outlinePaint.strokeWidth = 4f
-        }
     val pin =
         Marker(this).apply {
           this.position = position
@@ -379,8 +373,19 @@ private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Col
           setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
           infoWindow = null
         }
-    overlays.add(0, circle)
-    overlays.add(1, pin)
+    if (radiusKm > 0) {
+      val circle =
+          Polygon(this).apply {
+            points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
+            fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
+            outlinePaint.color = circleColor.toArgb()
+            outlinePaint.strokeWidth = 4f
+          }
+      overlays.add(0, circle)
+      overlays.add(1, pin)
+    } else {
+      overlays.add(pin)
+    }
   }
   invalidate()
 }
