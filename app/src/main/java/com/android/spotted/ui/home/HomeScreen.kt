@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -83,7 +84,10 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.ui.components.AvatarKind
+import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
+import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -147,7 +151,8 @@ object HomeScreenTexts {
   const val NO_PETS = "No pets yet. Add one so people know how to care for them."
   const val NO_LOST_PETS = "No missing pets near you"
   const val RETRY = "Retry"
-  const val OFFLINE_ALERTS = "You're offline · showing the last 5 alerts"
+  /** The app-wide banner already says the phone is offline: this only says which alerts show. */
+  const val OFFLINE_ALERTS = "Showing the last 5 alerts"
   const val ADD_PET = "Add a pet"
 }
 
@@ -402,7 +407,13 @@ private fun HomeList(
   }
 }
 
-/** "Hey Rayen", settings and notifications. */
+/**
+ * The first word of [userName], the full profile name (e.g. "Rayen ELAFRIT"), or an empty string
+ * while there is no name.
+ */
+internal fun firstName(userName: String): String = userName.trim().split(Regex("\\s+")).first()
+
+/** "Hey Rayen" (just "Hey" while there is no name), settings and notifications. */
 @Composable
 private fun Header(
     userName: String,
@@ -411,18 +422,21 @@ private fun Header(
     onSettingsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
 ) {
+  val firstName = firstName(userName)
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-    // Avatar: the profile photo, or empty while there is none
+    // Avatar: the profile photo, or the default one while there is none
     PetPhoto(
         photoUrl,
         Modifier.size(58.dp)
             .clip(CircleShape)
             .background(SpottedTheme.colors.avatarBackground)
             .testTag(HomeScreenTestTags.AVATAR),
+        kind = AvatarKind.USER,
     )
     Spacer(Modifier.width(9.dp))
     Text(
-        if (userName.isBlank()) "Hey" else "Hey $userName",
+        if (firstName.isEmpty()) stringResource(R.string.home_greeting)
+        else stringResource(R.string.home_greeting_name, firstName),
         style = jakarta(19, 24f, FontWeight.SemiBold, SpottedTheme.colors.ink),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -559,13 +573,20 @@ private fun LazyListScope.petsSection(
         ) {
           items(pets.items, key = { "pet_${it.id}" }) { pet ->
             val alert = state.alertByPetId[pet.id]
-            PetCard(pet.id, pet.name, pet.photoUrl, alert, state.nowMillis) {
+            PetCard(pet.id, pet.name, pet.photoUrl, pet.species, alert, state.nowMillis) {
               if (alert != null) onMissingPetClick(alert.id) else onPetClick(pet.id)
             }
           }
           // A missing pet whose profile is not loaded still gets its card, drawn from its alert
           items(state.lostPetsNotListed, key = { "lost_${it.id}" }) { alert ->
-            PetCard(alert.petId, alert.petName, alert.petPhotoUrl, alert, state.nowMillis) {
+            PetCard(
+                alert.petId,
+                alert.petName,
+                alert.petPhotoUrl,
+                alert.petSpecies,
+                alert,
+                state.nowMillis,
+            ) {
               onMissingPetClick(alert.id)
             }
           }
@@ -613,6 +634,7 @@ private fun PetCard(
     petId: String,
     name: String,
     photoUrl: String?,
+    species: Species,
     alert: Alert?,
     nowMillis: Long,
     onClick: () -> Unit,
@@ -641,6 +663,7 @@ private fun PetCard(
     PetPhoto(
         photoUrl,
         Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(colors.avatarBackground),
+        kind = species.avatarKind(),
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Text(
@@ -839,12 +862,15 @@ internal fun TabBar(
 }
 
 /**
- * Photo loaded from its URL with Coil. Null shows only the background. Coil loads nothing in
- * Android Studio previews, so the fake "preview://" URLs use local drawables there.
+ * Photo loaded from its URL with Coil, over the [kind]'s default avatar (#546), which shows alone
+ * when [url] is null, and while the photo loads or if it fails. Without [kind] (a sighting's photo,
+ * not someone's), only the background shows then. Coil loads nothing in Android Studio previews, so
+ * the fake "preview://" URLs use local drawables there.
  */
 @Composable
-internal fun PetPhoto(url: String?, modifier: Modifier) {
+internal fun PetPhoto(url: String?, modifier: Modifier, kind: AvatarKind? = null) {
   Box(modifier) {
+    kind?.let { DefaultAvatar(it, Modifier.matchParentSize()) }
     val previewRes = if (LocalInspectionMode.current) PREVIEW_PHOTOS[url] else null
     if (previewRes != null) {
       Image(
@@ -888,14 +914,14 @@ private val previewState =
                         ownerId = "me",
                         name = "Pixel",
                         species = Species.CAT,
-                        photoUrl = "preview://milo",
+                        photoUrls = listOf("preview://milo"),
                     ),
                     Pet(
                         id = "luna",
                         ownerId = "me",
                         name = "Luna",
                         species = Species.DOG,
-                        photoUrl = "preview://luna",
+                        photoUrls = listOf("preview://luna"),
                     ),
                 )
             ),
@@ -910,7 +936,7 @@ private val previewState =
                     lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                     petName = "Pixel",
                     petSpecies = Species.CAT,
-                    petPhotoUrl = "preview://milo",
+                    petPhotoUrls = listOf("preview://milo"),
                 )
             ),
         carouselAlerts =
@@ -924,7 +950,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                         petName = "Milo",
                         petSpecies = Species.CAT,
-                        petPhotoUrl = "preview://milo",
+                        petPhotoUrls = listOf("preview://milo"),
                     ),
                     Alert(
                         id = "nala",
@@ -934,7 +960,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 30 * HOUR,
                         petName = "Nala",
                         petSpecies = Species.DOG,
-                        petPhotoUrl = "preview://nala",
+                        petPhotoUrls = listOf("preview://nala"),
                     ),
                 )
             ),

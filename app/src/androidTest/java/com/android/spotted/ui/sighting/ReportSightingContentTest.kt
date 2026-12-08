@@ -68,11 +68,44 @@ class ReportSightingContentTest {
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .assertIsDisplayed()
+    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsDisplayed()
+  }
+
+  @Test
+  fun alertReport_skipsPetSelection() {
+    composeTestRule.setContent {
+      ReportSightingContent(
+          state =
+              ReportSightingUiState(
+                  isAlertPreselected = true,
+                  selectedAlertId = "alert_1",
+                  nearbyAlerts =
+                      listOf(
+                          NearbyAlertOption(
+                              alertId = "alert_1",
+                              petName = "Milo",
+                              description = "Orange tabby",
+                          ),
+                      ),
+              ),
+      )
+    }
+
+    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.LOCATION_CARD).assertExists()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
+        .performScrollTo()
+        .assertExists()
   }
 
   @Test
@@ -266,7 +299,8 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.OFFLINE_BANNER)
         .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("You are offline").assertIsDisplayed()
+    // "You're offline" is said by the app-wide banner only
+    composeTestRule.onNodeWithText("You are offline").assertDoesNotExist()
     composeTestRule.onNodeWithText("Saved on your phone, sent when signal is back").assertExists()
   }
 

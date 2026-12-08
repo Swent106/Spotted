@@ -36,6 +36,39 @@ enum class LossEnvironment {
   UNKNOWN,
 }
 
+/** How the pet was found, as told by the owner. [UNKNOWN] when the owner did not say. */
+enum class FoundHow {
+  /** Came back home on its own. */
+  CAME_HOME_ALONE,
+  /** Through a sighting reported in Spotted. */
+  APP_SIGHTING,
+  /** Someone scanned its tag. */
+  TAG_SCAN,
+  /** Through a neighbour or a poster. */
+  NEIGHBOUR_OR_POSTER,
+  /** Brought to or found at a shelter or a vet. */
+  SHELTER_OR_VET,
+  OTHER,
+  UNKNOWN,
+}
+
+/** The pet's condition when it was found. [UNKNOWN] when the owner did not say. */
+enum class FoundCondition {
+  FINE,
+  INJURED,
+  UNKNOWN,
+}
+
+/** Where, how and in what condition the pet was found, saved when its owner closes the alert. */
+data class FoundDetails(
+    /** Where the pet was found, or null when the owner did not say. */
+    val location: Location? = null,
+    val how: FoundHow = FoundHow.UNKNOWN,
+    val condition: FoundCondition = FoundCondition.UNKNOWN,
+    /** From [Alert.lostLocation] to [location], computed by the app, never typed by the owner. */
+    val distanceKm: Double? = null,
+)
+
 data class Alert(
     val id: String,
     val petId: String,
@@ -46,7 +79,8 @@ data class Alert(
     val status: AlertStatus = AlertStatus.OPEN,
     val petName: String,
     val petSpecies: Species,
-    val petPhotoUrl: String? = null,
+    /** The pet's photos when the alert was published, cover first. */
+    val petPhotoUrls: List<String> = emptyList(),
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: Set<Behavior> = emptySet(),
     /**
@@ -62,7 +96,19 @@ data class Alert(
     val petBirthYear: Int? = null,
     val petSex: Sex = Sex.UNKNOWN,
     val petSize: PetSize = PetSize.UNKNOWN,
+    /**
+     * Where the pet got lost. Unlike [lastKnownLocation], sightings never move it. Null only when
+     * the alert was stored without it and a sighting has since moved [lastKnownLocation] (older app
+     * versions do not send it).
+     */
+    val lostLocation: Location? = lastKnownLocation,
+    /** Set when the owner closes the alert; all unknown while it is open. */
+    val found: FoundDetails = FoundDetails(),
 ) {
+  /** The cover photo, shown where there is room for only one; null without photos. */
+  val petPhotoUrl: String?
+    get() = petPhotoUrls.firstOrNull()
+
   /** When the pet was last seen at [lastKnownLocation]: confirmed sighting, else when lost. */
   val lastSeenAt: Long
     get() = lastSeenAtMillis ?: lostAtMillis

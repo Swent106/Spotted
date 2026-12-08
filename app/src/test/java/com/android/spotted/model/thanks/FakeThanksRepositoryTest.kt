@@ -70,6 +70,22 @@ class FakeThanksRepositoryTest {
   }
 
   @Test
+  fun getThanksForAlert_listsOnlyThatAlertsThanks_byId() = runTest {
+    val second = thanks(helperId = "helper-2")
+    val first = thanks(helperId = "helper-1")
+    repository.thank(second).getOrThrow()
+    repository.thank(first).getOrThrow()
+    repository.thank(thanks(alertId = "alert-2")).getOrThrow()
+
+    assertEquals(listOf(first, second), repository.getThanksForAlert("alert-1").getOrThrow())
+  }
+
+  @Test
+  fun getThanksForAlert_nobodyThanked_returnsEmpty() = runTest {
+    assertEquals(emptyList<Thanks>(), repository.getThanksForAlert("alert-1").getOrThrow())
+  }
+
+  @Test
   fun thank_yourself_fails() = runTest {
     val result = repository.thank(thanks(helperId = "owner-1"))
 
@@ -135,6 +151,7 @@ class FakeThanksRepositoryTest {
 
     assertSame(expected, repository.thank(thanks()).exceptionOrNull())
     assertSame(expected, repository.getThanksCount("helper-1").exceptionOrNull())
+    assertSame(expected, repository.getThanksForAlert("alert-1").exceptionOrNull())
     assertSame(
         expected,
         repository.observeThanksReceived("helper-1").first().exceptionOrNull(),

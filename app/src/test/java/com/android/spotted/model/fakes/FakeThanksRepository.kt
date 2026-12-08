@@ -36,6 +36,15 @@ class FakeThanksRepository : ThanksRepository {
     return Result.success(Unit)
   }
 
+  override suspend fun getThanksForAlert(alertId: String): Result<List<Thanks>> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    return Result.success(
+        thanksById.value.values.filter { it.alertId == alertId }.sortedBy { it.id }
+    )
+  }
+
   override suspend fun getThanksCount(helperId: String): Result<Int> {
     failure?.let {
       return Result.failure(it)

@@ -150,7 +150,8 @@ class EditPetViewModel(
               species = state.species ?: pet.species,
               breed = state.breed.trim(),
               breedId = state.breedId,
-              photoUrl = photoUrl,
+              // The form edits the cover only: the other photos are kept
+              photoUrls = listOfNotNull(photoUrl) + pet.photoUrls.drop(1),
               allergies = state.allergies,
               behaviors = state.behaviors,
               note = state.description.trim(),
@@ -167,8 +168,11 @@ class EditPetViewModel(
       }
       // A removed photo is deleted too, or any signed-in user could still read it. On failure,
       // originalPet keeps the old photo, so saving again retries the deletion.
-      val photoRemoved = pet.photoUrl != null && photoUrl == null
-      if (photoRemoved && photoRepository.deletePetPhoto(pet.ownerId, pet.id).isFailure) {
+      val removedPhoto = pet.photoUrl.takeIf { photoUrl == null }
+      if (
+          removedPhoto != null &&
+              photoRepository.deletePetPhoto(pet.ownerId, removedPhoto).isFailure
+      ) {
         _uiState.update {
           it.copy(saving = false, errorMessage = R.string.edit_pet_photo_delete_error)
         }

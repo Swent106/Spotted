@@ -13,6 +13,7 @@ import com.android.spotted.model.photo.PhotoRepository
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FirebaseFirestore
 import java.io.ByteArrayOutputStream
+import java.util.UUID
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,10 +23,11 @@ import kotlinx.coroutines.withContext
  * [PhotoRepository] that keeps photos in Firestore instead of Firebase Storage.
  *
  * The photo is shrunk to at most [MAX_SIDE_PX] pixels and compressed as JPEG until it is under
- * [MAX_BYTES], then saved in base64 in `photos/{petId}` (a Firestore document holds at most 1 MiB).
- * Profile photos go to `photos/profile_{uid}`, so the profile document itself is unchanged. The
- * returned URL is a short `firestore://photos/{petId}` reference, so it fits in pets, alerts and
- * sightings; [FirestorePhotoFetcher] loads it for Coil.
+ * [MAX_BYTES], then saved in base64 in `photos/{petId}`, or `photos/{petId}_{uuid}` for a pet with
+ * several photos: one document per photo, as a Firestore document holds at most 1 MiB. Profile
+ * photos go to `photos/profile_{uid}`, so the profile document itself is unchanged. The returned
+ * URL is a short `firestore://photos/{petId}` reference, so it fits in pets, alerts and sightings;
+ * [FirestorePhotoFetcher] loads it for Coil.
  */
 class PhotoRepositoryFirestore(
     private val context: Context,
@@ -38,8 +40,18 @@ class PhotoRepositoryFirestore(
       localUri: String,
   ): Result<String> = upload(photoId = petId, ownerId = ownerId, localUri = localUri)
 
-  override suspend fun deletePetPhoto(ownerId: String, petId: String): Result<Unit> =
-      delete(photoId = petId, ownerId = ownerId)
+  override suspend fun addPetPhoto(
+      ownerId: String,
+      petId: String,
+      localUri: String,
+  ): Result<String> =
+      upload(photoId = "${petId}_${UUID.randomUUID()}", ownerId = ownerId, localUri = localUri)
+
+  override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
+    val prefix = photoUrl("")
+    if (!photoUrl.startsWith(prefix)) return Result.success(Unit)
+    return delete(photoId = photoUrl.removePrefix(prefix), ownerId = ownerId)
+  }
 
   override suspend fun uploadProfilePhoto(userId: String, localUri: String): Result<String> =
       upload(photoId = profilePhotoId(userId), ownerId = userId, localUri = localUri)
@@ -158,7 +170,8 @@ class PhotoRepositoryFirestore(
     const val PHOTOS_COLLECTION = "photos"
     const val SCHEME = "firestore"
     private const val CONTENT_TYPE = "image/jpeg"
-    private const val MAX_SIDE_PX = 640
+    /** Sharp in full screen on a tablet, and when zooming on a phone (#544). */
+    private const val MAX_SIDE_PX = 1280
     /** Leaves room for base64 (4/3 larger) under Firestore's 1 MiB document limit. */
     private const val MAX_BYTES = 500_000
     private const val START_QUALITY = 80

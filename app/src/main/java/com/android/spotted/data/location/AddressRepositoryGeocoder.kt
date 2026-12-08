@@ -23,12 +23,18 @@ class AddressRepositoryGeocoder(private val geocoder: Geocoder) : AddressReposit
   constructor(context: Context) : this(Geocoder(context.applicationContext))
 
   override suspend fun areaName(location: Location): Result<String> =
+      nameAt(location) {
+        areaName(it.subLocality, it.locality, it.subAdminArea, it.adminArea, it.countryName)
+      }
+
+  override suspend fun streetName(location: Location): Result<String> =
+      nameAt(location) { it.thoroughfare }
+
+  /** The name [pick] reads from the address at [location]; a failure when there is none. */
+  private suspend fun nameAt(location: Location, pick: (Address) -> String?): Result<String> =
       try {
-        val address = firstAddressAt(location)
-        val name = address?.let {
-          areaName(it.subLocality, it.locality, it.subAdminArea, it.adminArea, it.countryName)
-        }
-        if (name.isNullOrBlank()) Result.failure(NoSuchElementException("No place name found"))
+        val name = firstAddressAt(location)?.let(pick)?.trim()
+        if (name.isNullOrEmpty()) Result.failure(NoSuchElementException("No place name found"))
         else Result.success(name)
       } catch (exception: CancellationException) {
         throw exception

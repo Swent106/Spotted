@@ -30,6 +30,7 @@ import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.model.auth.FakeAuthRepository
@@ -89,7 +90,8 @@ class ReportMissingContentTest {
         Result.success(published.filter { it.ownerId == ownerId })
 
     // Not used in this test
-    override suspend fun closeAlert(alertId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> =
+        Result.success(Unit)
 
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         Result.success(false)
@@ -129,7 +131,7 @@ class ReportMissingContentTest {
 
   @Test
   fun petWithAPhoto_showsTheImage() {
-    val miloWithPhoto = milo.copy(photoUrl = "https://example.com/milo.jpg")
+    val miloWithPhoto = milo.copy(photoUrls = listOf("https://example.com/milo.jpg"))
     composeTestRule.setContent {
       ReportMissingContent(state = ReportMissingUiState(pets = listOf(miloWithPhoto)))
     }
