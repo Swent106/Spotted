@@ -139,9 +139,10 @@ describe("Firestore security rules", () => {
     });
   }
 
+  // Another user gets the pet when scanning its tag (#616)
   const readCases = [
     { who: "owner", userId: "owner-1", allowed: true },
-    { who: "another user", userId: "owner-2", allowed: false },
+    { who: "another user", userId: "owner-2", allowed: true },
     { who: "anonymous user", userId: null, allowed: false },
   ];
 
