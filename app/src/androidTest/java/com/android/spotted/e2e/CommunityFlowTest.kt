@@ -1,9 +1,11 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.e2e
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.ui.addpets.AddPetsScreenTestTags
 import com.android.spotted.ui.home.HomeScreenTestTags
@@ -86,7 +88,10 @@ class CommunityFlowTest : EndToEndTest() {
   /** In My alert, taps [action] on the sighting [sightingId] and waits for its status [label]. */
   private fun review(sightingId: String, action: String, label: String) {
     val status = MyAlertScreenTestTags.status(sightingId)
-    waitFor(MyAlertScreenTestTags.sighting(sightingId), "My alert should list the sighting")
+    val card = MyAlertScreenTestTags.sighting(sightingId)
+    waitUntil("My alert should list the sighting") { exists(card) }
+    // The second card can be below the screen on small CI emulators
+    node(card).performScrollTo().assertIsDisplayed()
     waitUntil("The sighting should be new before it is reviewed") { hasStatus(status, "New") }
     node(action).scrollToAndClick()
     waitUntil("The sighting should show as $label") { hasStatus(status, label) }
