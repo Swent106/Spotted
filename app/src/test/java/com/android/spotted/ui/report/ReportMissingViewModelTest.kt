@@ -90,7 +90,8 @@ class ReportMissingViewModelTest {
 
     override suspend fun addPet(pet: Pet) = Result.failure<Unit>(Exception("offline"))
 
-    override suspend fun updatePet(pet: Pet) = Result.failure<Unit>(Exception("offline"))
+    override suspend fun updatePet(original: Pet, updated: Pet) =
+        Result.failure<Unit>(Exception("offline"))
 
     override suspend fun getPet(id: String) = Result.failure<Pet>(Exception("offline"))
 

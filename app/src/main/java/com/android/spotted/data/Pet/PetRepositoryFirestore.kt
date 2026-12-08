@@ -44,10 +44,16 @@ class PetRepositoryFirestore(
   override suspend fun addPet(pet: Pet): Result<Unit> =
       startWrite(rejections, pets.document(pet.id)) { it.set(PetDocument.from(pet)) }
 
-  override suspend fun updatePet(pet: Pet): Result<Unit> =
-      startWrite(rejections, pets.document(pet.id)) {
-        it.update(PetDocument.from(pet).toUpdateMap())
-      }
+  override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> {
+    if (original.id != updated.id) {
+      return Result.failure(IllegalArgumentException("Both versions must be of the same pet"))
+    }
+    val changes =
+        changedPetFields(original, updated).mapValues { (_, value) -> value ?: FieldValue.delete() }
+    // update() refuses an empty map, and there is nothing to send
+    if (changes.isEmpty()) return Result.success(Unit)
+    return startWrite(rejections, pets.document(updated.id)) { it.update(changes) }
+  }
 
   override suspend fun getPet(id: String): Result<Pet> = firestoreResult {
     withContext(Dispatchers.IO) {
@@ -144,25 +150,6 @@ class PetRepositoryFirestore(
             size = size.toEnumOr(PetSize.entries, PetSize.UNKNOWN),
             lifestyle = lifestyle.toEnumOr(Lifestyle.entries, Lifestyle.UNKNOWN),
             microchipped = microchipped.toEnumOr(Microchipped.entries, Microchipped.UNKNOWN),
-        )
-
-    fun toUpdateMap(): Map<String, Any> =
-        mapOf(
-            "ownerId" to ownerId,
-            "name" to name,
-            "species" to species,
-            "breed" to breed,
-            "photoUrls" to photoUrls,
-            "allergies" to allergies,
-            "behaviors" to behaviors,
-            "note" to note,
-            "birthYear" to (birthYear ?: FieldValue.delete()),
-            "breedId" to (breedId ?: FieldValue.delete()),
-            "sex" to sex,
-            "neutered" to neutered,
-            "size" to size,
-            "lifestyle" to lifestyle,
-            "microchipped" to microchipped,
         )
 
     companion object {

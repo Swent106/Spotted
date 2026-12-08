@@ -35,16 +35,28 @@ class PetRepositoryLocalTest {
     val updated = original.copy(name = "Updated", note = "New note")
     repository.addPet(original)
 
-    assertTrue(repository.updatePet(updated).isSuccess)
+    assertTrue(repository.updatePet(original, updated).isSuccess)
     assertEquals(updated, repository.getPet(updated.id).getOrThrow())
   }
 
   @Test
   fun updatePet_whenPetDoesNotExist_returnsFailure() = runBlocking {
-    val result = repository.updatePet(pet(id = "missing"))
+    val missing = pet(id = "missing")
+    val result = repository.updatePet(missing, missing.copy(name = "Updated"))
 
     assertTrue(result.isFailure)
     assertTrue(result.exceptionOrNull() is NoSuchElementException)
+  }
+
+  @Test
+  fun updatePet_withTwoDifferentPets_failsAndChangesNothing() = runBlocking {
+    val original = pet(id = "pet-1")
+    repository.addPet(original)
+
+    val result = repository.updatePet(original, original.copy(id = "pet-2", name = "Other"))
+
+    assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    assertEquals(original, repository.getPet(original.id).getOrThrow())
   }
 
   @Test
@@ -54,7 +66,7 @@ class PetRepositoryLocalTest {
     fake.addPet(original)
 
     val updated = original.copy(name = "Updated")
-    assertTrue(fake.updatePet(updated).isSuccess)
+    assertTrue(fake.updatePet(original, updated).isSuccess)
     assertEquals(updated, fake.getPet(updated.id).getOrThrow())
     assertTrue(fake.deletePet(updated.id).isSuccess)
     assertTrue(fake.getPet(updated.id).isFailure)

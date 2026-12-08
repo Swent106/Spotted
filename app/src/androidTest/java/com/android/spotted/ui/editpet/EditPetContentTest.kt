@@ -418,7 +418,7 @@ class EditPetContentTest {
 
   /** A pet repository whose updates always fail. */
   private class FailingUpdateRepository(private val pets: PetRepository) : PetRepository by pets {
-    override suspend fun updatePet(pet: Pet): Result<Unit> =
+    override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> =
         Result.failure(IllegalStateException("Update refused"))
   }
 }
