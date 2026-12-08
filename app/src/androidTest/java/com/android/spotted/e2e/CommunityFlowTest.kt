@@ -73,7 +73,8 @@ class CommunityFlowTest : EndToEndTest() {
     review(confirmedId, MyAlertScreenTestTags.confirm(confirmedId), "Confirmed")
     review(dismissedId, MyAlertScreenTestTags.dismiss(dismissedId), "Dismissed")
 
-    node(MyAlertScreenTestTags.BACK_BUTTON).performClick()
+    // The back button sits on the map, at the top of the list that scrolled to the sightings
+    node(MyAlertScreenTestTags.BACK_BUTTON).scrollToAndClick()
     waitFor(
         NotificationsScreenTestTags.EMPTY,
         "Notifications should be empty once both sightings are reviewed",
