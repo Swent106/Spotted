@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,8 +56,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -117,7 +114,13 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
-  const val FOUND_NEXT_STEPS_DIALOG = "myAlertFoundNextStepsDialog"
+  /** The full-screen "pet is home" celebration. */
+  const val FOUND_SCREEN = "myAlertFoundScreen"
+  const val FOUND_CONFETTI = "myAlertFoundConfetti"
+  const val FOUND_PHOTO = "myAlertFoundPhoto"
+  const val FOUND_CHIP = "myAlertFoundChip"
+  const val FOUND_TITLE = "myAlertFoundTitle"
+  const val FOUND_MESSAGE = "myAlertFoundMessage"
   const val FOUND_THANK_HELPERS = "myAlertFoundThankHelpers"
   const val FOUND_HOW_FOUND = "myAlertFoundHowFound"
   const val FOUND_SKIP = "myAlertFoundSkip"
@@ -206,6 +209,21 @@ fun MyAlertContent(
         },
 ) {
   var askPetHome by rememberSaveable { mutableStateOf(false) }
+  val closedAlert = state.alert
+  // The pet is home: the celebration replaces the whole screen until the owner moves on
+  if (state.showFoundNextSteps && closedAlert != null) {
+    PetHomeCelebrationContent(
+        petName = closedAlert.petName,
+        photoUrl = closedAlert.petPhotoUrl,
+        species = closedAlert.petSpecies,
+        sex = closedAlert.petSex,
+        helperCount = state.helperCount,
+        onThankHelpers = onThankHelpers,
+        onHowFound = onHowFound,
+        onSkip = onSkipFoundNextSteps,
+    )
+    return
+  }
   // Numbers follow the list (newest first), so a number means the same sighting on the map
   val numbers =
       state.sightings.withIndex().associate { (index, sighting) -> sighting.id to index + 1 }
@@ -387,74 +405,6 @@ fun MyAlertContent(
           }
         },
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
-    )
-  }
-
-  if (state.showFoundNextSteps) {
-    val petName = state.alert?.petName ?: "Your pet"
-    AlertDialog(
-        onDismissRequest = onSkipFoundNextSteps,
-        title = {
-          Text(
-              "$petName is home! \uD83C\uDF89",
-              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
-              modifier = Modifier.fillMaxWidth(),
-          )
-        },
-        text = {
-          Text(
-              "The alert is closed. Two optional steps help the community. You can skip them.",
-              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
-              modifier = Modifier.fillMaxWidth(),
-          )
-        },
-        confirmButton = {
-          Column(
-              modifier = Modifier.fillMaxWidth(),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Button(
-                onClick = onThankHelpers,
-                colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
-                shape = RoundedCornerShape(12.dp),
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .height(49.dp)
-                        .testTag(MyAlertScreenTestTags.FOUND_THANK_HELPERS),
-            ) {
-              Text(
-                  "Thank your helpers",
-                  style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
-              )
-            }
-            OutlinedButton(
-                onClick = onHowFound,
-                shape = RoundedCornerShape(12.dp),
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 49.dp)
-                        .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
-            ) {
-              Text(
-                  "How was $petName found?",
-                  style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
-                  textAlign = TextAlign.Center,
-                  softWrap = true,
-                  overflow = TextOverflow.Visible,
-                  modifier = Modifier.fillMaxWidth(),
-              )
-            }
-            TextButton(
-                onClick = onSkipFoundNextSteps,
-                modifier =
-                    Modifier.align(Alignment.CenterHorizontally)
-                        .testTag(MyAlertScreenTestTags.FOUND_SKIP),
-            ) {
-              Text("Skip for now")
-            }
-          }
-        },
-        modifier = Modifier.testTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG),
     )
   }
 }
