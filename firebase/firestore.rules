@@ -361,8 +361,9 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/openPetAlerts/$(request.resource.data.petId))
                .data.alertId == alertId;
 
-      // The owner may only close an open alert (with how the pet was found) or move it (last seen
-      // place and time); identity fields are immutable.
+      // The owner may only close an open alert (with how the pet was found), move it (last seen
+      // place and time) or update the pet's photos when they change (#545); identity fields are
+      // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
       allow update: if request.auth != null
@@ -371,7 +372,7 @@ service cloud.firestore {
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
-                         'found'])
+                         'found', 'petPhotoUrls'])
           && lastSeenNotMovedBack();
 
       allow delete: if request.auth != null
