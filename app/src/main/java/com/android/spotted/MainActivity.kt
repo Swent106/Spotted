@@ -85,6 +85,8 @@ import com.android.spotted.ui.scantag.ScanTagScreen
 import com.android.spotted.ui.settings.SettingsScreen
 import com.android.spotted.ui.sighting.ReportSightingScreen
 import com.android.spotted.ui.sighting.ReportSightingViewModel
+import com.android.spotted.ui.thanks.ThanksScreen
+import com.android.spotted.ui.thanks.ThanksViewModel
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.isDarkTheme
 
@@ -119,6 +121,9 @@ object Route {
   /** The owner's view of their own alert: sightings, likely area, "My pet is home". */
   private const val MY_ALERT_BASE = "my_alert"
   const val MY_ALERT = "$MY_ALERT_BASE/{$ALERT_ID}"
+  /** "Thank your helpers", opened from My alert once the owner's pet is home. */
+  private const val THANKS_BASE = "thanks"
+  const val THANKS = "$THANKS_BASE/{$ALERT_ID}"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
@@ -131,6 +136,8 @@ object Route {
   fun linkTag(petId: String) = "$LINK_TAG_BASE/$petId"
 
   fun myAlert(alertId: String) = "$MY_ALERT_BASE/$alertId"
+
+  fun thanks(alertId: String) = "$THANKS_BASE/$alertId"
 
   fun alertDetail(alertId: String) = "$ALERT/$alertId"
 
@@ -412,8 +419,9 @@ fun NavGraphBuilder.addPetsDestination(
  * alert, or none from the Camera tab), [mapContent] the Map tab, [profileContent] the Helper
  * profile (Profile tab), [editProfileContent] the profile form it opens, [editPetContent] the edit
  * form of a pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the
- * owner's own alert, opened from a missing pet on Home, and [settingsContent] the Settings screen;
- * tests replace them to use hand-built states instead of the real ViewModels.
+ * owner's own alert, opened from a missing pet on Home, [thanksContent] "Thank your helpers",
+ * opened from My alert once the pet is home, and [settingsContent] the Settings screen; tests
+ * replace them to use hand-built states instead of the real ViewModels.
  */
 fun NavGraphBuilder.homeDestinations(
     navController: NavController,
@@ -442,6 +450,13 @@ fun NavGraphBuilder.homeDestinations(
       MyAlertScreen(
           viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
           onBack = onBack,
+          onThankHelpers = { navController.navigate(Route.thanks(alertId)) },
+      )
+    },
+    thanksContent: @Composable (alertId: String, onDone: () -> Unit) -> Unit = { alertId, onDone ->
+      ThanksScreen(
+          viewModel = viewModel(key = alertId, factory = ThanksViewModel.Factory(alertId)),
+          onDone = onDone,
       )
     },
     reportMissingContent: @Composable (onDone: () -> Unit) -> Unit = { onDone ->
@@ -634,6 +649,12 @@ fun NavGraphBuilder.homeDestinations(
   }
   composable(Route.MY_ALERT) { entry ->
     myAlertContent(entry.arguments?.getString(Route.ALERT_ID).orEmpty()) {
+      navController.popBackStackSafely()
+    }
+  }
+  // Back to the "My pet is home" screen, where "How was it found?" is still offered
+  composable(Route.THANKS) { entry ->
+    thanksContent(entry.arguments?.getString(Route.ALERT_ID).orEmpty()) {
       navController.popBackStackSafely()
     }
   }
