@@ -233,7 +233,10 @@ service cloud.firestore {
       allow create: if request.auth != null
           && request.resource.data.ownerId == request.auth.uid
           && validPet(request.resource.data);
-      allow read, delete: if request.auth != null
+      // Whoever scans the pet's tag sees its profile (#616), so any signed-in user can get a pet
+      // by its id. Listing stays owner-only: no one can browse the other users' pets.
+      allow get: if request.auth != null;
+      allow list, delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
