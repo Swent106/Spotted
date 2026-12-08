@@ -344,7 +344,11 @@ class MyAlertContentTest {
         )
     )
 
-    composeTestRule.onNodeWithText("$longName is home!", useUnmergedTree = true).assertIsDisplayed()
+    // The title scrolls under the pinned actions: on a small screen it is reached by scrolling
+    composeTestRule
+        .onNodeWithText("$longName is home!", useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithText("How was $longName found?", useUnmergedTree = true)
         .assertIsDisplayed()
