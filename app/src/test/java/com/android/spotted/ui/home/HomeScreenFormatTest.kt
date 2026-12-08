@@ -1,7 +1,12 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Sex
+import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.alert.Alert
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Unit tests for the texts computed by the Home screen. */
@@ -68,5 +73,41 @@ class HomeScreenFormatTest {
   fun firstName_ignoresExtraSpaces() {
     assertEquals("Rayen", firstName("  Rayen   Elafrit "))
     assertEquals("Rayen", firstName("Rayen\tElafrit"))
+  }
+
+  // now is in September 2001 (UTC)
+  private fun lostPet(birthYear: Int? = null, sex: Sex = Sex.UNKNOWN) =
+      Alert(
+          id = "milo",
+          petId = "milo",
+          ownerId = "owner",
+          lastKnownLocation = Location(46.2, 6.14),
+          lostAtMillis = now,
+          petName = "Milo",
+          petSpecies = Species.CAT,
+          petBirthYear = birthYear,
+          petSex = sex,
+      )
+
+  @Test
+  fun petSummary_showsTheSpeciesAgeAndSex() {
+    assertEquals("Cat · 3 yrs · Male", petSummary(lostPet(1998, Sex.MALE), now))
+    assertEquals("Cat · 1 yr · Female", petSummary(lostPet(2000, Sex.FEMALE), now))
+    assertEquals("Cat · < 1 yr", petSummary(lostPet(2001), now))
+  }
+
+  @Test
+  fun petSummary_leavesOutWhatIsNotKnown() {
+    assertEquals("Cat", petSummary(lostPet(), now))
+    assertEquals("Cat · Male", petSummary(lostPet(sex = Sex.MALE), now))
+  }
+
+  @Test
+  fun whereText_joinsTheDistanceAndTheSightings() {
+    assertEquals("600 m away · 3 sightings", whereText("600 m away", 3))
+    assertEquals("600 m away · 1 sighting", whereText("600 m away", 1))
+    assertEquals("600 m away", whereText("600 m away", null))
+    assertEquals("0 sightings", whereText(null, 0))
+    assertNull(whereText(null, null))
   }
 }

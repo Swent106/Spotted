@@ -33,10 +33,15 @@ import com.android.spotted.model.notification.NotificationRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sighting.PendingSighting
 import com.android.spotted.model.sighting.PendingSightingRepository
+import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
 import java.util.Locale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,6 +80,8 @@ import kotlinx.coroutines.launch
  * @property pendingSightingRepository the sightings made offline and waiting to be sent; null shows
  *   none.
  * @property notificationRepository counts the new sightings for the bell's badge; null shows none.
+ * @property sightingRepository counts the sightings of each alert card ("3 sightings"); null shows
+ *   no count.
  */
 class HomeViewModel(
     private val authRepository: AuthRepository,
@@ -90,6 +97,7 @@ class HomeViewModel(
     private val pendingSightingRepository: PendingSightingRepository? = null,
     private val notificationRepository: NotificationRepository? = null,
     private val blockRepository: BlockRepository? = null,
+    private val sightingRepository: SightingRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(HomeUiState())
@@ -160,7 +168,10 @@ class HomeViewModel(
         val home = homePositionOf(profile)
         val distanceOrigin = locationRepository?.getCurrentLocation()?.getOrNull() ?: home
         val alerts = loadLostPetsNearby(uid, home ?: searchCenter, radius, distanceOrigin)
-        if (alerts != null) loadDistances(uid, alerts, distanceOrigin)
+        if (alerts != null) {
+          loadDistances(uid, alerts, distanceOrigin)
+          loadSightingCounts(uid)
+        }
       }
     }
   }
@@ -199,6 +210,29 @@ class HomeViewModel(
         if (origin == null) emptyMap()
         else alerts.associate { it.id to formatDistance(origin.distanceKm(it.lastKnownLocation)) }
     updateFor(uid) { it.copy(distanceTexts = texts) }
+  }
+
+  /**
+   * Counts the sightings of each alert card, in parallel. Sightings the owner dismissed or that
+   * votes marked false don't count. An alert whose count fails shows none.
+   */
+  private suspend fun loadSightingCounts(uid: String) {
+    val repository = sightingRepository ?: return
+    val alerts = _uiState.value.carouselAlerts.items
+    val counts = coroutineScope {
+      alerts
+          .map { alert ->
+            async {
+              repository.getSightingsForAlert(alert.id).getOrNull()?.let { sightings ->
+                alert.id to sightings.count { it.status in COUNTED_STATUSES }
+              }
+            }
+          }
+          .awaitAll()
+          .filterNotNull()
+          .toMap()
+    }
+    updateFor(uid) { it.copy(sightingCounts = counts) }
   }
 
   private suspend fun loadPets(uid: String) {
@@ -410,6 +444,9 @@ class HomeViewModel(
     private const val OFFLINE_ALERTS_LIMIT = 5
     private const val CAROUSEL_ALERTS_LIMIT = 10
 
+    /** Sightings counted on an alert card: not those dismissed by the owner or voted false. */
+    private val COUNTED_STATUSES = setOf(SightingStatus.PENDING, SightingStatus.CONFIRMED)
+
     /** Geneva city centre: used when the home area can't be found. */
     val DEFAULT_SEARCH_CENTER = Location(latitude = 46.2044, longitude = 6.1432)
     const val DEFAULT_RADIUS_KM = 3.0
@@ -420,6 +457,7 @@ class HomeViewModel(
             requireNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
         val photoRepository = PhotoRepositoryFirestore(application)
         val alertRepository = AlertRepositoryFirestore()
+        val sightingRepository = SightingRepositoryFirestore()
         HomeViewModel(
             authRepository = AuthRepositoryProvider.authRepository,
             userRepository = UserRepositoryFirestore(),
@@ -430,8 +468,9 @@ class HomeViewModel(
             locationRepository = LocationRepositoryProvider.create(application),
             pendingSightingRepository = PendingSightingRepositoryProvider.get(application),
             notificationRepository =
-                NotificationRepositoryDefault(alertRepository, SightingRepositoryFirestore()),
+                NotificationRepositoryDefault(alertRepository, sightingRepository),
             blockRepository = BlockRepositoryFirestore(),
+            sightingRepository = sightingRepository,
         )
       }
     }
