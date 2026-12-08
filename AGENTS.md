@@ -12,6 +12,15 @@ A Kotlin/Android app (`com.android.spotted`) built with an **MVVM** architecture
 - Repository implementations are wired into ViewModels by each ViewModel's
   `companion object { val Factory }` (see [ViewModel](#viewmodel)).
 
+More context:
+- [`README.md`](README.md): architecture overview, key components, test suites
+  and the list of E2E tests.
+- [`docs/architecture/`](docs/architecture/): the architecture diagram.
+- [`.github/skill/review-checklist/SKILL.md`](.github/skill/review-checklist/SKILL.md):
+  how to review a change (use it when asked for a review).
+- The [wiki](https://github.com/Swent106/Spotted/wiki): team workflow, code
+  review, commit and branch conventions.
+
 ## Plan before you change anything
 
 Before editing any file, explain your plan in plain English and wait for approval.
@@ -75,24 +84,38 @@ Once approved:
 
 ## Tests
 
-This project has two test source sets:
+This project has four test suites:
 
 - `app/src/test/`: local unit tests. Run on the JVM, no device needed.
   Command: `./gradlew testDebugUnitTest`
-- `app/src/androidTest/`: instrumented tests (integration and E2E). Need a
-  running Android emulator or device, and the Firebase emulator.
-  Command: `./gradlew connectedDebugAndroidTest`
+- `app/src/androidTest/`: instrumented tests (Compose screens, Firestore
+  repositories). Need a running Android emulator or device, and the Firebase
+  emulators. Command, as in CI:
+  `firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage "./gradlew connectedDebugAndroidTest"`
+- `app/src/androidTest/.../e2e/`: end-to-end tests of whole user flows, built
+  on `utils/EndToEndTest`. Same requirements. To run only them, add
+  `-Pandroid.testInstrumentationRunnerArguments.package=com.android.spotted.e2e`
+  to the command above. The README lists each E2E test and the flow it covers:
+  update that list when you add one.
+- `firebase/firestore.rules.test.js`: security rules tests. Any change to
+  `firebase/firestore.rules` comes with a test of what is allowed and what is
+  refused. Command:
+  `npm ci --prefix firebase && firebase emulators:exec --project demo-spotted-rules --only firestore "npm test --prefix firebase"`
+
+Formatting: run `./gradlew ktfmtFormat` before committing; `./gradlew ktfmtCheck`
+fails on unformatted code.
 
 When to run them:
 
 1. **Before changing anything**, run the unit tests and note any failures. This
    is the baseline, so pre-existing failures are not blamed on your change.
 2. **While working**, run the unit tests after each meaningful change.
-3. **Before saying the task is done**, run both suites:
+3. **Before saying the task is done**, run:
   - `./gradlew check` (unit tests + lint) and `./gradlew ktfmtCheck`
-  - `./gradlew connectedDebugAndroidTest`, but first check `adb devices`.
-    If no device is listed, do not skip silently: say that instrumented tests
-    were not run and why.
+  - `./gradlew connectedDebugAndroidTest` (with the Firebase emulators), but
+    first check `adb devices`. If no device is listed, do not skip silently:
+    say that instrumented tests were not run and why.
+  - the security rules tests, if `firebase/firestore.rules` changed.
 
 Reporting:
 
