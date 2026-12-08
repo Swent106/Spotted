@@ -125,6 +125,7 @@ object Route {
   /** Optional details about how and where the owner's pet was found. */
   private const val FOUND_FORM_BASE = "found_form"
   const val FOUND_FORM = "$FOUND_FORM_BASE/{$ALERT_ID}"
+  const val FOUND_CLOSED_RESULT = "found_closed"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
@@ -448,12 +449,18 @@ fun NavGraphBuilder.homeDestinations(
         },
     myAlertContent:
         @Composable
-        (alertId: String, onMarkFound: () -> Unit, onBack: () -> Unit) -> Unit =
-        { alertId, onMarkFound, onBack ->
+        (
+            alertId: String,
+            foundClosed: Boolean,
+            onMarkFound: () -> Unit,
+            onBack: () -> Unit,
+        ) -> Unit =
+        { alertId, foundClosed, onMarkFound, onBack ->
           MyAlertScreen(
               viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
               onBack = onBack,
               onMarkFound = onMarkFound,
+              reloadAfterFound = foundClosed,
           )
         },
     foundFormContent:
@@ -657,8 +664,10 @@ fun NavGraphBuilder.homeDestinations(
   }
   composable(Route.MY_ALERT) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
+    val foundClosed = entry.savedStateHandle.remove<Boolean>(Route.FOUND_CLOSED_RESULT) ?: false
     myAlertContent(
         alertId,
+        foundClosed,
         dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
     ) {
       navController.popBackStackSafely()
@@ -666,12 +675,13 @@ fun NavGraphBuilder.homeDestinations(
   }
   composable(Route.FOUND_FORM) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
-    val myAlertViewModel: MyAlertViewModel =
-        viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId))
     foundFormContent(
         alertId,
         {
-          myAlertViewModel.reloadAfterFound()
+          navController
+              .getBackStackEntry(Route.MY_ALERT)
+              .savedStateHandle
+              .set(Route.FOUND_CLOSED_RESULT, true)
           navController.popBackStackSafely()
         },
         { navController.popBackStackSafely() },

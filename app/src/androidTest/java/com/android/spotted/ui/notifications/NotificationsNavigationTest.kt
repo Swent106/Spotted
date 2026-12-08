@@ -59,7 +59,7 @@ class NotificationsNavigationTest {
                   onBack = onBack,
               )
             },
-            myAlertContent = { alertId, onMarkFound, onBack ->
+            myAlertContent = { alertId, foundClosed, onMarkFound, onBack ->
               Column {
                 Text("My alert $alertId")
                 Button(onClick = onBack, modifier = Modifier.testTag(MY_ALERT_BACK)) {

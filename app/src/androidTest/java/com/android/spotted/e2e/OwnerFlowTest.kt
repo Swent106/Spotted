@@ -16,6 +16,7 @@ import com.android.spotted.ui.addpets.AddPetsScreenTestTags
 import com.android.spotted.ui.alertdetail.AlertDetailTestTags
 import com.android.spotted.ui.authentification.SignInScreenTestTags
 import com.android.spotted.ui.home.HomeScreenTestTags
+import com.android.spotted.ui.myalert.FoundFormScreenTestTags
 import com.android.spotted.ui.myalert.MyAlertScreenTestTags
 import com.android.spotted.ui.personalinfo.PersonalInfoScreenTestTags
 import com.android.spotted.ui.report.ReportMissingScreenTestTags
@@ -239,8 +240,13 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
     waitFor(
+        FoundFormScreenTestTags.SCREEN,
+        "The found-details form should appear after confirmation",
+    )
+    node(FoundFormScreenTestTags.SKIP).performScrollTo().performClick()
+    waitFor(
         MyAlertScreenTestTags.FOUND_SCREEN,
-        "The found-next-steps dialog should appear after confirmation",
+        "The pet-home celebration should appear after the found form closes the alert",
     )
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should show again once the alert is closed")
