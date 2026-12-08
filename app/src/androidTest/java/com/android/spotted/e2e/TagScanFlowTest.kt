@@ -93,8 +93,11 @@ class TagScanFlowTest : EndToEndTest() {
     node(LinkTagScreenTestTags.START_BUTTON).scrollToAndClick()
     waitFor(LinkTagScreenTestTags.DONE_BUTTON, "The tag should be linked once it is written")
     node(LinkTagScreenTestTags.DONE_BUTTON).scrollToAndClick()
-    waitFor(PetProfileScreenTestTags.BACK_BUTTON, "Done should go back to the pet's profile")
-    node(PetProfileScreenTestTags.BACK_BUTTON).performClick()
+    // The profile is still scrolled to "Link a tag": its back button may be above the screen
+    waitUntil("Done should go back to the pet's profile") {
+      exists(PetProfileScreenTestTags.BACK_BUTTON)
+    }
+    node(PetProfileScreenTestTags.BACK_BUTTON).scrollToAndClick()
     waitFor(HomeScreenTestTags.SCREEN, "Back from the pet's profile should show Home")
 
     // The rules only let the owner list their own tags, so the query filters on the owner
