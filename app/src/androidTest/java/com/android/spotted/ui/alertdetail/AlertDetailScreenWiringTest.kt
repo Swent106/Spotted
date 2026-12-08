@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Location
@@ -142,10 +141,9 @@ class AlertDetailScreenWiringTest {
   }
 
   @Test
-  fun lastSeenMap_opensTheLocationInTheMapsApp() {
+  fun openInMaps_opensTheLastSeenPlaceInTheMapsApp() {
     setScreen()
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
     composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
     composeTestRule.waitForIdle()
 
@@ -155,11 +153,10 @@ class AlertDetailScreenWiringTest {
   }
 
   @Test
-  fun lastSeenMap_withoutAMapsApp_triesToOpenIt_andDoesNotCrash() {
+  fun openInMaps_withoutAMapsApp_triesToOpenIt_andDoesNotCrash() {
     val noMapsApp = RecordingContext(targetContext, noAppToOpen = true)
     setScreen(screenContext = noMapsApp)
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
     composeTestRule.onNodeWithTag(AlertDetailTestTags.OPEN_MAP).performClick()
     composeTestRule.waitForIdle()
 
