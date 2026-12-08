@@ -1,0 +1,249 @@
+// Portions of this code were generated with the help of Copilot.
+package com.android.spotted.ui.mysightings
+
+import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.fakes.FakeAddressRepository
+import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeSightingRepository
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MySightingsViewModelTest {
+  private val dispatcher = StandardTestDispatcher()
+  private lateinit var auth: FakeAuthRepository
+  private lateinit var sightings: FakeSightingRepository
+  private lateinit var alerts: FakeAlertRepository
+  private lateinit var addresses: FakeAddressRepository
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+    auth = FakeAuthRepository()
+    sightings = FakeSightingRepository()
+    alerts = FakeAlertRepository()
+    addresses = FakeAddressRepository(name = "Plainpalais, Geneva")
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  private suspend fun signIn(): String =
+      auth.signInWithGoogle("token").getOrThrow().uid
+
+  private fun viewModel() =
+      MySightingsViewModel(auth, sightings, alerts, addresses)
+
+  @Test
+  fun signedOut_stateIsEmpty() =
+      runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.isEmpty)
+        assertTrue(vm.uiState.value.sightings.isEmpty())
+      }
+
+  @Test
+  fun listsMineNewestFirst_withPetPlaceAndStatus() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.signedInUserId = uid
+        alerts.publishAlert(alert("open", "Milo", AlertStatus.OPEN))
+
+        sightings.reportSighting(sighting("older", uid, "open", 10L, SightingStatus.PENDING))
+        sightings.reportSighting(sighting("newer", uid, "open", 20L, SightingStatus.CONFIRMED))
+        sightings.reportSighting(sighting("other", "someone-else", "open", 30L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val rows = vm.uiState.value.sightings
+        assertEquals(listOf("newer", "older"), rows.map { it.id })
+        assertTrue(rows.all { it.petName == "Milo" })
+        assertTrue(rows.all { it.place == "Plainpalais, Geneva" })
+        assertEquals(SightingStatus.CONFIRMED, rows[0].status)
+        assertEquals(SightingStatus.PENDING, rows[1].status)
+        assertTrue(vm.uiState.value.sightings[0].isAlertOpen)
+      }
+
+  @Test
+  fun keepsEverySightingStatus() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        SightingStatus.entries.forEachIndexed { index, status ->
+          sightings.reportSighting(sighting("s-$index", uid, null, index.toLong(), status))
+        }
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SightingStatus.entries.toSet(), vm.uiState.value.sightings.map { it.status }.toSet())
+      }
+
+  @Test
+  fun emptyAndErrorStates() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isEmpty)
+
+        sightings.emitObservationFailure(IllegalStateException("offline"))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(MySightingsViewModel.LOAD_FAILED, vm.uiState.value.errorMessage)
+      }
+
+  @Test
+  fun openAlertCanNavigate_butClosedAlertCannot() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        alerts.publishAlert(alert("open", "Milo", AlertStatus.OPEN))
+        alerts.publishAlert(alert("closed", "Luna", AlertStatus.CLOSED))
+        sightings.reportSighting(sighting("open-sighting", uid, "open", 2L))
+        sightings.reportSighting(sighting("closed-sighting", uid, "closed", 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.open("open-sighting")
+        advanceUntilIdle()
+        assertEquals("open", vm.uiState.value.destinationAlertId)
+
+        vm.onNavigated()
+        assertNull(vm.uiState.value.destinationAlertId)
+
+        vm.open("closed-sighting")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
+  @Test
+  fun aSightingWithoutAlertCannotNavigate() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.reportSighting(sighting("standalone", uid, null, 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.open("standalone")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
+  @Test
+  fun addressFailure_fallsBackToCoordinates() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        addresses.failure = IllegalStateException("offline")
+        sightings.reportSighting(sighting("coordinate-row", uid, null, 1L))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            "${PLACE.latitude}, ${PLACE.longitude}",
+            vm.uiState.value.sightings.single().place,
+        )
+      }
+
+  @Test
+  fun alertLookupFailure_keepsTheSightingWithoutPetName() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.reportSighting(sighting("alert-row", uid, "missing-alert", 1L))
+        alerts.failure = IllegalStateException("offline")
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val row = vm.uiState.value.sightings.single()
+        assertEquals("alert-row", row.id)
+        assertNull(row.petName)
+        assertFalse(row.isAlertOpen)
+      }
+
+  @Test
+  fun openUnknownSighting_isIgnored() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.reportSighting(sighting("known", uid, null, 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.open("unknown")
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
+  @Test
+  fun openAlertLookupFailure_showsAnAlertError() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        alerts.publishAlert(alert("open", "Milo", AlertStatus.OPEN))
+        sightings.reportSighting(sighting("open-sighting", uid, "open", 1L))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        alerts.failure = IllegalStateException("offline")
+        vm.open("open-sighting")
+        advanceUntilIdle()
+
+        assertEquals(MySightingsViewModel.ALERT_LOAD_FAILED, vm.uiState.value.errorMessage)
+        assertNull(vm.uiState.value.destinationAlertId)
+      }
+
+  private fun alert(id: String, petName: String, status: AlertStatus) =
+      Alert(
+          id = id,
+          petId = "pet-$id",
+          ownerId = "owner",
+          lastKnownLocation = PLACE,
+          lostAtMillis = 1L,
+          status = status,
+          petName = petName,
+          petSpecies = Species.CAT,
+      )
+
+  private fun sighting(
+      id: String,
+      reporterId: String,
+      alertId: String?,
+      seenAtMillis: Long,
+      status: SightingStatus = SightingStatus.PENDING,
+  ) =
+      Sighting(
+          id = id,
+          reporterId = reporterId,
+          location = PLACE,
+          seenAtMillis = seenAtMillis,
+          species = Species.CAT,
+          alertId = alertId,
+          status = status,
+      )
+
+  private companion object {
+    val PLACE = Location(latitude = 46.2044, longitude = 6.1432)
+  }
+}
