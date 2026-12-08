@@ -2,6 +2,11 @@
 package com.android.spotted.data.moderation
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -21,7 +26,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BlockRepositoryFirestoreTest {
   private lateinit var auth: FirebaseAuth
+  private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: BlockRepositoryFirestore
+  private val rejections = RecordingWriteRejectionReporter()
   private lateinit var me: String
   private val spammer = "spammer-${UUID.randomUUID()}"
   private val troll = "troll-${UUID.randomUUID()}"
@@ -30,7 +37,8 @@ class BlockRepositoryFirestoreTest {
   fun setUp() = runTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
-      repository = BlockRepositoryFirestore(FirebaseFirestore.getInstance())
+      firestore = FirebaseFirestore.getInstance()
+      repository = BlockRepositoryFirestore(firestore, rejections)
       me = Tasks.await(auth.signInAnonymously()).user!!.uid
     }
   }
@@ -39,6 +47,8 @@ class BlockRepositoryFirestoreTest {
   fun cleanUp() = runTest {
     repository.unblock(me, spammer)
     repository.unblock(me, troll)
+    // Writes waiting when the user signs out would never be sent
+    firestore.awaitServerAnswers()
     withContext(Dispatchers.IO) { auth.signOut() }
   }
 
@@ -77,8 +87,24 @@ class BlockRepositoryFirestoreTest {
   fun someoneElsesList_canBeNeitherReadNorChanged() = runTest {
     val other = "other-${UUID.randomUUID()}"
 
-    assertTrue(repository.block(other, spammer).isFailure)
-    assertTrue(repository.unblock(other, spammer).isFailure)
     assertTrue(repository.observeBlocked(other).first().isFailure)
+    // Writes are refused later, each reported once
+    assertTrue(repository.block(other, spammer).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.reported.clear()
+    assertTrue(repository.unblock(other, spammer).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+  }
+
+  @Test
+  fun blockAndUnblock_offline_returnAtOnce_andTheListFollowsFromTheCache() = runTest {
+    firestore.whileOffline {
+      assertTrue(returnsWithinASecond { repository.block(me, spammer) }.isSuccess)
+      assertEquals(setOf(spammer), blocked())
+      assertTrue(returnsWithinASecond { repository.unblock(me, spammer) }.isSuccess)
+      assertEquals(emptySet<String>(), blocked())
+    }
+
+    rejections.assertNone(firestore)
   }
 }

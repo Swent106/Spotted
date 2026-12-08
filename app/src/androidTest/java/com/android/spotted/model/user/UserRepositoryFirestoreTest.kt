@@ -3,6 +3,12 @@ package com.android.spotted.model.user
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.cached
+import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -29,13 +35,14 @@ class UserRepositoryFirestoreTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: UserRepositoryFirestore
+  private val rejections = RecordingWriteRejectionReporter()
 
   @Before
   fun setUp() = runTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = UserRepositoryFirestore(firestore)
+      repository = UserRepositoryFirestore(firestore, rejections)
       Tasks.await(auth.signInAnonymously())
     }
   }
@@ -75,10 +82,37 @@ class UserRepositoryFirestoreTest {
 
     assertTrue(repository.saveUser(profile).isSuccess)
     assertEquals(profile, repository.getUser(profile.uid).getOrThrow())
-    assertTrue(
-        "the rules refuse a profile without a username",
-        repository.saveUser(profile.copy(username = "")).isFailure,
-    )
+    // The rules refuse a profile without a username: the refusal comes later, to the reporter
+    assertTrue(repository.saveUser(profile.copy(username = "")).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    assertEquals(profile, repository.getUser(profile.uid).getOrThrow())
+  }
+
+  // #621: offline, editing the profile returns at once instead of waiting for the server
+
+  @Test
+  fun saveUser_offline_editOfTheProfile_returnsAtOnce_andKeepsCreatedAt() = runTest {
+    repository.saveUser(jamie()).getOrThrow()
+    val createdAt = checkNotNull(storedCreatedAt()) { "createdAt was not stored" }
+    val edited = jamie().copy(name = "Alex", homeArea = "Lausanne")
+
+    firestore.whileOffline {
+      assertTrue(returnsWithinASecond { repository.saveUser(edited) }.isSuccess)
+      assertEquals("Alex", cached(profileDocument()).getString("name"))
+    }
+
+    // Merged without createdAt, so the rules (createdAtSetOnce) accept it and keep the stored one
+    assertEquals(createdAt, storedCreatedAt())
+    assertEquals(edited, repository.getUser(currentUserId()).getOrThrow())
+    rejections.assertNone(firestore)
+  }
+
+  @Test
+  fun saveUser_offline_withoutAProfileOnThePhone_failsAtOnceInsteadOfWaiting() = runTest {
+    // The first save needs the server once (sign-up is online): offline it fails, and quickly
+    val result = firestore.whileOffline { returnsWithinASecond { repository.saveUser(jamie()) } }
+
+    assertTrue(result.isFailure)
   }
 
   @Test
@@ -211,10 +245,13 @@ class UserRepositoryFirestoreTest {
   private fun profileDocument() = firestore.collection("users").document(currentUserId())
 
   /** The createdAt stored in the signed-in user's profile document, read from the server. */
-  private suspend fun storedCreatedAt(): Timestamp? =
-      withContext(Dispatchers.IO) {
-        Tasks.await(profileDocument().get(Source.SERVER)).getTimestamp("createdAt")
-      }
+  private suspend fun storedCreatedAt(): Timestamp? {
+    // Saves don't wait for the server any more: let it answer first
+    firestore.awaitServerAnswers()
+    return withContext(Dispatchers.IO) {
+      Tasks.await(profileDocument().get(Source.SERVER)).getTimestamp("createdAt")
+    }
+  }
 
   private fun assertPermissionDenied(error: Throwable?) {
     val cause = if (error is ExecutionException) error.cause else error

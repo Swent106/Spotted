@@ -1,9 +1,12 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.notification
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
@@ -22,6 +25,7 @@ import kotlinx.coroutines.tasks.await
  */
 class NotificationPreferencesRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : NotificationPreferencesRepository {
   private val users = firestore.collection(USERS_COLLECTION)
 
@@ -49,14 +53,16 @@ class NotificationPreferencesRepositoryFirestore(
       }
       .conflate()
 
-  /** Replaces only the `notificationPrefs` map: `update` fails if the profile doesn't exist. */
+  /**
+   * Replaces only the `notificationPrefs` map, without waiting for the server (see [startWrite]). A
+   * missing profile is refused by the rules (`PERMISSION_DENIED`, reported to [rejections]), and
+   * nothing is created.
+   */
   override suspend fun savePreferences(
       uid: String,
       preferences: NotificationPreferences,
-  ): Result<Unit> = firestoreResult {
-    users.document(uid).update(PREFERENCES_FIELD, preferences.toMap()).await()
-    Unit
-  }
+  ): Result<Unit> =
+      startWrite(rejections) { users.document(uid).update(PREFERENCES_FIELD, preferences.toMap()) }
 
   private fun DocumentSnapshot.toPreferences(uid: String): NotificationPreferences {
     if (!exists()) {

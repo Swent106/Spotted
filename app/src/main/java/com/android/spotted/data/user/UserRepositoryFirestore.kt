@@ -1,16 +1,22 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.user
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.Location
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
+import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -22,6 +28,7 @@ import kotlinx.coroutines.withContext
 
 class UserRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : UserRepository {
   private val users = firestore.collection(USERS_COLLECTION)
 
@@ -60,26 +67,45 @@ class UserRepositoryFirestore(
   }
 
   /**
-   * Saves the whole profile. Its `createdAt` is kept as it was, or set to the server time on the
-   * first save: the vote rules read it to require an account at least 7 days old, and the Firestore
-   * rules require it and never let it change.
+   * Saves the whole profile without waiting for the server (see [startWrite]), so an edit made
+   * offline returns at once; a refusal goes to [rejections].
+   *
+   * `createdAt` is never changed: the vote rules read it to require an account at least 7 days old,
+   * and the Firestore rules require it and never let it change. A profile this phone already has in
+   * its cache is an edit: it is merged without `createdAt`, so the stored one is kept. Otherwise it
+   * is the first save, at sign-up, which is online: the server is read once, and `createdAt` is
+   * kept if the profile exists there (saved from another phone) or set to the server time.
    *
    * Merged, so fields that aren't part of [UserProfile] (`notificationPrefs`, saved by
    * NotificationPreferencesRepositoryFirestore) are kept. Merge never deletes keys: removing a
    * field from [UserProfile] needs a migration, or the rules' `hasOnly` will refuse later saves.
    */
   override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      val profile = users.document(user.uid)
-      val createdAt = Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
-      Tasks.await(
-          profile.set(
-              UserProfileDocument.from(user).also { it.createdAt = createdAt },
-              SetOptions.merge(),
-          )
-      )
-    }
+    val profile = users.document(user.uid)
+    val document = UserProfileDocument.from(user)
+    val write =
+        if (isCached(profile)) {
+          startWrite(rejections) { profile.set(document.toEditFields(), SetOptions.merge()) }
+        } else {
+          val createdAt =
+              withContext(Dispatchers.IO) {
+                Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
+              }
+          document.createdAt = createdAt
+          startWrite(rejections) { profile.set(document, SetOptions.merge()) }
+        }
+    write.getOrThrow()
   }
+
+  /** True when the phone's cache holds [profile]. Reads only the cache, so it never waits. */
+  private suspend fun isCached(profile: DocumentReference): Boolean =
+      withContext(Dispatchers.IO) {
+        try {
+          Tasks.await(profile.get(Source.CACHE)).exists()
+        } catch (notInCache: ExecutionException) {
+          false
+        }
+      }
 
   override suspend fun deleteUser(uid: String): Result<Unit> = firestoreResult {
     withContext(Dispatchers.IO) {
@@ -113,6 +139,20 @@ class UserRepositoryFirestore(
     var username: String = ""
     // When the account was created; null is written as the server time
     @ServerTimestamp var createdAt: Timestamp? = null
+
+    /** Every field but `createdAt`: merging these keeps the stored `createdAt`. */
+    fun toEditFields(): Map<String, Any?> =
+        mapOf(
+            "uid" to uid,
+            "name" to name,
+            "phone" to phone,
+            "email" to email,
+            "homeArea" to homeArea,
+            "homeLatitude" to homeLatitude,
+            "homeLongitude" to homeLongitude,
+            "alertRadiusKm" to alertRadiusKm,
+            "username" to username,
+        )
 
     fun toUserProfile() =
         UserProfile(

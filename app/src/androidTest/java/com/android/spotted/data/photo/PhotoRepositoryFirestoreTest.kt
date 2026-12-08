@@ -11,6 +11,11 @@ import android.net.Uri
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.isCached
+import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,6 +40,7 @@ class PhotoRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: PhotoRepositoryFirestore
   private lateinit var ownerId: String
+  private val rejections = RecordingWriteRejectionReporter()
   private val savedPhotoIds = mutableListOf<String>()
   private val localFiles = mutableListOf<File>()
 
@@ -43,7 +49,7 @@ class PhotoRepositoryFirestoreTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = PhotoRepositoryFirestore(context, firestore)
+      repository = PhotoRepositoryFirestore(context, firestore, rejections)
       ownerId = Tasks.await(auth.signInAnonymously()).user!!.uid
     }
   }
@@ -175,11 +181,34 @@ class PhotoRepositoryFirestoreTest {
   }
 
   @Test
-  fun uploadPetPhoto_forAnotherOwner_isRefusedByTheRules() = runTest {
-    val result =
-        repository.uploadPetPhoto("someone-else", newPhotoId(), jpeg(width = 50, height = 50))
+  fun uploadPetPhoto_forAnotherOwner_isRefusedByTheRules_andReportedOnce() = runTest {
+    val photoId = newPhotoId()
+    val result = repository.uploadPetPhoto("someone-else", photoId, jpeg(width = 50, height = 50))
 
-    assertTrue(result.isFailure)
+    assertTrue(result.isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    assertFalse(isCached(photoDocument(photoId)))
+  }
+
+  // #621: offline, a photo document is saved and deleted at once, instead of waiting for the server
+
+  @Test
+  fun addPetPhoto_andDeletePetPhoto_offline_returnAtOnce_andFollowTheCache() = runTest {
+    val petId = newPhotoId()
+    val image = jpeg(width = 64, height = 64)
+
+    firestore.whileOffline {
+      val url = returnsWithinASecond { repository.uploadPetPhoto(ownerId, petId, image) }
+      assertEquals("firestore://photos/$petId", url.getOrThrow())
+      assertTrue(isCached(photoDocument(petId)))
+
+      assertTrue(
+          returnsWithinASecond { repository.deletePetPhoto(ownerId, url.getOrThrow()) }.isSuccess
+      )
+      assertFalse(isCached(photoDocument(petId)))
+    }
+
+    rejections.assertNone(firestore)
   }
 
   @Test
@@ -253,6 +282,9 @@ class PhotoRepositoryFirestoreTest {
     }
     return Uri.fromFile(file).toString()
   }
+
+  private fun photoDocument(photoId: String) =
+      firestore.collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION).document(photoId)
 
   private suspend fun savedDocument(photoId: String): Map<String, Any> =
       withContext(Dispatchers.IO) {

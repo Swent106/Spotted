@@ -1,25 +1,28 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.moderation
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.moderation.BlockRepository
-import com.google.android.gms.tasks.Tasks
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.FirebaseFirestore
-import java.util.concurrent.ExecutionException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.withContext
 
 /**
  * [BlockRepository] storing one document per blocked user in `users/{uid}/blocks/{blockedUid}`, so
  * the Firestore rules can keep the list private to its owner.
+ *
+ * [block] and [unblock] return once the phone has the change (see [startWrite]): a refusal goes to
+ * [rejections].
  */
 class BlockRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : BlockRepository {
 
   private fun blocks(userId: String) =
@@ -47,30 +50,13 @@ class BlockRepositoryFirestore(
     if (userId == blockedUserId) {
       return Result.failure(IllegalArgumentException("A user can't block themselves"))
     }
-    return firestoreResult {
-      Tasks.await(
-          blocks(userId).document(blockedUserId).set(mapOf(BLOCKED_UID_FIELD to blockedUserId))
-      )
+    return startWrite(rejections) {
+      blocks(userId).document(blockedUserId).set(mapOf(BLOCKED_UID_FIELD to blockedUserId))
     }
   }
 
   override suspend fun unblock(userId: String, blockedUserId: String): Result<Unit> =
-      firestoreResult {
-        Tasks.await(blocks(userId).document(blockedUserId).delete())
-      }
-
-  /** Runs [block] on the IO dispatcher and returns its outcome as a [Result]; never throws. */
-  private suspend fun firestoreResult(block: () -> Any?): Result<Unit> =
-      try {
-        withContext(Dispatchers.IO) { block() }
-        Result.success(Unit)
-      } catch (exception: CancellationException) {
-        throw exception
-      } catch (exception: ExecutionException) {
-        Result.failure(exception.cause ?: exception)
-      } catch (exception: Exception) {
-        Result.failure(exception)
-      }
+      startWrite(rejections) { blocks(userId).document(blockedUserId).delete() }
 
   private companion object {
     const val USERS_COLLECTION = "users"

@@ -4,6 +4,11 @@ package com.android.spotted.data.moderation
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.UserReport
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -27,6 +32,7 @@ class ReportRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: ReportRepositoryFirestore
   private lateinit var me: String
+  private val rejections = RecordingWriteRejectionReporter()
   private val spammer = "spammer-${UUID.randomUUID()}"
 
   @Before
@@ -34,12 +40,17 @@ class ReportRepositoryFirestoreTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = ReportRepositoryFirestore(firestore)
+      repository = ReportRepositoryFirestore(firestore, rejections)
       me = Tasks.await(auth.signInAnonymously()).user!!.uid
     }
   }
 
-  @After fun signOut() = runTest { withContext(Dispatchers.IO) { auth.signOut() } }
+  @After
+  fun signOut() = runTest {
+    // Writes waiting when the user signs out would never be sent
+    firestore.awaitServerAnswers()
+    withContext(Dispatchers.IO) { auth.signOut() }
+  }
 
   private fun reportOf(
       reportedUserId: String = spammer,
@@ -73,7 +84,18 @@ class ReportRepositoryFirestoreTest {
     val report = reportOf()
     assertTrue(repository.report(report).isSuccess)
 
-    assertDenied(repository.report(report.copy(reason = ReportReason.SPAM)).exceptionOrNull())
+    // A second report would overwrite the first: the rules refuse it, later, to the reporter
+    assertTrue(repository.report(report.copy(reason = ReportReason.SPAM)).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+  }
+
+  @Test
+  fun report_offline_returnsAtOnce_andIsAcceptedOnReconnect() = runTest {
+    firestore.whileOffline {
+      assertTrue(returnsWithinASecond { repository.report(reportOf()) }.isSuccess)
+    }
+
+    rejections.assertNone(firestore)
   }
 
   @Test
@@ -87,7 +109,8 @@ class ReportRepositoryFirestoreTest {
   fun reportingInSomeoneElsesName_isDenied() = runTest {
     val report = reportOf(reporterId = "other-${UUID.randomUUID()}")
 
-    assertDenied(repository.report(report).exceptionOrNull())
+    assertTrue(repository.report(report).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
   }
 
   @Test

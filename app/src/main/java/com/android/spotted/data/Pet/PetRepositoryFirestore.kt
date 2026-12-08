@@ -2,6 +2,8 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.data.Pet
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
 import com.android.spotted.model.Pet.Microchipped
@@ -12,6 +14,7 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -23,10 +26,14 @@ import kotlinx.coroutines.withContext
  * Pets stored in Firestore. [photoRepository] has no default: it must be the backend the app saves
  * pet photos with, or [deletePet] would look for the photos in the wrong place and leave them
  * behind.
+ *
+ * [addPet] and [updatePet] don't wait for the server (see [startWrite]): they return once the phone
+ * has the change, and a refusal goes to [rejections].
  */
 class PetRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val photoRepository: PhotoRepository,
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : PetRepository {
   private val pets = firestore.collection(PETS_COLLECTION)
 
@@ -34,19 +41,11 @@ class PetRepositoryFirestore(
     return pets.document().id
   }
 
-  override suspend fun addPet(pet: Pet): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      Tasks.await(pets.document(pet.id).set(PetDocument.from(pet)))
-      Unit
-    }
-  }
+  override suspend fun addPet(pet: Pet): Result<Unit> =
+      startWrite(rejections) { pets.document(pet.id).set(PetDocument.from(pet)) }
 
-  override suspend fun updatePet(pet: Pet): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      Tasks.await(pets.document(pet.id).update(PetDocument.from(pet).toUpdateMap()))
-      Unit
-    }
-  }
+  override suspend fun updatePet(pet: Pet): Result<Unit> =
+      startWrite(rejections) { pets.document(pet.id).update(PetDocument.from(pet).toUpdateMap()) }
 
   override suspend fun getPet(id: String): Result<Pet> = firestoreResult {
     withContext(Dispatchers.IO) {

@@ -12,6 +12,12 @@ import com.android.spotted.model.sighting.CollarStatus
 import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.cached
+import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -51,19 +57,22 @@ class SightingRepositoryFirestoreTest {
   private lateinit var repository: SightingRepositoryFirestore
   private val insertedSightingIds = mutableListOf<String>()
   private val insertedAlertIds = mutableListOf<String>()
+  private val rejections = RecordingWriteRejectionReporter()
 
   @Before
   fun setUp() = runTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = SightingRepositoryFirestore(firestore)
+      repository = SightingRepositoryFirestore(firestore, rejections)
       Tasks.await(auth.signInAnonymously())
     }
   }
 
   @After
   fun cleanUp() = runTest {
+    // Saves don't wait for the server: let it answer, so nothing arrives after the cleanup
+    firestore.awaitServerAnswers()
     withContext(Dispatchers.IO) {
       // Reviewed sightings and other users' alerts cannot be deleted by the test user, so
       // everything is deleted as the admin
@@ -136,12 +145,52 @@ class SightingRepositoryFirestoreTest {
   }
 
   @Test
-  fun reportSighting_forAnotherReporter_returnsFailure() = runTest {
+  fun reportSighting_forAnotherReporter_reportsOneRejection() = runTest {
     val sighting = sighting(id = repository.getNewId(), reporterId = "someone-else")
     // The write is denied, so there is nothing to clean up (deleting it would be denied too)
     insertedSightingIds -= sighting.id
 
-    assertTrue(repository.reportSighting(sighting).isFailure)
+    assertTrue(repository.reportSighting(sighting).isSuccess)
+
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+  }
+
+  // #621: offline, a save returns as soon as the phone has it, instead of waiting for the server
+
+  @Test
+  fun reportSighting_offline_returnsAtOnce_isReadFromTheCache_andIsAcceptedOnReconnect() = runTest {
+    val sighting = sighting(id = repository.getNewId(), alertId = null)
+
+    firestore.whileOffline {
+      assertTrue(returnsWithinASecond { repository.reportSighting(sighting) }.isSuccess)
+      assertEquals(currentUserId(), cached(sightingDocument(sighting.id)).getString("reporterId"))
+    }
+
+    rejections.assertNone(firestore)
+  }
+
+  @Test
+  fun setSightingStatus_offline_returnsAtOnce_andIsAcceptedOnReconnect() = runTest {
+    val alertId = seedAlertBypassingRules(ownerId = currentUserId())
+    val sighting =
+        sighting(id = repository.getNewId(), reporterId = OTHER_REPORTER, alertId = alertId)
+    seedBypassingRules(sighting)
+    // Loaded on the phone, as the alert owner's screen does
+    repository.getSightingsForAlert(alertId).getOrThrow()
+
+    firestore.whileOffline {
+      val result = returnsWithinASecond {
+        repository.setSightingStatus(sighting.id, SightingStatus.DISMISSED)
+      }
+      assertTrue(result.isSuccess)
+      assertEquals("DISMISSED", cached(sightingDocument(sighting.id)).getString("status"))
+    }
+
+    rejections.assertNone(firestore)
+    assertEquals(
+        SightingStatus.DISMISSED,
+        repository.getSightingsForAlert(alertId).getOrThrow().single().status,
+    )
   }
 
   @Test
@@ -414,8 +463,9 @@ class SightingRepositoryFirestoreTest {
             .copy(status = SightingStatus.CONFIRMED)
     seedBypassingRules(confirmed)
 
-    assertTrue(repository.reportSighting(confirmed.copy(seenAtMillis = 5_000L)).isFailure)
+    assertTrue(repository.reportSighting(confirmed.copy(seenAtMillis = 5_000L)).isSuccess)
 
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
     assertEquals(listOf(confirmed), repository.getSightingsForAlert(alertId).getOrThrow())
   }
 
@@ -436,18 +486,26 @@ class SightingRepositoryFirestoreTest {
   }
 
   @Test
-  fun setSightingStatus_returnsFailureWhenNotAllowed() = runTest {
+  fun setSightingStatus_whenNotAllowed_reportsOneRejectionEach() = runTest {
     val someoneElsesAlert = seedAlertBypassingRules(ownerId = "someone-else")
     val notMyAlert = sighting(id = repository.getNewId(), alertId = someoneElsesAlert)
     val noAlert = sighting(id = repository.getNewId(), alertId = null)
     repository.reportSighting(notMyAlert).getOrThrow()
     repository.reportSighting(noAlert).getOrThrow()
 
-    assertTrue(repository.setSightingStatus(notMyAlert.id, SightingStatus.DISMISSED).isFailure)
-    assertTrue(repository.setSightingStatus(noAlert.id, SightingStatus.DISMISSED).isFailure)
+    firestore.awaitServerAnswers()
+
+    assertTrue(repository.setSightingStatus(notMyAlert.id, SightingStatus.DISMISSED).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.reported.clear()
+    assertTrue(repository.setSightingStatus(noAlert.id, SightingStatus.DISMISSED).isSuccess)
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.reported.clear()
     assertTrue(
-        repository.setSightingStatus(repository.getNewId(), SightingStatus.DISMISSED).isFailure
+        repository.setSightingStatus(repository.getNewId(), SightingStatus.DISMISSED).isSuccess
     )
+    // A missing sighting: the rules refuse it before Firestore can say NOT_FOUND
+    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
     assertEquals(
         SightingStatus.PENDING,
         repository.getSightingsForAlert(someoneElsesAlert).getOrThrow().single().status,
@@ -468,6 +526,8 @@ class SightingRepositoryFirestoreTest {
     assertTrue(error is IllegalArgumentException)
     assertEquals(listOf(sighting), repository.getSightingsForAlert(alertId).getOrThrow())
   }
+
+  private fun sightingDocument(id: String) = firestore.collection("sightings").document(id)
 
   private fun currentUserId(): String =
       requireNotNull(auth.currentUser) { "Test user was not authenticated" }.uid
