@@ -169,7 +169,8 @@ class AlertRepositoryFirestoreInstrumentedTest {
             status = AlertStatus.OPEN,
             petName = "Luna",
             petSpecies = Species.CAT,
-            petPhotoUrl = "https://example.com/luna.jpg",
+            petPhotoUrls =
+                listOf("https://example.com/luna-1.jpg", "https://example.com/luna-2.jpg"),
             petAllergies = listOf("chicken"),
             petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
         )

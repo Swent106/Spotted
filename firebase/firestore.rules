@@ -12,7 +12,7 @@ service cloud.firestore {
     // (see validNotificationPrefs).
     // phone and homeArea may be empty; all fields have size limits below.
     // The document ID and uid field identify the authenticated profile owner.
-    // pets/{petId}: ownerId, name, species, breed, photoUrl, allergies,
+    // pets/{petId}: ownerId, name, species, breed, photoUrls, allergies,
     // behaviors, and note; optional birthYear, breedId, sex, neutered, size,
     // lifestyle and microchipped, checked by validPet when present, as are the
     // name, note and allergies limits.
@@ -26,6 +26,29 @@ service cloud.firestore {
     // model/vote/VoteRules.kt. VoteRulesTest fails if the two differ.
     function voteThreshold() {
       return 2.0;
+    }
+
+    // Most photos a pet can have (#545): Pet.MAX_PHOTOS in model/Pet/Pet.kt. PetPhotosTest fails if
+    // the two differ. To raise it, also check the new positions in validPhotoUrls.
+    function maxPetPhotos() {
+      return 5;
+    }
+
+    // Rules have no loops: each position is checked on its own
+    function validPhotoUrlAt(urls, i) {
+      return urls.size() <= i
+          || (urls[i] is string && urls[i].size() > 0 && urls[i].size() <= 2048);
+    }
+
+    // Photos of a pet, also copied into its alerts
+    function validPhotoUrls(urls) {
+      return urls is list
+          && urls.size() <= maxPetPhotos()
+          && validPhotoUrlAt(urls, 0)
+          && validPhotoUrlAt(urls, 1)
+          && validPhotoUrlAt(urls, 2)
+          && validPhotoUrlAt(urls, 3)
+          && validPhotoUrlAt(urls, 4);
     }
 
     // Limits of a pet (#533), also checked on the alert that copies them:
@@ -203,7 +226,8 @@ service cloud.firestore {
           && (!('size' in d) || d.size in ['SMALL', 'MEDIUM', 'LARGE', 'UNKNOWN'])
           && (!('lifestyle' in d) || d.lifestyle in [
                 'INDOOR_ONLY', 'INDOOR_AND_OUTDOOR', 'OUTDOOR_ONLY', 'UNKNOWN'])
-          && (!('microchipped' in d) || d.microchipped in ['YES', 'NO', 'UNKNOWN']);
+          && (!('microchipped' in d) || d.microchipped in ['YES', 'NO', 'UNKNOWN'])
+          && (!('photoUrls' in d) || validPhotoUrls(d.photoUrls));
       }
 
       allow create: if request.auth != null
@@ -259,7 +283,8 @@ service cloud.firestore {
                 'petName', 'petSpecies', 'petAllergies', 'petBehaviors'])
           && d.keys().hasOnly([
                 'id', 'petId', 'ownerId', 'lastKnownLocation', 'lostAtMillis', 'closedAtMillis',
-                'status', 'petName', 'petSpecies', 'petPhotoUrl', 'petAllergies', 'petBehaviors',
+                'status', 'petName', 'petSpecies', 'petPhotoUrl', 'petPhotoUrls', 'petAllergies',
+                'petBehaviors',
                 'lastSeenAtMillis', 'lossCause', 'lossEnvironment', 'petBirthYear', 'petSex',
                 'petSize', 'lostLocation', 'found'])
           && d.id == alertId
@@ -278,6 +303,9 @@ service cloud.firestore {
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
           && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
           && d.petSpecies is string && d.petSpecies.size() <= 50
+          && (!('petPhotoUrls' in d) || validPhotoUrls(d.petPhotoUrls))
+          // Single photo of the alerts published before #545: still accepted, or they couldn't be
+          // closed
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
           && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()

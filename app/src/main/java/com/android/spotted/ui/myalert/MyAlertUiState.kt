@@ -22,6 +22,9 @@ import com.android.spotted.model.trust.TrustLevel
  * @property placeName Where the pet was last seen, e.g. "Ouchy, Lausanne"; null while unknown.
  * @property hiddenVoteCounts How many users flagged each hidden sighting as false, by sighting ID;
  *   absent while unknown or when the read fails.
+ * @property streetNames The street of each sighting, e.g. "Rue de Veyrier", by sighting ID; absent
+ *   while unknown or when the geocoder has none.
+ * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
  *   optional thank-found-steps dialog is shown.
  *
@@ -44,6 +47,8 @@ data class MyAlertUiState(
     /** True while [MyAlertViewModel.markFound] is closing the alert. */
     val isClosing: Boolean = false,
     val hiddenVoteCounts: Map<String, Int> = emptyMap(),
+    val streetNames: Map<String, String> = emptyMap(),
+    val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
 ) {

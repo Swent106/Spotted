@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -406,7 +407,13 @@ private fun HomeList(
   }
 }
 
-/** "Hey Rayen", settings and notifications. */
+/**
+ * The first word of [userName], the full profile name (e.g. "Rayen ELAFRIT"), or an empty string
+ * while there is no name.
+ */
+internal fun firstName(userName: String): String = userName.trim().split(Regex("\\s+")).first()
+
+/** "Hey Rayen" (just "Hey" while there is no name), settings and notifications. */
 @Composable
 private fun Header(
     userName: String,
@@ -415,6 +422,7 @@ private fun Header(
     onSettingsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
 ) {
+  val firstName = firstName(userName)
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
     // Avatar: the profile photo, or the default one while there is none
     PetPhoto(
@@ -427,7 +435,8 @@ private fun Header(
     )
     Spacer(Modifier.width(9.dp))
     Text(
-        if (userName.isBlank()) "Hey" else "Hey $userName",
+        if (firstName.isEmpty()) stringResource(R.string.home_greeting)
+        else stringResource(R.string.home_greeting_name, firstName),
         style = jakarta(19, 24f, FontWeight.SemiBold, SpottedTheme.colors.ink),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -905,14 +914,14 @@ private val previewState =
                         ownerId = "me",
                         name = "Pixel",
                         species = Species.CAT,
-                        photoUrl = "preview://milo",
+                        photoUrls = listOf("preview://milo"),
                     ),
                     Pet(
                         id = "luna",
                         ownerId = "me",
                         name = "Luna",
                         species = Species.DOG,
-                        photoUrl = "preview://luna",
+                        photoUrls = listOf("preview://luna"),
                     ),
                 )
             ),
@@ -927,7 +936,7 @@ private val previewState =
                     lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                     petName = "Pixel",
                     petSpecies = Species.CAT,
-                    petPhotoUrl = "preview://milo",
+                    petPhotoUrls = listOf("preview://milo"),
                 )
             ),
         carouselAlerts =
@@ -941,7 +950,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 2 * HOUR,
                         petName = "Milo",
                         petSpecies = Species.CAT,
-                        petPhotoUrl = "preview://milo",
+                        petPhotoUrls = listOf("preview://milo"),
                     ),
                     Alert(
                         id = "nala",
@@ -951,7 +960,7 @@ private val previewState =
                         lostAtMillis = PREVIEW_NOW - 30 * HOUR,
                         petName = "Nala",
                         petSpecies = Species.DOG,
-                        petPhotoUrl = "preview://nala",
+                        petPhotoUrls = listOf("preview://nala"),
                     ),
                 )
             ),
