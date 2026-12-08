@@ -268,6 +268,7 @@ class MyAlertContentTest {
         MyAlertUiState(
             isLoading = false,
             alert = MILO_ALERT,
+            sightings = listOf(CONFIRMED),
             isClosed = true,
             showFoundNextSteps = true,
         ),
@@ -294,6 +295,44 @@ class MyAlertContentTest {
   }
 
   @Test
+  fun foundNextSteps_replacesTheWholeScreen_andCountsTheHelpers() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING, DISMISSED, CONFIRMED),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.SCREEN).assertDoesNotExist()
+    node(MyAlertScreenTestTags.MAP).assertDoesNotExist()
+    node(MyAlertScreenTestTags.FOUND_MESSAGE)
+        .assertTextEquals(
+            "1 neighbour helped you find them. " +
+                "Two short steps help the next owner, and both are optional."
+        )
+  }
+
+  @Test
+  fun foundNextSteps_noConfirmedSighting_hasNobodyToThank() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertDoesNotExist()
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).assertIsDisplayed()
+  }
+
+  @Test
   fun foundNextSteps_longPetName_keepsTheFullNameVisible() {
     val longName = "M".repeat(com.android.spotted.model.Pet.Pet.MAX_NAME_LENGTH)
     setContent(
@@ -305,9 +344,7 @@ class MyAlertContentTest {
         )
     )
 
-    composeTestRule
-        .onNodeWithText("$longName is home! \uD83C\uDF89", useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("$longName is home!", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule
         .onNodeWithText("How was $longName found?", useUnmergedTree = true)
         .assertIsDisplayed()

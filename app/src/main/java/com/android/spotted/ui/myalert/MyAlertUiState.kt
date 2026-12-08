@@ -7,6 +7,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.thanks.helperIdsOf
 import com.android.spotted.model.trust.TrustLevel
 
 /**
@@ -26,7 +27,7 @@ import com.android.spotted.model.trust.TrustLevel
  *   while unknown or when the geocoder has none.
  * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
- *   optional thank-found-steps dialog is shown.
+ *   full-screen "pet is home" celebration with its optional next steps is shown.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -59,6 +60,13 @@ data class MyAlertUiState(
   /** Sightings in "Latest sightings": all of them but the hidden ones, which have their section. */
   val latestSightings: List<Sighting>
     get() = sightings.filter { it.status != SightingStatus.VOTED_FALSE }
+
+  /**
+   * How many people helped find the pet: the reporters of the sightings the owner confirmed, the
+   * owner excluded. The same people the thanks step lists.
+   */
+  val helperCount: Int
+    get() = alert?.let { helperIdsOf(sightings, it.ownerId).size } ?: 0
 
   /**
    * The owner can say the pet is home: the alert is open and not being closed. Only the owner gets
