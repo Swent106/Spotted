@@ -239,7 +239,7 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
     waitFor(
-        MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG,
+        MyAlertScreenTestTags.FOUND_SCREEN,
         "The found-next-steps dialog should appear after confirmation",
     )
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()

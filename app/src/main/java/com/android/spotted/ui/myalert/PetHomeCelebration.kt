@@ -92,7 +92,7 @@ fun PetHomeCelebrationContent(
           .fillMaxSize()
           .background(colors.screenBackground)
           .padding(horizontal = 20.dp, vertical = 24.dp)
-          .testTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG)
+          .testTag(MyAlertScreenTestTags.FOUND_SCREEN)
   ) {
     // The text scrolls if a long name needs it; the actions below always stay on screen
     Column(

@@ -65,16 +65,13 @@ class PetHomeCelebrationContentTest {
   fun showsEveryPartOfTheFigma() {
     setContent()
 
-    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_SCREEN).assertIsDisplayed()
     node(MyAlertScreenTestTags.FOUND_CONFETTI).assertIsDisplayed()
     node(MyAlertScreenTestTags.FOUND_PHOTO).assertIsDisplayed()
     node(MyAlertScreenTestTags.FOUND_CHIP).assertTextEquals("Home safe · alert closed")
     node(MyAlertScreenTestTags.FOUND_TITLE).assertTextEquals("Milo is home!")
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(
-            "3 neighbours helped you find him. " +
-                "Two short steps help the next owner, and both are optional."
-        )
+        .assertTextEquals(petHomeMessage(helperCount = 3, sex = Sex.MALE))
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertIsDisplayed()
     composeTestRule
         .onNodeWithText("How was Milo found?", useUnmergedTree = true)
@@ -128,7 +125,7 @@ class PetHomeCelebrationContentTest {
 
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertDoesNotExist()
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals("One short step helps the next owner, and it's optional.")
+        .assertTextEquals(petHomeMessage(helperCount = 0, sex = Sex.MALE))
 
     node(MyAlertScreenTestTags.FOUND_HOW_FOUND).performClick()
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
@@ -141,10 +138,7 @@ class PetHomeCelebrationContentTest {
 
     node(MyAlertScreenTestTags.FOUND_TITLE).assertTextEquals("Luna is home!")
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(
-            "1 neighbour helped you find her. " +
-                "Two short steps help the next owner, and both are optional."
-        )
+        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.FEMALE))
   }
 
   @Test

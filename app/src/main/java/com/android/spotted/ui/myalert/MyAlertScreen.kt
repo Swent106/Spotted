@@ -114,8 +114,8 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
-  /** The full-screen "pet is home" celebration; the tag predates it, when it was a dialog. */
-  const val FOUND_NEXT_STEPS_DIALOG = "myAlertFoundNextStepsDialog"
+  /** The full-screen "pet is home" celebration. */
+  const val FOUND_SCREEN = "myAlertFoundScreen"
   const val FOUND_CONFETTI = "myAlertFoundConfetti"
   const val FOUND_PHOTO = "myAlertFoundPhoto"
   const val FOUND_CHIP = "myAlertFoundChip"

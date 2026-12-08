@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.AnimalActivity
@@ -277,7 +278,7 @@ class MyAlertContentTest {
         onSkipFoundNextSteps = { skipTaps++ },
     )
 
-    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_SCREEN).assertIsDisplayed()
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).performClick()
     assertEquals(1, thankTaps)
     assertEquals(0, howFoundTaps)
@@ -300,20 +301,23 @@ class MyAlertContentTest {
         MyAlertUiState(
             isLoading = false,
             alert = MILO_ALERT,
-            sightings = listOf(PENDING, DISMISSED, CONFIRMED),
+            // Three different reporters: only the one whose sighting is confirmed helped
+            sightings =
+                listOf(
+                    PENDING.copy(reporterId = "ben"),
+                    DISMISSED.copy(reporterId = "carla"),
+                    CONFIRMED,
+                ),
             isClosed = true,
             showFoundNextSteps = true,
         )
     )
 
-    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_SCREEN).assertIsDisplayed()
     node(MyAlertScreenTestTags.SCREEN).assertDoesNotExist()
     node(MyAlertScreenTestTags.MAP).assertDoesNotExist()
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(
-            "1 neighbour helped you find them. " +
-                "Two short steps help the next owner, and both are optional."
-        )
+        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.UNKNOWN))
   }
 
   @Test
