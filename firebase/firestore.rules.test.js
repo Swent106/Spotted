@@ -1292,6 +1292,18 @@ describe("Firestore alert access rules", () => {
     }
   });
 
+  it("found: durationMillis accepts zero and positive integers", async () => {
+    for (const durationMillis of [0, 3_600_000]) {
+      await assertSucceeds(closeWith(found({ durationMillis })));
+    }
+  });
+
+  it("found: negative, fractional or string durationMillis values are denied", async () => {
+    for (const durationMillis of [-1, 1.5, "1h"]) {
+      await assertFails(closeWith(found({ durationMillis })));
+    }
+  });
+
   it("found: unknown values, a bad place or an impossible distance are denied", async () => {
     for (const overrides of [
       { how: "BY_MAGIC" },

@@ -3,8 +3,8 @@ package com.android.spotted.model.alert
 
 import com.android.spotted.model.Location
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FoundRulesTest {
@@ -15,8 +15,8 @@ class FoundRulesTest {
 
     val distance = foundDistanceKm(lost, found)
 
-    assertTrue(distance != null)
-    assertEquals(1.72, distance!!, 0.2)
+    assertNotNull(distance)
+    assertEquals(1.903, distance!!, 0.01)
   }
 
   @Test

@@ -57,7 +57,7 @@ class FoundFormViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(Location(46.01, 6.02), state.foundLocation)
         assertEquals(2 * HOUR, state.durationMillis)
-        assertTrue(state.distanceKm != null)
+        assertEquals(1.903, state.distanceKm!!, 0.01)
       }
 
   @Test
@@ -65,12 +65,21 @@ class FoundFormViewModelTest {
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
         alerts.publishAlert(alert())
-        val viewModel = viewModel()
+        var clock = NOW
+        val viewModel =
+            FoundFormViewModel(
+                alertId = ALERT_ID,
+                alertRepository = alerts,
+                authRepository = auth,
+                now = { clock },
+            )
         advanceUntilIdle()
 
         viewModel.setHow(FoundHow.APP_SIGHTING)
         viewModel.setCondition(FoundCondition.FINE)
+        clock += HOUR
         viewModel.submit()
+        clock += HOUR
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -78,8 +87,9 @@ class FoundFormViewModelTest {
         val closed = alerts.getAlertById(ALERT_ID).getOrThrow()
         assertEquals(FoundHow.APP_SIGHTING, closed?.found?.how)
         assertEquals(FoundCondition.FINE, closed?.found?.condition)
-        assertEquals(2 * HOUR, closed?.found?.durationMillis)
-        assertEquals(state.distanceKm, closed?.found?.distanceKm)
+        assertEquals(3 * HOUR, closed?.found?.durationMillis)
+        assertEquals(closed?.found?.durationMillis, state.durationMillis)
+        assertEquals(1.903, closed?.found?.distanceKm!!, 0.01)
       }
 
   @Test
@@ -156,7 +166,14 @@ class FoundFormViewModelTest {
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
         alerts.publishAlert(alert().copy(status = AlertStatus.CLOSED, closedAtMillis = NOW - HOUR))
-        val viewModel = viewModel()
+        val gated = GatedCloseRepository(alerts)
+        val viewModel =
+            FoundFormViewModel(
+                alertId = ALERT_ID,
+                alertRepository = gated,
+                authRepository = auth,
+                now = { NOW },
+            )
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isClosed)
@@ -165,6 +182,19 @@ class FoundFormViewModelTest {
         viewModel.submit()
         viewModel.skip()
         advanceUntilIdle()
+        assertEquals(0, gated.closeCalls)
+      }
+
+  @Test
+  fun load_signedOut_showsNotOwner() =
+      runTest(dispatcher) {
+        alerts.publishAlert(alert())
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(FoundFormViewModel.NOT_OWNER, viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.canSubmit)
+        assertFalse(viewModel.uiState.value.canSkip)
       }
 
   @Test
@@ -179,8 +209,7 @@ class FoundFormViewModelTest {
         viewModel.setLocation(location)
 
         assertEquals(location, viewModel.uiState.value.foundLocation)
-        assertTrue(viewModel.uiState.value.distanceKm != null)
-        assertTrue(viewModel.uiState.value.distanceKm!! > 0.0)
+        assertEquals(135.0, viewModel.uiState.value.distanceKm!!, 0.1)
       }
 
   @Test
@@ -288,7 +317,7 @@ class FoundFormViewModelTest {
           now = { NOW },
       )
 
-  private fun alert(ownerId: String = OWNER_ID): Alert =
+  private fun alert(ownerId: String = auth.currentUser.value?.uid ?: ""): Alert =
       Alert(
           id = ALERT_ID,
           petId = "pet-1",
@@ -303,7 +332,6 @@ class FoundFormViewModelTest {
 
   private companion object {
     const val ALERT_ID = "alert-1"
-    const val OWNER_ID = "fake_uid_from_token"
     const val HOUR = 3_600_000L
     const val NOW = 10 * HOUR
   }

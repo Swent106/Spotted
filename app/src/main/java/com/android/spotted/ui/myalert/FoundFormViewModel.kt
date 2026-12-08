@@ -131,7 +131,7 @@ class FoundFormViewModel(
                   it.copy(
                       isSubmitting = false,
                       isClosed = true,
-                      durationMillis = lostDurationMillis(alert.lostAtMillis, now()),
+                      durationMillis = found.durationMillis,
                   )
                 }
               },
