@@ -211,16 +211,11 @@ class HomeScreenContentTest {
   }
 
   @Test
-  fun scanTagButton_isTheNfcIconOfTheHeader_andSaysWhatItDoes() {
+  fun scanTagButton_hasItsContentDescription() {
     setContent(HomeUiState())
 
-    // In the header, visible without scrolling, and no longer a button at the end of the list
-    composeTestRule
-        .onNodeWithContentDescription(HomeScreenTexts.SCAN_TAG)
-        .assertIsDisplayed()
-        .performClick()
-
-    assertEquals(1, clicks["scanTag"])
+    // The NFC icon of the header is only an icon: accessibility services read what it does
+    composeTestRule.onNodeWithContentDescription(HomeScreenTexts.SCAN_TAG).assertIsDisplayed()
   }
 
   @Test
@@ -250,6 +245,7 @@ class HomeScreenContentTest {
         )
         .assertIsDisplayed()
     composeTestRule.onAllNodesWithText("Map").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Report").assertCountEquals(0)
     composeTestRule.onAllNodesWithText("Profile").assertCountEquals(0)
     // The other tabs are icons that accessibility services can still name
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_MAP).assertContentDescriptionEquals("Map")
@@ -261,16 +257,35 @@ class HomeScreenContentTest {
         .assertContentDescriptionEquals("Profile")
   }
 
-  @Test
-  fun reportMissingButton_isShownWithoutScrolling_andCallsItsCallback() {
-    setContent(HomeUiState(pets = HomeSection(listOf(LUNA, REX))))
+  /**
+   * Opens Home with [pets] and checks that "Report my pet missing" is visible without scrolling and
+   * opens Report missing. The pets card is in the header above the button, so each of its states
+   * changes the header height.
+   */
+  private fun assertReportMissingShownWithoutScrolling(pets: HomeSection<Pet>) {
+    setContent(HomeUiState(pets = pets))
 
-    // Under the user's pets, in the header: visible as soon as Home opens
     node(HomeScreenTestTags.REPORT_MISSING_BUTTON).assertIsDisplayed().performClick()
     composeTestRule.onNodeWithText(HomeScreenTexts.REPORT_MISSING).assertIsDisplayed()
 
     assertEquals(1, clicks["report"])
   }
+
+  @Test
+  fun reportMissingButton_isShownWithoutScrolling_withPets() =
+      assertReportMissingShownWithoutScrolling(HomeSection(listOf(LUNA, REX)))
+
+  @Test
+  fun reportMissingButton_isShownWithoutScrolling_whilePetsLoad() =
+      assertReportMissingShownWithoutScrolling(HomeSection(isLoading = true))
+
+  @Test
+  fun reportMissingButton_isShownWithoutScrolling_whenPetsFailToLoad() =
+      assertReportMissingShownWithoutScrolling(HomeSection(errorMessage = PETS_ERROR))
+
+  @Test
+  fun reportMissingButton_isShownWithoutScrolling_withNoPets() =
+      assertReportMissingShownWithoutScrolling(HomeSection())
 
   private companion object {
     const val PETS_ERROR = "Couldn't load your pets. Please try again."

@@ -155,7 +155,7 @@ object HomeScreenTexts {
   const val ADD_PET = "Add a pet"
   const val REPORT_MISSING = "Report my pet missing"
   /** Read by accessibility services for the NFC button of the header. */
-  const val SCAN_TAG = "Scan a pet's tag"
+  const val SCAN_TAG = "Scan a pet’s tag"
 }
 
 /**
