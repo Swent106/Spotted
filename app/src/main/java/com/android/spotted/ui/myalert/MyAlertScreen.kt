@@ -155,9 +155,22 @@ data class SightingMarker(
  * home"), since there is nothing left to review.
  */
 @Composable
-fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
+fun MyAlertScreen(
+    viewModel: MyAlertViewModel,
+    onBack: () -> Unit,
+    onMarkFound: () -> Unit = viewModel::markFound,
+    reloadAfterFound: Boolean = false,
+    /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
+    onReloadAfterFoundHandled: () -> Unit = {},
+) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
+  LaunchedEffect(reloadAfterFound) {
+    if (reloadAfterFound) {
+      viewModel.reloadAfterFound()
+      onReloadAfterFoundHandled()
+    }
+  }
   LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
     if (state.isClosed && !state.showFoundNextSteps) onBack()
   }
@@ -167,7 +180,7 @@ fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
-      onMarkFound = viewModel::markFound,
+      onMarkFound = onMarkFound,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
