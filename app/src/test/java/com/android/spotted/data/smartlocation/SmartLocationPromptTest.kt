@@ -39,7 +39,7 @@ class SmartLocationPromptTest {
           lostAtMillis = now - 26 * hour,
           petName = "Luna",
           petSpecies = Species.CAT,
-          petPhotoUrl = "https://photos.example/luna.jpg",
+          petPhotoUrls = listOf("https://photos.example/luna.jpg"),
           petAllergies = listOf("chicken"),
           petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS, Behavior.STRESSED_IN_CROWDS),
           lossCause = LossCause.SCARED_BY_NOISE,
