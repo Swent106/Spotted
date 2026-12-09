@@ -909,8 +909,6 @@ private const val BADGE_DP = 20f
 private const val BADGE_LEFT_DP = 28f
 private const val BADGE_ABOVE_DP = 14f
 private const val LIKELY_PIN_DP = 40f
-
-/** 15 % of 255: the likely area is a light tint under the pins. */
 /** How far the sheet slides over the bottom of the map. */
 private val SHEET_OVERLAP = 24.dp
 private const val DISMISSED_ALPHA = 0.45f
