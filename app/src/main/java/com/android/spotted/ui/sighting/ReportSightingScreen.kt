@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -103,10 +102,6 @@ fun ReportSightingContent(
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .verticalScroll(rememberScrollState())
               .testTag(ReportSightingScreenTestTags.SCREEN)
   ) {

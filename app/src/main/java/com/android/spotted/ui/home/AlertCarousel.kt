@@ -107,7 +107,7 @@ internal fun AlertTitle(alert: Alert, lostText: String) {
         alert.petSpecies.name.lowercase().replaceFirstChar { it.uppercase() },
         style = jakarta(14, 18f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
     )
-    Text(lostText, style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.lostRed))
+    Text(lostText, style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error))
   }
 }
 
