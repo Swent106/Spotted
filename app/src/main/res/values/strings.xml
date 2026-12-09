@@ -11,7 +11,7 @@
     <string name="alert_detail_photo">Photo of %1$s</string>
     <string name="alert_detail_photo_position">Photo of %1$s, %2$d of %3$d</string>
     <string name="add_pets_screen_title">Add your pet</string>
-    <string name="add_pets_onboarding_step">Step 2 of 2 · you can edit it later</string>
+    <string name="add_pets_subtitle">Step 1 of 2 · you can edit it later</string>
     <string name="add_pets_skip">Skip</string>
     <string name="add_pets_name_section">NAME</string>
     <string name="add_pets_name_placeholder">Your pet\'s name</string>
@@ -54,7 +54,7 @@
     <string name="add_pets_details_title_dog">About your dog</string>
     <string name="add_pets_details_title_cat">About your cat</string>
     <string name="add_pets_details_title_other">About your pet</string>
-    <string name="add_pets_details_subtitle">All optional · helps finders recognise your pet</string>
+    <string name="add_pets_details_subtitle">Step 2 of 2 · all optional, helps finders</string>
     <string name="add_pets_save_pet">Save pet</string>
 
     <!-- Optional pet details, on Add pet (second page) and Edit pet (Figma 03c and 21e) -->
@@ -80,7 +80,7 @@
     <string name="add_pets_missing_name">Add your pet\'s name to save it</string>
     <string name="add_pets_missing_species">Choose an animal to save %1$s</string>
     <string name="add_pets_save_and_continue">Save &amp; continue</string>
-    <string name="add_pets_add_another">Add another pet</string>
+    <string name="add_pets_add_another">Save and add another pet</string>
     <string name="add_pets_not_signed_in">You need to be signed in to add a pet</string>
     <string name="add_pets_photo_upload_error">Not all photos could be uploaded: the pet was saved without the missing ones</string>
     <string name="add_pets_save_error">Unable to save the pet</string>
@@ -147,8 +147,7 @@
     <string name="profile_photo_description">Profile photo</string>
     <string name="profile_photo_change_optional">Change photo (optional)</string>
     <string name="cancel">Cancel</string>
-    <string name="sighting_photo_add">Add Photo</string>
-    <string name="sighting_photo_retake">Retake</string>
+    <string name="sighting_photo_gallery">Gallery</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
     <string name="sighting_no_missing_pet_matches_nearby">No missing pet matches nearby</string>

@@ -37,15 +37,25 @@ Spotted turns the people around you into a search network. The owner posts an al
 
 ## Status
 
-| Feature | Status                             |
-|---|------------------------------------|
-| Google sign-in and onboarding (profile, pets) | ✅ Done                             |
-| Home: your pets and lost pets near you | ✅ Done                             |
-| Report your pet missing | ✅ Done                             |
-| Report a sighting | ✅ Done                             |
-| Sightings map and likely area | ✅ Done                             |
-| Push notifications | 📋 Planned (needs Cloud Functions) |
-| Badges | ✅ Done                             |
+| Feature | Status |
+|---|---|
+| Google sign-in and onboarding (profile, home area, pets) | ✅ Done |
+| Pets with several photos, edit and delete | ✅ Done |
+| Home: your pets and lost pets near you; Map tab | ✅ Done |
+| Report your pet missing, share the alert as a link | ✅ Done |
+| Report a sighting: GPS, compass direction, photo checked by ML Kit | ✅ Done |
+| My alert: sightings on a map, confirm or dismiss, likely area | ✅ Done |
+| "Pet is home" screen, close the alert | ✅ Done |
+| Trust score and votes on false sightings | ✅ Done |
+| NFC tags: link a tag, scan it to see the pet and reach its owner | ✅ Done |
+| Offline: cached alerts, sightings sent once back online, offline banner | ✅ Done |
+| Notifications in the app and on the phone while the app runs, with preferences | ✅ Done |
+| Settings: theme, notifications, sign out, delete account | ✅ Done |
+| Thank your helpers, "How was it found?" | 🚧 In progress |
+| Block and report users (screens) | 🚧 In progress |
+| Smart location estimate (Gemini) | 🚧 In progress |
+| Badges on the helper profile | 🚧 Shown, not counted yet |
+| Push notifications with the app closed | 📋 Planned (needs Cloud Functions) |
 
 ## Getting started
 
@@ -56,13 +66,12 @@ Spotted turns the people around you into a search network. The owner posts an al
 3. Make sure Gradle uses JDK 21 (Settings → Build Tools → Gradle → Gradle JDK).
 
 ```bash
-./gradlew assembleDebug                      # build
-./gradlew testDebugUnitTest                  # unit tests
-firebase emulators:start                     # start Auth + Firestore emulators
-./gradlew connectedDebugAndroidTest          # UI and emulator tests (emulator running)
-./gradlew jacocoTestReport                   # coverage report
-./gradlew ktfmtFormat                        # format the code
+./gradlew assembleDebug                      # build a debug APK
+./gradlew installDebug                       # install it on the running emulator or phone
+./gradlew ktfmtFormat                        # format the code before committing
 ```
+
+The tests are described in [Testing](#testing).
 
 ### Shared alert links (Firebase Hosting)
 
@@ -97,12 +106,133 @@ the app, Android opens it in the app. Otherwise the browser shows a static page 
 | Android | minSdk 28, targetSdk 34                                                                               |
 | Design & process | Figma, GitHub Projects (Scrum board), Discord                                                         |
 
+## Architecture
+
+Spotted follows **MVVM**, and dependencies point one way:
+
+```
+View (Compose) → ViewModel → repository interface (model/) → implementation (data/) → Firebase / Android
+```
+
+| Package | What it holds |
+|---|---|
+| `model/<domain>/` | Plain Kotlin data classes, repository **interfaces** and pure business rules (e.g. `LikelyAreaEstimation.kt`, `TrustScore.kt`, `VoteRules.kt`). No Android or Firebase types. |
+| `data/<domain>/` | The implementations: Firestore, DataStore, WorkManager, NFC, GPS, ML Kit, Overpass. The only place that imports Firebase. |
+| `ui/<feature>/` | One folder per screen: `<Feature>Screen.kt` (View), `<Feature>ViewModel.kt` and `<Feature>UiState.kt`. Shared composables live in `ui/components/`, colours and fonts in `ui/theme/`. |
+| `MainActivity.kt` | The navigation graph. `MainViewModel` picks the first screen (sign-in, onboarding or Home). |
+
+How the pieces fit:
+
+- **No dependency injection framework.** Each ViewModel takes its repositories as constructor
+  parameters (interfaces) and builds the real ones in its `companion object { val Factory }`.
+  Tests call the constructor with the fakes from `app/src/test/.../model/fakes/`.
+- **One state per screen.** A ViewModel exposes a single `StateFlow<<Feature>UiState>`. The View
+  is split into `<Feature>Screen(vm)`, which collects the state and navigates, and a stateless
+  `<Feature>Content(state, on…)`, which the UI tests target.
+- **Repositories never throw.** They return `Result<T>`, run their I/O on `Dispatchers.IO` and
+  generate the IDs (`getNewId()`). Dates are epoch millis, never Firebase `Timestamp`s.
+- **Firestore holds everything, photos included.** Photos are shrunk and stored as base64 in
+  `photos/{id}` documents (under 1 MiB each), not in Firebase Storage. The security rules in
+  [`firebase/firestore.rules`](firebase/firestore.rules) mirror the business rules of `model/`
+  (e.g. one open alert per pet, vote limits), so a modified client can't bypass them.
+
+The full diagram is in [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg).
+Its editable source is [`architecture.excalidraw`](docs/architecture/architecture.excalidraw): open
+it in https://excalidraw.com, update it when a feature is merged, then export the SVG again. The
+rules every contribution follows are in [`AGENTS.md`](AGENTS.md).
+
+## Key components
+
+| Component | What it does | Where |
+|---|---|---|
+| Sign-in and profile | Google sign-in with Credential Manager, onboarding (profile, home area, alert radius, pets) | `auth`, `user`, `ui/authentification`, `ui/personalinfo` |
+| Pets | Pet profiles with several photos, edit and delete | `Pet`, `ui/addpets`, `ui/editpet`, `ui/petprofile` |
+| Alerts | Report a pet missing, share the alert as a link, close it when the pet is home. `openPetAlerts/{petId}` guarantees one open alert per pet. | `Alert`, `ui/report`, `ui/alertdetail` |
+| Sightings | Report a sighting with GPS, time, compass direction and a photo checked on the phone by ML Kit (animal detected, species pre-filled). Impossible sightings are refused. | `sighting`, `photo`, `ui/sighting` |
+| My alert and likely area | The owner sees the sightings on a map and in a list, confirms or dismisses them, and sees the area where the pet most likely is. Nearby places come from OpenStreetMap (Overpass). | `sighting`, `places`, `ui/myalert` |
+| Trust and votes | Each helper has a trust score from confirmed and false sightings. Other users can flag a false sighting; enough votes hide it, and the owner can restore it. | `trust`, `vote`, `ui/vote`, `ui/profile` |
+| Moderation | Blocked users' alerts are hidden from Home; blocking and reporting are enforced by the rules (screens in progress, #415) | `moderation` |
+| Thanks | After the pet is home, a "pet is home" screen counts the helpers; the owner picks whom to thank (screen in progress, #468) | `thanks`, `ui/thanks`, `ui/myalert` |
+| NFC tags | Link an NFC tag to a pet; anyone who scans it sees how to care for the pet and how to reach the owner | `tag`, `ui/linktag`, `ui/scantag` |
+| Notifications | A pet lost near the user's home, a new sighting on the user's alert, a thanks received. Shown in the app and as Android notifications while the app runs, filtered by the user's preferences (push with the app closed is planned). | `notification`, `ui/notifications` |
+| Offline | Recent alerts stay readable from the Firestore cache. A sighting reported offline is saved on the phone and sent by WorkManager once back online. A banner shows when the phone is offline. | `network`, `sighting` (`PendingSighting…`), `ui/components/OfflineBanner.kt` |
+| Settings | Theme (light, dark, system), notification preferences, sign out, delete the account | `settings`, `ui/settings` |
+
+`model/` and `data/` share the same domain folder names (e.g. `model/tag/` and `data/tag/`).
+
+## Testing
+
+| Suite | Where | What it covers | Command |
+|---|---|---|---|
+| Unit | `app/src/test/` | ViewModels, pure rules and fakes, on the JVM (Robolectric for a few Compose tests) | `./gradlew testDebugUnitTest` |
+| Instrumented | `app/src/androidTest/` | Compose screens (`…Content`), Firestore repositories against the emulator | see below |
+| End-to-end | `app/src/androidTest/.../e2e/` | Whole user flows through the real app, several accounts, Firebase emulators | see below |
+| Security rules | `firebase/firestore.rules.test.js` | Every Firestore rule, including the attacks it must refuse | see below |
+
+Instrumented and end-to-end tests need an emulator or a phone (`adb devices`) **and** the
+Firebase emulators. CI runs them the same way:
+
+```bash
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+  "./gradlew testDebugUnitTest connectedDebugAndroidTest jacocoTestReport"
+
+# Only the end-to-end tests
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+  "./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.android.spotted.e2e"
+
+# Security rules tests
+npm ci --prefix firebase
+firebase emulators:exec --project demo-spotted-rules --only firestore "npm test --prefix firebase"
+
+# Before opening a PR
+./gradlew check ktfmtCheck
+```
+
+`jacocoTestReport` writes the coverage report to `app/build/reports/jacoco/jacocoTestReport/`. SonarCloud reads it
+on every push. We aim for 95 % line coverage or more; neither CI nor a coverage rule enforces it.
+
+**End-to-end tests**
+
+| Test | Flow | Epic |
+|---|---|---|
+| `MainUserFlowTest` | Sign in → create the profile → add pets and see them on Home → report one missing → report a sighting → sign out | Find my lost pet, Account & pets |
+| `OwnerFlowTest` | Two users: the owner reports a pet missing → a passer-by sees the alert on Home and reports a sighting → the owner confirms it in My alert and marks the pet as home → the passer-by no longer sees the alert | Find my lost pet, Trust & community |
+
+## Releases
+
+The APK to install on a phone is on the [Releases](https://github.com/Swent106/Spotted/releases)
+page. It is built by GitHub Actions, never on a laptop. Every push to `main` also builds a debug
+APK, available as an artifact of the
+[Build APK](https://github.com/Swent106/Spotted/actions/workflows/apk.yml) workflow.
+
+## Contributing
+
+Read [`AGENTS.md`](AGENTS.md) first: it holds the coding standards, the architecture rules and
+the workflow, for humans and AI agents alike.
+
+1. **Take an issue** from the [Scrum board](https://github.com/orgs/Swent106/projects/1) and
+   assign it to yourself.
+2. **Branch** from an up-to-date `main`: `<type>/<issue>-<short-description>`, e.g.
+   `fix/57-map-marker-offset` ([Branch naming](https://github.com/Swent106/Spotted/wiki/Branch-Naming-Conventions)).
+3. **Commit** with [Conventional Commits](https://github.com/Swent106/Spotted/wiki/Commit-Conventions):
+   `feat(map): add the Map tab`, 50 characters at most. Credit the AI agent with a
+   `Co-authored-by:` trailer, and put the AI acknowledgment comment at the top of every source
+   file it helped write.
+4. **Open a PR** with the [template](.github/pull_request_template.md): what, why, how to test,
+   results of the tests. Keep it small and about one issue.
+5. **Get it reviewed.** A reviewer claims the PR with `TAKEN`
+   ([Team workflow](https://github.com/Swent106/Spotted/wiki/Team-Workflow#claiming-a-pr-review),
+   [Code review](https://github.com/Swent106/Spotted/wiki/Code-Review)). AI agents review with
+   the [`review-checklist`](.github/skill/review-checklist/SKILL.md) skill.
+6. **Done** means the [Definition of done](AGENTS.md#definition-of-done) is met: CI green,
+   coverage kept, `./gradlew check ktfmtCheck` passing, and the PR merged into `main`.
+
 ## Links
 
-- Mockups: https://www.figma.com/design/Bb3hpy0YXe1jnjbBdt3Puk/Spotted-%E2%80%94-App-Screens?node-id=0-1&m=dev&t=wCctH9Uyp2n25q7d-1)
-- Architecture diagram: [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg).
-  Its editable source is [`architecture.excalidraw`](docs/architecture/architecture.excalidraw):
-  open it in https://excalidraw.com, update it when a feature is merged, then export the SVG again.
+- Figma mockups: https://www.figma.com/design/Bb3hpy0YXe1jnjbBdt3Puk/Spotted-%E2%80%94-App-Screens?node-id=0-1&m=dev&t=wCctH9Uyp2n25q7d-1
+- Architecture diagram: [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg)
+- Wiki: https://github.com/Swent106/Spotted/wiki
+- Scrum board: https://github.com/orgs/Swent106/projects/1
 
 
 ---

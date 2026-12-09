@@ -51,7 +51,6 @@ import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.components.rememberNfcTagWriter
 import com.android.spotted.ui.editpet.PetScreenHeader
-import com.android.spotted.ui.petprofile.TexturedBackground
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -145,7 +144,6 @@ fun LinkTagContent(
 ) {
   val nfcReady = nfcAvailability == NfcAvailability.AVAILABLE
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
-    TexturedBackground()
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, top = 52.dp, end = 20.dp, bottom = 34.dp)
     ) {
@@ -211,8 +209,8 @@ private fun StatusCard(state: LinkTagUiState) {
         LinkTagStep.WaitingForTag ->
             StatusIcon(stringResource(R.string.link_tag_icon_nfc), colors.blueTint, colors.blue)
         LinkTagStep.Writing -> StatusIcon("…", colors.blueTint, colors.blue)
-        LinkTagStep.Error -> StatusIcon("!", colors.errorTint, colors.error)
-        LinkTagStep.Success -> StatusIcon("✓", successTint, colors.success)
+        LinkTagStep.Error -> StatusIcon("!", colors.errorTint, colors.lostRed)
+        LinkTagStep.Success -> StatusIcon("✓", successTint, colors.success, colors.surface)
       }
       Text(
           when (state.step) {
@@ -230,7 +228,7 @@ private fun StatusCard(state: LinkTagUiState) {
         LinkTagStep.WaitingForTag ->
             StatusChip(R.string.link_tag_chip_waiting, colors.inputBackground, colors.textSecondary)
         LinkTagStep.Writing ->
-            StatusChip(R.string.link_tag_chip_writing, colors.blueTint, colors.blue)
+            StatusChip(R.string.link_tag_chip_writing, colors.blueTint, colors.blueText)
         LinkTagStep.Success ->
             StatusChip(R.string.link_tag_chip_linked, successTint, colors.success)
         LinkTagStep.Error ->
@@ -246,9 +244,16 @@ private fun StatusCard(state: LinkTagUiState) {
   }
 }
 
-/** The round icon of the status card: [label] in a filled circle inside a pale ring. */
+/**
+ * The round icon of the status card: [label], in [content], in a filled circle inside a pale ring.
+ */
 @Composable
-private fun StatusIcon(label: String, ring: Color, fill: Color) {
+private fun StatusIcon(
+    label: String,
+    ring: Color,
+    fill: Color,
+    content: Color = SpottedTheme.colors.onAccent,
+) {
   Box(
       contentAlignment = Alignment.Center,
       modifier = Modifier.size(88.dp).clip(CircleShape).background(ring),
@@ -261,7 +266,7 @@ private fun StatusIcon(label: String, ring: Color, fill: Color) {
                 .background(fill)
                 .testTag(LinkTagScreenTestTags.STATUS_ICON),
     ) {
-      Text(label, style = jakarta(14, 18f, 800, SpottedTheme.colors.onAccent))
+      Text(label, style = jakarta(14, 18f, 800, content))
     }
   }
 }

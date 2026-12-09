@@ -44,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -252,17 +251,9 @@ fun HomeScreenContent(
 
   Box(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.homeBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .testTag(HomeScreenTestTags.SCREEN)
   ) {
-    // Background texture
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
-
     // The tab bar is the Scaffold's bottom bar, so the list ends above it: no item can be
     // hidden behind the tab bar, whatever the screen size or the number of items
     Scaffold(
@@ -562,7 +553,7 @@ private fun HeaderButton(
                   .padding(top = 4.dp, end = 4.dp)
                   .defaultMinSize(minWidth = 16.dp)
                   .clip(RoundedCornerShape(8.dp))
-                  .background(SpottedTheme.colors.error)
+                  .background(SpottedTheme.colors.lostRed)
                   .padding(horizontal = 4.dp, vertical = 2.dp)
                   .testTag(HomeScreenTestTags.NOTIFICATIONS_BADGE),
       )
@@ -674,7 +665,7 @@ internal fun SectionError(
     TextButton(onClick = onRetryClick, modifier = Modifier.testTag(retryTag)) {
       Text(
           HomeScreenTexts.RETRY,
-          style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.tabSelected),
+          style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.blueText),
       )
     }
   }
@@ -769,7 +760,7 @@ private fun PetChip(
 @Composable
 private fun AddPetCard(onClick: () -> Unit) {
   val borderColor = SpottedTheme.colors.addPetBorder
-  val blue = SpottedTheme.colors.blue
+  val blue = SpottedTheme.colors.blueText
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
