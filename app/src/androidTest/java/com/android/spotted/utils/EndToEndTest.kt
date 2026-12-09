@@ -20,6 +20,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.MainActivity
 import com.android.spotted.data.location.LocationRepositoryFused
 import com.android.spotted.data.location.LocationRepositoryProvider
+import com.android.spotted.data.tag.NfcTagProvider
+import com.android.spotted.data.tag.NfcTagReader
+import com.android.spotted.data.tag.NfcTagWriter
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.ui.addpets.AddPetsScreenTestTags
@@ -50,8 +53,9 @@ import org.junit.Rule
  * emulators (`firebase emulators:start --only auth,firestore`).
  *
  * Before each test it deletes every account and document in the emulators, then launches the app
- * signed out. Two test seams replace what a test can't drive: the system Google account chooser
- * ([credentials], signing in as its [TestCredentialManager.account]) and the GPS (always [GPS]).
+ * signed out. Three test seams replace what a test can't drive: the system Google account chooser
+ * ([credentials], signing in as its [TestCredentialManager.account]), the GPS (always [GPS]) and
+ * NFC ([FakeNfc], since emulators have none).
  */
 abstract class EndToEndTest {
 
@@ -68,6 +72,8 @@ abstract class EndToEndTest {
     FirebaseAuth.getInstance().signOut()
     CredentialManagerProvider.create = { credentials }
     LocationRepositoryProvider.create = { FixedLocationRepository }
+    NfcTagProvider.createReader = { FakeNfc }
+    NfcTagProvider.createWriter = { FakeNfc }
     grantLocationPermission()
     grantNotificationPermission()
     scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -79,6 +85,8 @@ abstract class EndToEndTest {
     FirebaseAuth.getInstance().signOut()
     CredentialManagerProvider.create = { CredentialManager.create(it) }
     LocationRepositoryProvider.create = { LocationRepositoryFused(it) }
+    NfcTagProvider.createReader = { NfcTagReader(it) }
+    NfcTagProvider.createWriter = { NfcTagWriter(it) }
   }
 
   protected fun node(tag: String): SemanticsNodeInteraction =
