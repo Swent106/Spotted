@@ -161,10 +161,17 @@ fun MyAlertScreen(
     onBack: () -> Unit,
     onMarkFound: () -> Unit = viewModel::markFound,
     reloadAfterFound: Boolean = false,
+    /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
+    onReloadAfterFoundHandled: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
-  LaunchedEffect(reloadAfterFound) { if (reloadAfterFound) viewModel.reloadAfterFound() }
+  LaunchedEffect(reloadAfterFound) {
+    if (reloadAfterFound) {
+      viewModel.reloadAfterFound()
+      onReloadAfterFoundHandled()
+    }
+  }
   LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
     if (state.isClosed && !state.showFoundNextSteps) onBack()
   }

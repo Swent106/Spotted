@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -452,15 +453,17 @@ fun NavGraphBuilder.homeDestinations(
         (
             alertId: String,
             foundClosed: Boolean,
+            onFoundClosedHandled: () -> Unit,
             onMarkFound: () -> Unit,
             onBack: () -> Unit,
         ) -> Unit =
-        { alertId, foundClosed, onMarkFound, onBack ->
+        { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
           MyAlertScreen(
               viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
               onBack = onBack,
               onMarkFound = onMarkFound,
               reloadAfterFound = foundClosed,
+              onReloadAfterFoundHandled = onFoundClosedHandled,
           )
         },
     foundFormContent:
@@ -664,10 +667,15 @@ fun NavGraphBuilder.homeDestinations(
   }
   composable(Route.MY_ALERT) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
-    val foundClosed = entry.savedStateHandle.remove<Boolean>(Route.FOUND_CLOSED_RESULT) ?: false
+    // Set by the found form; read as a flow and cleared once handled, not during composition
+    val foundClosed by
+        entry.savedStateHandle
+            .getStateFlow(Route.FOUND_CLOSED_RESULT, false)
+            .collectAsStateWithLifecycle()
     myAlertContent(
         alertId,
         foundClosed,
+        { entry.savedStateHandle[Route.FOUND_CLOSED_RESULT] = false },
         dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
     ) {
       navController.popBackStackSafely()
