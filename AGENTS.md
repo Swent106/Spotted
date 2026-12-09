@@ -17,7 +17,8 @@ More context:
   and the list of E2E tests.
 - [`docs/architecture/`](docs/architecture/): the architecture diagram.
 - [`.github/skill/review-checklist/SKILL.md`](.github/skill/review-checklist/SKILL.md):
-  how to review a change (use it when asked for a review).
+  how to review a change (use it when asked for a review). Where it and this
+  file disagree, this file wins.
 - The [wiki](https://github.com/Swent106/Spotted/wiki): team workflow, code
   review, commit and branch conventions.
 

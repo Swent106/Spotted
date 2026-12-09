@@ -165,7 +165,7 @@ rules every contribution follows are in [`AGENTS.md`](AGENTS.md).
 | Suite | Where | What it covers | Command |
 |---|---|---|---|
 | Unit | `app/src/test/` | ViewModels, pure rules and fakes, on the JVM (Robolectric for a few Compose tests) | `./gradlew testDebugUnitTest` |
-| Instrumented | `app/src/androidTest/` | Compose screens (`…Content`), Firestore repositories against the emulator | `./gradlew connectedDebugAndroidTest` |
+| Instrumented | `app/src/androidTest/` | Compose screens (`…Content`), Firestore repositories against the emulator | see below |
 | End-to-end | `app/src/androidTest/.../e2e/` | Whole user flows through the real app, several accounts, Firebase emulators | see below |
 | Security rules | `firebase/firestore.rules.test.js` | Every Firestore rule, including the attacks it must refuse | see below |
 
@@ -189,7 +189,7 @@ firebase emulators:exec --project demo-spotted-rules --only firestore "npm test 
 ```
 
 `jacocoTestReport` writes the coverage report to `app/build/reports/jacoco/jacocoTestReport/`. SonarCloud reads it
-on every push; `main` keeps line coverage at 95 % or more.
+on every push. We aim for 95 % line coverage or more; neither CI nor a coverage rule enforces it.
 
 **End-to-end tests**
 
