@@ -7,8 +7,12 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.android.spotted.Route
+import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.notification.SightingNotification
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -60,6 +64,37 @@ class SystemNotifierTest {
   }
 
   @Test
+  fun aSilentSighting_isStillPosted_butMakesNoSoundOrPopUp() {
+    notifier.notifySighting(sighting("s1", "alert-1"), silent = true)
+
+    val notification = posted("s1")!!
+    assertEquals(Route.myAlert("alert-1"), routeOpenedBy(notification))
+    assertTrue(isSilent(notification))
+  }
+
+  @Test
+  fun aNormalNotification_isNotSilent() {
+    notifier.notifySighting(sighting("s1", "alert-1"))
+
+    assertFalse(isSilent(posted("s1")!!))
+  }
+
+  @Test
+  fun aSilentNearbyAlert_isStillPosted_butMakesNoSoundOrPopUp() {
+    notifier.notifyNearbyAlert(nearbyAlert("a1"), distanceKm = 1.2, silent = true)
+
+    val notification =
+        shadowOf(manager).getNotification("a1", SystemNotifier.NEARBY_ALERT_NOTIFICATION_ID)!!
+    assertEquals(Route.alertDetail("a1"), routeOpenedBy(notification))
+    assertTrue(isSilent(notification))
+  }
+
+  /** What NotificationCompat.setSilent sets: the group alerts only its summary, which is none. */
+  private fun isSilent(notification: Notification) =
+      notification.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY &&
+          notification.group != null
+
+  @Test
   fun whenNotificationsAreRefused_postsNothing() {
     shadowOf(manager).setNotificationsEnabled(false)
 
@@ -67,6 +102,17 @@ class SystemNotifierTest {
 
     assertEquals(0, shadowOf(manager).size())
   }
+
+  private fun nearbyAlert(id: String) =
+      Alert(
+          id = id,
+          petId = "pet-$id",
+          ownerId = "someone",
+          lastKnownLocation = Location(46.52, 6.63),
+          lostAtMillis = 0L,
+          petName = "Milo",
+          petSpecies = Species.DOG,
+      )
 
   private fun sighting(sightingId: String, alertId: String) =
       SightingNotification(

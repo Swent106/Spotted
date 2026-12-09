@@ -24,6 +24,7 @@ internal data class FoundDto(
     val how: String? = null,
     val condition: String? = null,
     val distanceKm: Double? = null,
+    val durationMillis: Long? = null,
 ) {
   /** A missing or unknown (newer app) how or condition reads as UNKNOWN. */
   fun toDomain() =
@@ -32,6 +33,7 @@ internal data class FoundDto(
           how = how.toEnumOr(FoundHow.entries, FoundHow.UNKNOWN),
           condition = condition.toEnumOr(FoundCondition.entries, FoundCondition.UNKNOWN),
           distanceKm = distanceKm,
+          durationMillis = durationMillis,
       )
 }
 
@@ -48,6 +50,7 @@ internal fun FoundDetails.toDto() =
         how = how.name,
         condition = condition.name,
         distanceKm = distanceKm?.takeIf { it in 0.0..MAX_FOUND_DISTANCE_KM },
+        durationMillis = durationMillis?.takeIf { it >= 0L },
     )
 
 internal data class AlertDto(
@@ -60,7 +63,7 @@ internal data class AlertDto(
     val status: String = AlertStatus.OPEN.name,
     val petName: String = "",
     val petSpecies: String = Species.DOG.name,
-    val petPhotoUrl: String? = null,
+    val petPhotoUrls: List<String> = emptyList(),
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: List<String> = emptyList(),
     val lastSeenAtMillis: Long? = null,
@@ -93,7 +96,7 @@ internal data class AlertDto(
         status = alertStatus,
         petName = petName,
         petSpecies = species,
-        petPhotoUrl = petPhotoUrl,
+        petPhotoUrls = petPhotoUrls,
         petAllergies = petAllergies,
         petBehaviors =
             petBehaviors
@@ -133,7 +136,7 @@ internal fun Alert.toDto() =
         status = status.name,
         petName = petName,
         petSpecies = petSpecies.name,
-        petPhotoUrl = petPhotoUrl,
+        petPhotoUrls = petPhotoUrls,
         petAllergies = petAllergies,
         petBehaviors = petBehaviors.map { it.name },
         lastSeenAtMillis = lastSeenAtMillis,

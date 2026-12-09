@@ -85,6 +85,22 @@ class AddressRepositoryGeocoderTest {
     )
   }
 
+  @Test
+  @Config(sdk = [33])
+  fun streetName_isTheStreet_orFailsWithoutOne() = runTest {
+    val street = geocoderAnswering { listener ->
+      listener.onGeocode(mutableListOf(ouchy().apply { thoroughfare = "Rue de Veyrier" }))
+    }
+    assertEquals(
+        "Rue de Veyrier",
+        AddressRepositoryGeocoder(street).streetName(lausanne).getOrThrow(),
+    )
+
+    val noStreet = geocoderAnswering { listener -> listener.onGeocode(mutableListOf(ouchy())) }
+    val missing = AddressRepositoryGeocoder(noStreet).streetName(lausanne).exceptionOrNull()
+    assertTrue(missing.toString(), missing is NoSuchElementException)
+  }
+
   /** A [Geocoder] whose listener lookup is answered by [answer]. */
   private fun geocoderAnswering(answer: (Geocoder.GeocodeListener) -> Unit): Geocoder = mock {
     on { getFromLocation(any(), any(), any(), anyOrNull<Geocoder.GeocodeListener>()) } doAnswer

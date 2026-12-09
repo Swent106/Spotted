@@ -96,6 +96,9 @@ class ReportMissingContentTest {
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         Result.success(false)
 
+    override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>) =
+        Result.success(Unit)
+
     override suspend fun getOpenAlertsNear(center: Location, radiusKm: Double) =
         Result.success(published.toList())
 
@@ -131,7 +134,7 @@ class ReportMissingContentTest {
 
   @Test
   fun petWithAPhoto_showsTheImage() {
-    val miloWithPhoto = milo.copy(photoUrl = "https://example.com/milo.jpg")
+    val miloWithPhoto = milo.copy(photoUrls = listOf("https://example.com/milo.jpg"))
     composeTestRule.setContent {
       ReportMissingContent(state = ReportMissingUiState(pets = listOf(miloWithPhoto)))
     }

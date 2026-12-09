@@ -12,7 +12,7 @@ service cloud.firestore {
     // (see validNotificationPrefs).
     // phone and homeArea may be empty; all fields have size limits below.
     // The document ID and uid field identify the authenticated profile owner.
-    // pets/{petId}: ownerId, name, species, breed, photoUrl, allergies,
+    // pets/{petId}: ownerId, name, species, breed, photoUrls, allergies,
     // behaviors, and note; optional birthYear, breedId, sex, neutered, size,
     // lifestyle and microchipped, checked by validPet when present, as are the
     // name, note and allergies limits.
@@ -26,6 +26,29 @@ service cloud.firestore {
     // model/vote/VoteRules.kt. VoteRulesTest fails if the two differ.
     function voteThreshold() {
       return 2.0;
+    }
+
+    // Most photos a pet can have (#545): Pet.MAX_PHOTOS in model/Pet/Pet.kt. PetPhotosTest fails if
+    // the two differ. To raise it, also check the new positions in validPhotoUrls.
+    function maxPetPhotos() {
+      return 5;
+    }
+
+    // Rules have no loops: each position is checked on its own
+    function validPhotoUrlAt(urls, i) {
+      return urls.size() <= i
+          || (urls[i] is string && urls[i].size() > 0 && urls[i].size() <= 2048);
+    }
+
+    // Photos of a pet, also copied into its alerts
+    function validPhotoUrls(urls) {
+      return urls is list
+          && urls.size() <= maxPetPhotos()
+          && validPhotoUrlAt(urls, 0)
+          && validPhotoUrlAt(urls, 1)
+          && validPhotoUrlAt(urls, 2)
+          && validPhotoUrlAt(urls, 3)
+          && validPhotoUrlAt(urls, 4);
     }
 
     // Limits of a pet (#533), also checked on the alert that copies them:
@@ -203,13 +226,17 @@ service cloud.firestore {
           && (!('size' in d) || d.size in ['SMALL', 'MEDIUM', 'LARGE', 'UNKNOWN'])
           && (!('lifestyle' in d) || d.lifestyle in [
                 'INDOOR_ONLY', 'INDOOR_AND_OUTDOOR', 'OUTDOOR_ONLY', 'UNKNOWN'])
-          && (!('microchipped' in d) || d.microchipped in ['YES', 'NO', 'UNKNOWN']);
+          && (!('microchipped' in d) || d.microchipped in ['YES', 'NO', 'UNKNOWN'])
+          && (!('photoUrls' in d) || validPhotoUrls(d.photoUrls));
       }
 
       allow create: if request.auth != null
           && request.resource.data.ownerId == request.auth.uid
           && validPet(request.resource.data);
-      allow read, delete: if request.auth != null
+      // Whoever scans the pet's tag sees its profile (#616), so any signed-in user can get a pet
+      // by its id. Listing stays owner-only: no one can browse the other users' pets.
+      allow get: if request.auth != null;
+      allow list, delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
@@ -237,11 +264,10 @@ service cloud.firestore {
       }
 
       // Where, how and in what condition the pet was found (FoundDto on the Android side). Every
-      // part is optional. The distance is computed by the app: the rules can't redo the maths, so
-      // they only refuse what is impossible on Earth (half its circumference at most).
+      // part is optional. Distance and duration are computed by the app.
       function validFound(f) {
         return f is map
-          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm'])
+          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm', 'durationMillis'])
           && (f.get('location', null) == null || validLocation(f.location))
           && (!('how' in f) || f.how in [
                 'CAME_HOME_ALONE', 'APP_SIGHTING', 'TAG_SCAN', 'NEIGHBOUR_OR_POSTER',
@@ -249,7 +275,9 @@ service cloud.firestore {
           && (!('condition' in f) || f.condition in ['FINE', 'INJURED', 'UNKNOWN'])
           && (f.get('distanceKm', null) == null
               || (f.distanceKm is number && f.distanceKm >= 0
-                  && f.distanceKm <= maxFoundDistanceKm()));
+                  && f.distanceKm <= maxFoundDistanceKm()))
+          && (f.get('durationMillis', null) == null
+              || (f.durationMillis is int && f.durationMillis >= 0));
       }
 
       // Full schema of an alert document (matches AlertDto on the Android side)
@@ -259,7 +287,8 @@ service cloud.firestore {
                 'petName', 'petSpecies', 'petAllergies', 'petBehaviors'])
           && d.keys().hasOnly([
                 'id', 'petId', 'ownerId', 'lastKnownLocation', 'lostAtMillis', 'closedAtMillis',
-                'status', 'petName', 'petSpecies', 'petPhotoUrl', 'petAllergies', 'petBehaviors',
+                'status', 'petName', 'petSpecies', 'petPhotoUrl', 'petPhotoUrls', 'petAllergies',
+                'petBehaviors',
                 'lastSeenAtMillis', 'lossCause', 'lossEnvironment', 'petBirthYear', 'petSex',
                 'petSize', 'lostLocation', 'found'])
           && d.id == alertId
@@ -278,6 +307,9 @@ service cloud.firestore {
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
           && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
           && d.petSpecies is string && d.petSpecies.size() <= 50
+          && (!('petPhotoUrls' in d) || validPhotoUrls(d.petPhotoUrls))
+          // Single photo of the alerts published before #545: still accepted, or they couldn't be
+          // closed
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
           && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()
@@ -332,8 +364,9 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/openPetAlerts/$(request.resource.data.petId))
                .data.alertId == alertId;
 
-      // The owner may only close an open alert (with how the pet was found) or move it (last seen
-      // place and time); identity fields are immutable.
+      // The owner may only close an open alert (with how the pet was found), move it (last seen
+      // place and time) or update the pet's photos when they change (#545); identity fields are
+      // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
       allow update: if request.auth != null
@@ -342,7 +375,7 @@ service cloud.firestore {
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
-                         'found'])
+                         'found', 'petPhotoUrls'])
           && lastSeenNotMovedBack();
 
       allow delete: if request.auth != null

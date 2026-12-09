@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -61,6 +62,12 @@ class SettingsContentTest {
   }
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+
+  /**
+   * The node with [tag], scrolled into view first: the Notifications section pushes the Account
+   * section below the screen on small devices, and the screen scrolls.
+   */
+  private fun scrolledTo(tag: String) = node(tag).performScrollTo()
 
   @Test
   fun screen_showsTitleAndBackButton() {
@@ -228,9 +235,9 @@ class SettingsContentTest {
   fun accountSection_showsItsLabelAndAnEnabledSignOutButton() {
     setContent()
 
-    node(SettingsScreenTestTags.ACCOUNT_SECTION).assertIsDisplayed()
+    scrolledTo(SettingsScreenTestTags.ACCOUNT_SECTION).assertIsDisplayed()
     composeTestRule.onNodeWithText(SettingsScreenTexts.ACCOUNT).assertIsDisplayed()
-    node(SettingsScreenTestTags.SIGN_OUT)
+    scrolledTo(SettingsScreenTestTags.SIGN_OUT)
         .assertIsDisplayed()
         .assertIsEnabled()
         .assertHasClickAction()
@@ -241,7 +248,7 @@ class SettingsContentTest {
   fun signOutButton_callsOnSignOutOnce_andNotOnBack() {
     setContent()
 
-    node(SettingsScreenTestTags.SIGN_OUT).performClick()
+    scrolledTo(SettingsScreenTestTags.SIGN_OUT).performClick()
 
     assertEquals(1, signOutClicks)
     assertEquals(0, backClicks)
@@ -251,8 +258,8 @@ class SettingsContentTest {
   fun signOutButton_whileLeaving_isDisabledAndIgnoresClicks() {
     setContent(SettingsUiState(isLeaving = true))
 
-    node(SettingsScreenTestTags.SIGN_OUT).assertIsDisplayed().assertIsNotEnabled()
-    node(SettingsScreenTestTags.SIGN_OUT).performClick()
+    scrolledTo(SettingsScreenTestTags.SIGN_OUT).assertIsDisplayed().assertIsNotEnabled()
+    scrolledTo(SettingsScreenTestTags.SIGN_OUT).performClick()
 
     assertEquals(0, signOutClicks)
   }
@@ -261,7 +268,8 @@ class SettingsContentTest {
   fun signOutButton_hasAtLeast56DpTouchTarget() {
     setContent()
 
-    val heightPx = node(SettingsScreenTestTags.SIGN_OUT).fetchSemanticsNode().boundsInRoot.height
+    val heightPx =
+        scrolledTo(SettingsScreenTestTags.SIGN_OUT).fetchSemanticsNode().boundsInRoot.height
     val heightDp = with(composeTestRule.density) { heightPx.toDp() }
 
     assertTrue("Sign-out touch target was $heightDp", heightDp >= 56.dp)
@@ -271,18 +279,18 @@ class SettingsContentTest {
   fun signOutFailure_showsTheErrorMessage() {
     setContent(SettingsUiState(errorMessage = SettingsViewModel.SIGN_OUT_FAILED))
 
-    node(SettingsScreenTestTags.ERROR)
+    scrolledTo(SettingsScreenTestTags.ERROR)
         .assertIsDisplayed()
         .assertTextEquals(SettingsViewModel.SIGN_OUT_FAILED)
     // The user can try again
-    node(SettingsScreenTestTags.SIGN_OUT).assertIsEnabled()
+    scrolledTo(SettingsScreenTestTags.SIGN_OUT).assertIsEnabled()
   }
 
   @Test
   fun deleteAccountButton_isShownAndEnabled() {
     setContent()
 
-    node(SettingsScreenTestTags.DELETE_ACCOUNT)
+    scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT)
         .assertIsDisplayed()
         .assertIsEnabled()
         .assertHasClickAction()
@@ -293,7 +301,7 @@ class SettingsContentTest {
   fun deleteAccountButton_callsOnDeleteAccountOnce_andNothingElse() {
     setContent()
 
-    node(SettingsScreenTestTags.DELETE_ACCOUNT).performClick()
+    scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT).performClick()
 
     assertEquals(1, deleteAccountClicks)
     assertEquals(0, signOutClicks)
@@ -304,8 +312,8 @@ class SettingsContentTest {
   fun deleteAccountButton_whileLeaving_isDisabledAndIgnoresClicks() {
     setContent(SettingsUiState(isLeaving = true))
 
-    node(SettingsScreenTestTags.DELETE_ACCOUNT).assertIsDisplayed().assertIsNotEnabled()
-    node(SettingsScreenTestTags.DELETE_ACCOUNT).performClick()
+    scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT).assertIsDisplayed().assertIsNotEnabled()
+    scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT).performClick()
 
     assertEquals(0, deleteAccountClicks)
   }
@@ -314,10 +322,10 @@ class SettingsContentTest {
   fun deleteFailure_showsTheErrorMessage_andTheButtonStaysEnabled() {
     setContent(SettingsUiState(errorMessage = SettingsViewModel.DELETE_FAILED))
 
-    node(SettingsScreenTestTags.ERROR)
+    scrolledTo(SettingsScreenTestTags.ERROR)
         .assertIsDisplayed()
         .assertTextEquals(SettingsViewModel.DELETE_FAILED)
-    node(SettingsScreenTestTags.DELETE_ACCOUNT).assertIsEnabled()
+    scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT).assertIsEnabled()
   }
 
   // ===================== Delete confirmation =====================

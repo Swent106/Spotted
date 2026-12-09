@@ -1,0 +1,14 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Map tab icon. Exported from the Figma (S9 Home, tab bar). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18.3333dp"
+    android:height="16.5dp"
+    android:viewportWidth="18.3333"
+    android:viewportHeight="16.5">
+    <path
+        android:pathData="M11.9167 2.75001L6.41667 0.916673L0.916667 2.75001V15.5833L6.41667 13.75M6.41667 0.916673V13.75M11.9167 2.75001L17.4167 0.916673V13.75L11.9167 15.5833L6.41667 13.75M11.9167 15.5833V2.75001"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -30,6 +30,7 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.ui.addpets.PetDetailsSectionTestTags
+import com.android.spotted.ui.addpets.PetPhotoPickerTestTags
 import com.android.spotted.ui.addpets.counterTag
 import com.android.spotted.ui.components.BreedPickerTestTags
 import com.android.spotted.ui.components.PetDetailsInput
@@ -86,7 +87,8 @@ class EditPetContentTest {
           onBack = { backs++ },
           onNameChange = { names += it },
           onSpeciesSelect = { speciesSelected += it },
-          onPhotoChange = {},
+          onPhotoAdd = {},
+          onPhotoRemove = {},
           onPhotoError = {},
           onDescriptionChange = { descriptions += it },
           onAllergiesChange = { allergies += it },
@@ -340,6 +342,25 @@ class EditPetContentTest {
     composeTestRule.waitUntil { savedCalls == 1 }
 
     assertEquals(PetSize.LARGE, runBlocking { repository.getPet(luna.id).getOrThrow().size })
+  }
+
+  @Test
+  fun screen_removeAPhoto_savesThePetWithTheOthers() {
+    val pet = luna.copy(photoUrls = listOf("fake://1", "fake://2", "fake://3"))
+    val repository = FakePetRepository().apply { runBlocking { addPet(pet) } }
+    setScreen(repository)
+
+    composeTestRule
+        .onNodeWithTag(PetPhotoPickerTestTags.removeButton(1))
+        .performScrollTo()
+        .performClick()
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitUntil { savedCalls == 1 }
+
+    assertEquals(
+        listOf("fake://1", "fake://3"),
+        runBlocking { repository.getPet(luna.id).getOrThrow().photoUrls },
+    )
   }
 
   @Test

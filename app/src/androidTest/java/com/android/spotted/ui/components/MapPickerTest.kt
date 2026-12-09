@@ -32,10 +32,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.test.espresso.Espresso
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.pressBack
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.android.spotted.model.Location
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -233,7 +234,9 @@ class MapPickerTest {
     setContent(location = DefaultMapCenter)
     openFullScreen()
 
-    Espresso.pressBack()
+    // Sent to the dialog's own window: Espresso.pressBack() goes to the focused window, which under
+    // load can still be the activity behind the dialog
+    onView(isRoot()).inRoot(isDialog()).perform(pressBack())
 
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
   }

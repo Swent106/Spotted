@@ -3,6 +3,7 @@
 package com.android.spotted.e2e
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -174,17 +175,21 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(AlertDetailTestTags.REPORT_SIGHTING, "Tapping the card should open Alert detail")
     node(AlertDetailTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The alert comes preselected: its pet is listed in the form
-    waitFor(
-        "${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId",
-        "The form should list the pet of the alert",
-    )
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
     }
     // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
+    waitUntil("\"Submit\" should be enabled after the alert loads") {
+      runCatching {
+            node(ReportSightingScreenTestTags.SUBMIT_BUTTON).performScrollTo().assertIsEnabled()
+            true
+          }
+          .getOrDefault(false)
+    }
+    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
+    node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsEnabled()
@@ -215,11 +220,18 @@ class OwnerFlowTest : EndToEndTest() {
 
     val status = MyAlertScreenTestTags.status(sightingId)
     waitFor(MyAlertScreenTestTags.sighting(sightingId), "My alert should list the sighting")
-    // The "Went NE" label is a child of the sighting row; the merged tree exposes its text
+    // The "NE" direction chip is a child of this sighting's row
     waitUntil("My alert should show the sighting went NE") {
-      composeTestRule.onAllNodes(hasText("Went NE")).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule
+          .onAllNodes(
+              hasText("NE") and
+                  hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(sightingId))),
+              useUnmergedTree = true,
+          )
+          .fetchSemanticsNodes()
+          .isNotEmpty()
     }
-    assertStatus(status, "To review")
+    assertStatus(status, "New")
     node(MyAlertScreenTestTags.confirm(sightingId)).scrollToAndClick()
     waitUntil("The sighting should show as confirmed") { hasStatus(status, "Confirmed") }
 
@@ -227,7 +239,7 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
     waitFor(
-        MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG,
+        MyAlertScreenTestTags.FOUND_SCREEN,
         "The found-next-steps dialog should appear after confirmation",
     )
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()

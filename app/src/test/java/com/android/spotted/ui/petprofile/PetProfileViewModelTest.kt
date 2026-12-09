@@ -34,7 +34,7 @@ private class StubPetRepository(private val result: Result<Pet>) :
 class PetProfileViewModelTest {
   private val testDispatcher = StandardTestDispatcher()
   private val rex =
-      Pet("pet-1", "owner-1", "Rex", Species.CAT, photoUrl = "https://example.com/rex.jpg")
+      Pet("pet-1", "owner-1", "Rex", Species.CAT, photoUrls = listOf("https://example.com/rex.jpg"))
 
   @Before
   fun setUp() {
