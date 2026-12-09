@@ -27,10 +27,7 @@ import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
 import com.android.spotted.model.sighting.CollarStatus
 import com.android.spotted.model.sighting.PlaceType
-import com.android.spotted.model.sighting.Sighting
-import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
-import kotlinx.coroutines.flow.flowOf
+import com.android.spotted.utils.InMemorySightingRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -112,7 +109,7 @@ class SightingDetailsSectionTest {
 
   @Test
   fun reportSightingScreen_pickChangeAndClearChips_thenSend_savesTheChosenDetails() {
-    val repository = CapturingSightingRepository()
+    val repository = InMemorySightingRepository()
     val authRepository = FakeAuthRepository()
     runBlocking { authRepository.signInWithGoogle("token") }
     val viewModel =
@@ -146,8 +143,9 @@ class SightingDetailsSectionTest {
     // Change the place
     tap(PlaceType.PARK)
     tap(PlaceType.STREET)
-    // Choose a collar, then clear it
+    // Choose a collar, then clear it. The first check fails if the collar is not wired up
     tap(CollarStatus.WORE_COLLAR)
+    chip(CollarStatus.WORE_COLLAR).assertIsSelected()
     tap(CollarStatus.WORE_COLLAR)
     chip(AnimalCondition.INJURED).assertIsOff()
     chip(CollarStatus.WORE_COLLAR).assertIsNotSelected()
@@ -192,30 +190,6 @@ class SightingDetailsSectionTest {
 
   private fun tap(value: Enum<*>) {
     chip(value).performScrollTo().performClick()
-  }
-
-  /** Keeps the reported sightings, so the test can check what was sent. */
-  private class CapturingSightingRepository : SightingRepository {
-    val reported = mutableListOf<Sighting>()
-
-    override fun getNewId() = "sighting-${reported.size + 1}"
-
-    override suspend fun reportSighting(sighting: Sighting): Result<Unit> {
-      reported += sighting
-      return Result.success(Unit)
-    }
-
-    override suspend fun getSightingsForAlert(alertId: String) =
-        Result.success(emptyList<Sighting>())
-
-    override fun observeSightingsForAlert(alertId: String) =
-        flowOf(Result.success(emptyList<Sighting>()))
-
-    override fun observeSightingsByReporter(reporterId: String) =
-        flowOf(Result.success(emptyList<Sighting>()))
-
-    override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-        Result.success(Unit)
   }
 
   private companion object {
