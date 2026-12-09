@@ -34,13 +34,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,7 +75,7 @@ import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
-import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
@@ -297,7 +295,7 @@ private fun AlertDetails(
       if (alert.status == AlertStatus.CLOSED) {
         Text(
             text = stringResource(R.string.alert_detail_found_message, alert.petName),
-            style = jakarta(16, 22f, 700, SpottedTheme.colors.blue),
+            style = jakarta(16, 22f, 700, SpottedTheme.colors.blueText),
             modifier = Modifier.testTag(AlertDetailTestTags.FOUND_MESSAGE),
         )
       }
@@ -463,7 +461,7 @@ private fun PetSummary(
         // The place's name once it is known, e.g. "Ouchy, Lausanne"; until then, the coordinates
         "Lost ${timeSinceLost(alert.lostAtMillis)} · " +
             (placeName ?: locationCoordinates(alert.lastKnownLocation)),
-        style = jakarta(12, 17f, 600, SpottedTheme.colors.lostRed),
+        style = jakarta(12, 17f, 600, SpottedTheme.colors.error),
         modifier = Modifier.testTag(AlertDetailTestTags.LOST_AT),
     )
     LossSummaryChips(alert.lossCause, alert.lossEnvironment)
@@ -543,7 +541,7 @@ private fun WarningCard(
                   17,
                   20f,
                   700,
-                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
               ),
       )
     }
@@ -557,7 +555,7 @@ private fun WarningCard(
                     13,
                     17f,
                     700,
-                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                 ),
             modifier =
                 if (emphasis == null && valueTag != null) Modifier.testTag(valueTag) else Modifier,
@@ -571,7 +569,7 @@ private fun WarningCard(
                       13,
                       17f,
                       700,
-                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                   ),
               modifier = valueTag?.let(Modifier::testTag) ?: Modifier,
           )
@@ -636,18 +634,10 @@ private fun LastSeenArea(location: Location, placeName: String?, onOpen: () -> U
   }
 }
 
-/** The map view behind [LastSeenArea], set up like the app's other maps ([createMapView]). */
+/** The map view behind [LastSeenArea], set up like the app's other maps ([rememberMapView]). */
 @Composable
 private fun LastSeenMap(location: Location, modifier: Modifier = Modifier) {
-  val context = LocalContext.current
-  val mapView = remember { createMapView(context) }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  val mapView = rememberMapView()
   val point = GeoPoint(location.latitude, location.longitude)
   // Centre when the location changes, not on every recomposition
   LaunchedEffect(location) {

@@ -339,7 +339,7 @@ private fun QuietHoursTimePicker(
                     clockDialColor = colors.inputBackground,
                     selectorColor = colors.blue,
                     timeSelectorSelectedContainerColor = colors.blueTint,
-                    timeSelectorSelectedContentColor = colors.blue,
+                    timeSelectorSelectedContentColor = colors.blueText,
                     timeSelectorUnselectedContainerColor = colors.inputBackground,
                     timeSelectorUnselectedContentColor = colors.ink,
                 ),
@@ -352,7 +352,7 @@ private fun QuietHoursTimePicker(
         ) {
           Text(
               NotificationsSectionTexts.OK,
-              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blue),
+              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blueText),
           )
         }
       },
@@ -363,7 +363,7 @@ private fun QuietHoursTimePicker(
         ) {
           Text(
               NotificationsSectionTexts.CANCEL,
-              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blue),
+              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blueText),
           )
         }
       },

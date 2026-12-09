@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -95,15 +94,9 @@ fun HelperProfileContent(
 ) {
   Box(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.profileBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .testTag(HelperProfileTestTags.SCREEN)
   ) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
     Column(Modifier.fillMaxSize()) {
       Column(
           verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -176,7 +169,7 @@ private fun Header(state: HelperProfileUiState) {
         if (state.username.isNotBlank()) {
           Text(
               "@${state.username}",
-              style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.blue),
+              style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.blueText),
               maxLines = 1,
               modifier = Modifier.testTag(HelperProfileTestTags.USERNAME),
           )
@@ -292,7 +285,7 @@ private fun RowScope.Badge(label: String, icon: Int, earned: Boolean) {
             Modifier.size(44.dp)
                 .clip(CircleShape)
                 .background(
-                    if (earned) SpottedTheme.colors.badgeEarned else SpottedTheme.colors.badgeLocked
+                    if (earned) SpottedTheme.colors.badgeEarned else SpottedTheme.colors.greyTint
                 ),
     ) {
       Image(
@@ -301,7 +294,7 @@ private fun RowScope.Badge(label: String, icon: Int, earned: Boolean) {
           // Tinted from the theme: the drawables' own blue is too dark on the dark badge
           colorFilter =
               ColorFilter.tint(
-                  if (earned) SpottedTheme.colors.rankYou else SpottedTheme.colors.badgeLockedIcon
+                  if (earned) SpottedTheme.colors.blueText else SpottedTheme.colors.badgeLockedIcon
               ),
           modifier = Modifier.size(22.dp),
       )
@@ -334,7 +327,7 @@ private fun Leaderboard(petsBroughtHome: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
     ) {
-      Text("1", style = jakarta(13, 17f, FontWeight.ExtraBold, SpottedTheme.colors.rankYou))
+      Text("1", style = jakarta(13, 17f, FontWeight.ExtraBold, SpottedTheme.colors.blueText))
       Text(
           "You",
           style = jakarta(15, 20f, FontWeight.ExtraBold, SpottedTheme.colors.ink),
