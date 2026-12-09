@@ -30,7 +30,13 @@ class PetTagRepositoryFirestore(
   override fun getNewId(): String =
       UUID.randomUUID().toString().replace("-", "").uppercase(Locale.ROOT)
 
-  override suspend fun linkTag(tagId: String, petId: String): Result<Unit> = firestoreResult {
+  override suspend fun linkTag(
+      tagId: String,
+      petId: String,
+      showPhone: Boolean,
+      showEmail: Boolean,
+  ): Result<Unit> = firestoreResult {
+    require(showPhone || showEmail) { "At least one contact method must remain visible" }
     withContext(Dispatchers.IO) {
       val ownerId = requireSignedInOwnerId()
       val profile = userRepository.getUser(ownerId).getOrThrow()
@@ -50,10 +56,11 @@ class PetTagRepositoryFirestore(
                     PET_ID_FIELD to petId,
                     OWNER_ID_FIELD to ownerId,
                     LINKED_AT_MILLIS_FIELD to now(),
-                    SHOW_PHONE_FIELD to true,
-                    SHOW_EMAIL_FIELD to true,
-                    CONTACT_PHONE_FIELD to profile.phone,
-                    CONTACT_EMAIL_FIELD to profile.email,
+                    SHOW_PHONE_FIELD to showPhone,
+                    SHOW_EMAIL_FIELD to showEmail,
+                    // Hidden contacts are not stored at all, as the rules require
+                    CONTACT_PHONE_FIELD to profile.phone.takeIf { showPhone },
+                    CONTACT_EMAIL_FIELD to profile.email.takeIf { showEmail },
                 ),
             )
             Unit

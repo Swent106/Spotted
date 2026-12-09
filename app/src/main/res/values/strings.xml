@@ -194,7 +194,6 @@
     <string name="link_tag_unsupported_error">This tag isn\'t supported. Try another tag.</string>
     <string name="link_tag_nfc_unavailable_error">NFC is off or not available. Turn on NFC and try again.</string>
     <string name="link_tag_save_error">Unable to link the tag. Check your connection and try again.</string>
-    <string name="link_tag_contacts_not_saved_error">The tag was linked, but its contacts couldn\'t be saved. Try another tag.</string>
     <string name="link_tag_title">%1$s\'s tag</string>
     <string name="link_tag_title_no_pet">Link a tag</string>
     <string name="link_tag_subtitle_choose">Choose what finders see, then tap the tag</string>
