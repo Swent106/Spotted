@@ -176,6 +176,27 @@ class MySightingsViewModelTest {
       }
 
   @Test
+  fun addressFailureIsRetriedOnLaterSnapshot() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        addresses.failure = IllegalStateException("offline")
+        sightings.reportSighting(sighting("first", uid, null, 1L))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("46.2044, 6.1432", vm.uiState.value.sightings.single().place)
+
+        addresses.failure = null
+        sightings.reportSighting(sighting("second", uid, null, 2L))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("Plainpalais, Geneva", "Plainpalais, Geneva"),
+            vm.uiState.value.sightings.map { it.place },
+        )
+      }
+
+  @Test
   fun newerSnapshotCancelsOldRowsLookup() =
       runTest(dispatcher) {
         val uid = signIn()

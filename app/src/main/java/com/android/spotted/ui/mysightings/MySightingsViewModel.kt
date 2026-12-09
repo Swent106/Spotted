@@ -162,11 +162,15 @@ class MySightingsViewModel(
       return it
     }
 
-    val place =
-        addressRepository?.areaName(location)?.getOrElse { location.coordinates() }
-            ?: location.coordinates()
-    placeCache[location] = place
-    return place
+    return addressRepository
+        ?.areaName(location)
+        ?.fold(
+            onSuccess = { place ->
+              placeCache[location] = place
+              place
+            },
+            onFailure = { location.coordinates() },
+        ) ?: location.coordinates()
   }
 
   private fun Location.coordinates(): String = "%.4f, %.4f".format(Locale.US, latitude, longitude)
