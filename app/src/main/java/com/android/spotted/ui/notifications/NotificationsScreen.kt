@@ -1,7 +1,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.notifications
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,16 +98,9 @@ fun NotificationsContent(
 ) {
   Box(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.homeBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .testTag(NotificationsScreenTestTags.SCREEN)
   ) {
-    // Same paw texture as Home
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
     Column(
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -151,7 +140,7 @@ private fun Body(
     state.isEmpty ->
         MessageCard(
             icon = R.drawable.ic_notifications,
-            iconColor = SpottedTheme.colors.blue,
+            iconColor = SpottedTheme.colors.blueText,
             iconBackground = SpottedTheme.colors.blueTint,
             title = "No new sightings",
             text = "When someone reports seeing one of your pets, it shows up here.",
@@ -214,6 +203,6 @@ private fun NotificationRow(
           style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
       )
     }
-    Text("Review", style = jakarta(13, 16f, 700, SpottedTheme.colors.blue))
+    Text("Review", style = jakarta(13, 16f, 700, SpottedTheme.colors.blueText))
   }
 }
