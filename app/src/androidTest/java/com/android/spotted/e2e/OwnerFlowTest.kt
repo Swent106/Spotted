@@ -2,7 +2,6 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.e2e
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -175,11 +174,6 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(AlertDetailTestTags.REPORT_SIGHTING, "Tapping the card should open Alert detail")
     node(AlertDetailTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The preselected pet is shown as context, without pet-selection controls
-    waitUntil("The form should show the preselected pet") {
-      exists(ReportSightingScreenTestTags.PRESELECTED_ALERT)
-    }
-    node(ReportSightingScreenTestTags.PRESELECTED_ALERT).performScrollTo().assertIsDisplayed()
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
@@ -193,6 +187,7 @@ class OwnerFlowTest : EndToEndTest() {
           }
           .getOrDefault(false)
     }
+    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
     node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()

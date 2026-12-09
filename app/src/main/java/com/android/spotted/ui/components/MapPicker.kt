@@ -251,8 +251,9 @@ private fun PinMap(
       mapView.onDetach()
     }
   }
-  // Embedded maps follow the chosen location. The full-screen map initializes once so a tap
-  // doesn't undo the user's zoom or panning.
+  // The preview follows the location and the radius, so the pin and the whole circle stay in
+  // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
+  // the user's zoom and panning.
   val center = (location ?: DefaultMapCenter).toGeoPoint()
   LaunchedEffect(
       mapView,
