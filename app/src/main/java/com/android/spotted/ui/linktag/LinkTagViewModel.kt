@@ -9,12 +9,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
+import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.data.tag.PetTagRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.tag.PetTagRepository
 import com.android.spotted.model.tag.TagAlreadyLinkedException
 import com.android.spotted.model.tag.TagLinker
@@ -54,9 +56,12 @@ class LinkTagViewModel(
     private val petRepository: PetRepository,
     private val userRepository: UserRepository,
     private val authRepository: AuthRepository,
+    /** Offline, linking can't start and says why; without one, the phone is taken as online. */
+    private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(LinkTagUiState())
+  private val _uiState =
+      MutableStateFlow(LinkTagUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<LinkTagUiState> = _uiState.asStateFlow()
 
   private val linker = TagLinker(petTagRepository)
@@ -64,6 +69,11 @@ class LinkTagViewModel(
 
   init {
     loadPet()
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+      }
+    }
   }
 
   fun onShowPhoneChanged(show: Boolean) {
@@ -215,7 +225,10 @@ class LinkTagViewModel(
               TagWriteError.UNSUPPORTED -> R.string.link_tag_unsupported_error
               TagWriteError.NFC_UNAVAILABLE -> R.string.link_tag_nfc_unavailable_error
             }
-        else -> R.string.link_tag_save_error
+        // Lost the connection between Start and the tap: say so, not a generic error
+        else ->
+            if (networkMonitor?.isOnline() == false) R.string.link_tag_offline_error
+            else R.string.link_tag_save_error
       }
 
   companion object {
@@ -229,6 +242,7 @@ class LinkTagViewModel(
                 PetRepositoryFirestore(photoRepository = PhotoRepositoryFirestore(application)),
             userRepository = UserRepositoryFirestore(),
             authRepository = AuthRepositoryProvider.authRepository,
+            networkMonitor = NetworkMonitorAndroid(application),
         )
       }
     }

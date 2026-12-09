@@ -47,6 +47,7 @@ import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.TagWriter
 import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.components.rememberNfcTagWriter
@@ -70,6 +71,7 @@ object LinkTagScreenTestTags {
   const val RETRY_BUTTON = "link_tag_retry_button"
   const val DONE_BUTTON = "link_tag_done_button"
   const val CANCEL_BUTTON = "link_tag_cancel_button"
+  const val OFFLINE_REASON = "link_tag_offlineReason"
 }
 
 /**
@@ -406,6 +408,9 @@ private fun Footer(
 ) {
   val canStart = state.canStart && nfcReady
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    state.offlineReason?.let {
+      OfflineReason(stringResource(it), LinkTagScreenTestTags.OFFLINE_REASON)
+    }
     when (state.step) {
       LinkTagStep.Idle ->
           PrimaryButton(

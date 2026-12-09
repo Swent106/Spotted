@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
+import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.thanks.ThanksRepositoryFirestore
 import com.android.spotted.model.alert.Alert
@@ -14,6 +15,7 @@ import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.thanks.AlreadyThankedException
@@ -40,9 +42,12 @@ class ThanksViewModel(
     private val thanksRepository: ThanksRepository,
     private val authRepository: AuthRepository,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Offline, sending is disabled with a reason; without one, the phone is taken as online. */
+    private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(ThanksUiState())
+  private val _uiState =
+      MutableStateFlow(ThanksUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<ThanksUiState> = _uiState.asStateFlow()
 
   /** The loaded alert; set only once it is known to be the user's own closed alert. */
@@ -50,6 +55,11 @@ class ThanksViewModel(
 
   init {
     load()
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+      }
+    }
   }
 
   /** Loads the helpers again after a load error. Ignored while loading or once loaded. */
@@ -202,6 +212,10 @@ class ThanksViewModel(
               sightingRepository = SightingRepositoryFirestore(),
               thanksRepository = ThanksRepositoryFirestore(),
               authRepository = AuthRepositoryProvider.authRepository,
+              networkMonitor =
+                  this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {
+                    NetworkMonitorAndroid(it)
+                  },
           )
         }
       }

@@ -7,6 +7,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeThanksRepository
 import com.android.spotted.model.sighting.Sighting
@@ -412,6 +413,66 @@ class ThanksViewModelTest {
     }
   }
 
+  @Test
+  fun offline_submitIsDisabledWithReason_andSendsNothing_butPickingStillWorks() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        val viewModel = loadedViewModel(network = FakeNetworkMonitor(online = false))
+
+        viewModel.toggle("alice")
+        assertTrue(viewModel.uiState.value.helpers.single().selected)
+        assertFalse(viewModel.uiState.value.canSubmit)
+        assertEquals(ThanksUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+
+        viewModel.submit()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isSubmitting)
+        assertFalse(viewModel.uiState.value.done)
+        assertTrue(thanksRepository.getThanksForAlert(ALERT_ID).getOrThrow().isEmpty())
+      }
+
+  @Test
+  fun backOnline_submitIsEnabledAndSends_withoutANewViewModel() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = loadedViewModel(network = network)
+        viewModel.toggle("alice")
+
+        network.online = true
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.canSubmit)
+        assertNull(viewModel.uiState.value.offlineReason)
+        viewModel.submit()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.done)
+        assertEquals(
+            listOf(thanksFor("alice", "s-1")),
+            thanksRepository.getThanksForAlert(ALERT_ID).getOrThrow(),
+        )
+      }
+
+  @Test
+  fun goingOffline_disablesSubmit() =
+      runTest(testDispatcher) {
+        givenClosedAlert()
+        report(sighting("s-1", "alice"))
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = loadedViewModel(network = network)
+        viewModel.toggle("alice")
+        assertTrue(viewModel.uiState.value.canSubmit)
+
+        network.online = false
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.canSubmit)
+        assertEquals(ThanksUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+      }
+
   private suspend fun signIn() {
     authRepository.signInWithGoogle("token").getOrThrow()
   }
@@ -468,7 +529,8 @@ class ThanksViewModelTest {
       )
 
   private fun TestScope.loadedViewModel(
-      thanks: ThanksRepository = thanksRepository
+      thanks: ThanksRepository = thanksRepository,
+      network: FakeNetworkMonitor? = null,
   ): ThanksViewModel {
     val viewModel =
         ThanksViewModel(
@@ -478,6 +540,7 @@ class ThanksViewModelTest {
             thanksRepository = thanks,
             authRepository = authRepository,
             now = { NOW },
+            networkMonitor = network,
         )
     advanceUntilIdle()
     return viewModel

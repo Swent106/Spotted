@@ -1,15 +1,18 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.vote
 
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import com.android.spotted.model.fakes.FakeVoteRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.trust.TrustScore
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -20,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -168,12 +172,134 @@ class VoteViewModelTest {
         assertEquals(VoteViewModel.SIGHTING_NOT_FOUND, missing.uiState.value.notEligibleReason)
       }
 
+  @Test
+  fun offline_voteIsDisabledWithReason_noLoadError_andCastsNothing() =
+      runTest(dispatcher) {
+        signIn()
+        // Offline, the server count can't be read: the fake fails every read
+        voteRepository.failure = IOException("offline")
+        val viewModel = eligibleViewModel(network = FakeNetworkMonitor(online = false))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.canVote)
+        assertTrue(state.isBlockedOffline)
+        assertEquals(VoteUiState.OFFLINE_REASON, state.offlineReason)
+        assertNull(state.errorMessage)
+        assertNull(state.notEligibleReason)
+
+        voteRepository.failure = null
+        viewModel.vote()
+        advanceUntilIdle()
+
+        assertFalse(voteRepository.hasVoted(SIGHTING_ID, USER_ID).getOrThrow())
+        assertFalse(viewModel.uiState.value.alreadyVoted)
+      }
+
+  @Test
+  fun backOnline_reloadsAndVotes_withoutANewViewModel() =
+      runTest(dispatcher) {
+        signIn()
+        voteRepository.failure = IOException("offline")
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = eligibleViewModel(network = network)
+        advanceUntilIdle()
+
+        voteRepository.failure = null
+        network.online = true
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.canVote)
+        assertFalse(state.isBlockedOffline)
+        assertNull(state.offlineReason)
+        assertNull(state.errorMessage)
+
+        viewModel.vote()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.voteCount)
+        assertTrue(voteRepository.hasVoted(SIGHTING_ID, USER_ID).getOrThrow())
+      }
+
+  @Test
+  fun goingOffline_afterLoad_disablesVoteAndHidesAVoteError() =
+      runTest(dispatcher) {
+        signIn()
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = eligibleViewModel(network = network)
+        advanceUntilIdle()
+        voteRepository.failure = IOException("refused")
+        viewModel.vote()
+        advanceUntilIdle()
+        assertEquals(VoteViewModel.VOTE_FAILED, viewModel.uiState.value.errorMessage)
+
+        network.online = false
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.canVote)
+        assertTrue(state.isBlockedOffline)
+        assertNull(state.errorMessage)
+      }
+
+  @Test
+  fun reloadWhileOffline_keepsVotingDisabled_andShowsNoLoadError() =
+      runTest(dispatcher) {
+        signIn()
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = eligibleViewModel(network = network)
+        advanceUntilIdle()
+        network.online = false
+        advanceUntilIdle()
+
+        // The reads succeed from the cache, but the vote still needs the server
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.canVote)
+        assertTrue(viewModel.uiState.value.isBlockedOffline)
+
+        voteRepository.failure = IOException("offline")
+        viewModel.load()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.canVote)
+      }
+
+  @Test
+  fun offline_userWhoCannotVoteAnyway_isNotShownTheOfflineButton() =
+      runTest(dispatcher) {
+        signIn()
+        voteRepository.castVote(SIGHTING_ID, USER_ID).getOrThrow()
+        val voted = eligibleViewModel(network = FakeNetworkMonitor(online = false))
+        advanceUntilIdle()
+        assertTrue(voted.uiState.value.alreadyVoted)
+        assertFalse(voted.uiState.value.isBlockedOffline)
+
+        trustRepository.setTrust(USER_ID, TrustScore(score = 0.1, judged = 3))
+        sightingRepository.reportSighting(sighting().copy(id = "other"))
+        val lowTrust =
+            VoteViewModel(
+                "other",
+                ALERT_ID,
+                voteRepository,
+                sightingRepository,
+                trustRepository,
+                authRepository,
+                FakeNetworkMonitor(online = false),
+            )
+        advanceUntilIdle()
+        assertEquals(VoteViewModel.NOT_TRUSTED, lowTrust.uiState.value.notEligibleReason)
+        assertFalse(lowTrust.uiState.value.isBlockedOffline)
+      }
+
   private suspend fun signIn() {
     authRepository.signInWithGoogle("token")
   }
 
   private suspend fun eligibleViewModel(
       trust: TrustScore = TrustScore(score = 0.5, judged = 3),
+      network: FakeNetworkMonitor? = null,
   ): VoteViewModel {
     val sighting = sighting()
     sightingRepository.reportSighting(sighting)
@@ -185,6 +311,7 @@ class VoteViewModelTest {
         sightingRepository,
         trustRepository,
         authRepository,
+        network,
     )
   }
 

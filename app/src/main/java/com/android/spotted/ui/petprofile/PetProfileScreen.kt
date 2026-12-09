@@ -55,6 +55,7 @@ import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
 import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.editpet.EditPetViewModel
@@ -80,6 +81,7 @@ object PetProfileScreenTestTags {
   const val DELETE_BUTTON = "petProfile_deleteButton"
   const val LINK_TAG_BUTTON = "pet_profile_link_tag_button"
   const val DELETE_ERROR = "petProfile_deleteError"
+  const val OFFLINE_REASON = "petProfile_offlineReason"
   const val DELETE_DIALOG = "petProfile_deleteDialog"
   const val DELETE_CONFIRM = "petProfile_deleteConfirm"
   const val DELETE_CANCEL = "petProfile_deleteCancel"
@@ -132,8 +134,9 @@ fun PetProfileScreen(
       modifier = modifier,
       showDeleteDialog = showDeleteDialog,
       showRefusedDialog = showRefusedDialog,
-      // Without the pet, delete() would do nothing: disable it (the load error says why)
-      canDelete = !deleteState.isLoading && !deleteState.loadFailed,
+      // Disabled without the pet (the load error says why) or offline (the reason says why)
+      canDelete = deleteState.canDelete,
+      deleteOfflineReason = deleteState.deleteOfflineReason,
       isDeleting = deleteState.saving,
       // The open alert error has its own dialog; the others would leave Delete doing nothing
       deleteError =
@@ -167,6 +170,7 @@ fun PetProfileContent(
     canDelete: Boolean = true,
     isDeleting: Boolean = false,
     @StringRes deleteError: Int? = null,
+    @StringRes deleteOfflineReason: Int? = null,
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onLinkTag: () -> Unit = {},
@@ -218,7 +222,16 @@ fun PetProfileContent(
         }
       }
       state.pet?.let { pet ->
-        PetProfileFooter(pet.name, canDelete, isDeleting, deleteError, onEdit, onLinkTag, onDelete)
+        PetProfileFooter(
+            pet.name,
+            canDelete,
+            isDeleting,
+            deleteError,
+            deleteOfflineReason,
+            onEdit,
+            onLinkTag,
+            onDelete,
+        )
       }
     }
   }
@@ -411,11 +424,19 @@ private fun PetProfileFooter(
     canDelete: Boolean,
     isDeleting: Boolean,
     @StringRes deleteError: Int?,
+    @StringRes deleteOfflineReason: Int?,
     onEdit: () -> Unit,
     onLinkTag: () -> Unit,
     onDelete: () -> Unit,
 ) {
   Spacer(Modifier.height(12.dp))
+  deleteOfflineReason?.let {
+    OfflineReason(
+        stringResource(it),
+        PetProfileScreenTestTags.OFFLINE_REASON,
+        Modifier.padding(bottom = 8.dp),
+    )
+  }
   deleteError?.let { error ->
     Text(
         stringResource(error),

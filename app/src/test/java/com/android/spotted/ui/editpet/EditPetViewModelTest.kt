@@ -19,6 +19,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
@@ -940,9 +941,70 @@ class EditPetViewModelTest {
         assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
       }
 
-  private suspend fun TestScope.loadedViewModel(pet: Pet): EditPetViewModel {
+  @Test
+  fun offline_deleteIsDisabledWithReasonAndDeletesNothing_butSaveStillWorks() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val viewModel = loadedViewModel(pet, FakeNetworkMonitor(online = false))
+
+        assertFalse(viewModel.uiState.value.canDelete)
+        assertEquals(R.string.edit_pet_delete_offline, viewModel.uiState.value.deleteOfflineReason)
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(0, petRepository.deleteCalls)
+        assertFalse(viewModel.uiState.value.deleted)
+        assertFalse(viewModel.uiState.value.saving)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
+
+        // Saving is a plain write, sent once the network is back: it stays possible
+        viewModel.onNameChanged("Max")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals("Max", localPetRepository.getPet(pet.id).getOrThrow().name)
+      }
+
+  @Test
+  fun backOnline_deleteWorks_withoutANewViewModel() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = loadedViewModel(pet, network)
+
+        network.online = true
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canDelete)
+        assertNull(viewModel.uiState.value.deleteOfflineReason)
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.deleted)
+        assertTrue(localPetRepository.getPet(pet.id).isFailure)
+      }
+
+  @Test
+  fun deleteOfflineReason_onlyWhenThereIsAPetToDelete() {
+    val loaded = EditPetUiState(isLoading = false, isOffline = true)
+
+    assertEquals(R.string.edit_pet_delete_offline, loaded.deleteOfflineReason)
+    assertNull(loaded.copy(isOffline = false).deleteOfflineReason)
+    assertNull(loaded.copy(isLoading = true).deleteOfflineReason)
+    assertNull(loaded.copy(loadFailed = true).deleteOfflineReason)
+    assertNull(loaded.copy(deleted = true).deleteOfflineReason)
+    assertTrue(loaded.copy(isOffline = false).canDelete)
+    assertFalse(loaded.copy(isOffline = false, saving = true).canDelete)
+  }
+
+  private suspend fun TestScope.loadedViewModel(
+      pet: Pet,
+      network: FakeNetworkMonitor? = null,
+  ): EditPetViewModel {
     localPetRepository.addPet(pet).getOrThrow()
-    val viewModel = EditPetViewModel(pet.id, petRepository, alerts, photos) { nowMillis }
+    val viewModel = EditPetViewModel(pet.id, petRepository, alerts, photos, network) { nowMillis }
     advanceUntilIdle()
     return viewModel
   }

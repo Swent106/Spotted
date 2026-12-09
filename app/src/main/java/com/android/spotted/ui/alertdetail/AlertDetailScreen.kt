@@ -71,6 +71,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.FullScreenPhoto
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
@@ -123,6 +124,8 @@ object AlertDetailTestTags {
   const val SIGHTINGS = "alertDetail_sightings"
   const val NO_SIGHTINGS = "alertDetail_noSightings"
   const val SIGHTINGS_ERROR = "alertDetail_sightingsError"
+  /** Why voting is disabled while offline, shown once above the sightings. */
+  const val OFFLINE_REASON = "alertDetail_offlineReason"
 
   fun sighting(id: String) = "alertDetail_sighting_$id"
 
@@ -762,6 +765,11 @@ private fun LatestSightings(
               modifier = Modifier.testTag(AlertDetailTestTags.NO_SIGHTINGS),
           )
     }
+    // Shown once rather than on every sighting: they all need the connection
+    voteStates.values
+        .firstOrNull { it.isBlockedOffline }
+        ?.offlineReason
+        ?.let { OfflineReason(it, AlertDetailTestTags.OFFLINE_REASON) }
     sightings.forEachIndexed { index, sighting ->
       val vote = voteStates[sighting.id]
       SightingVoteRow(index + 1, sighting, vote) { onVote(sighting.id) }
@@ -806,10 +814,12 @@ private fun SightingVoteRow(
         modifier = Modifier.weight(1f),
     )
     val canVote = vote?.canVote == true
-    if (canVote || vote?.alreadyVoted == true) {
+    // Offline, the button stays in place, disabled: the offline reason above says why
+    val blockedOffline = vote?.isBlockedOffline == true
+    if (canVote || blockedOffline || vote?.alreadyVoted == true) {
       val color = if (canVote) SpottedTheme.colors.error else SpottedTheme.colors.textSecondary
       Text(
-          if (canVote) "⚑ This looks false" else "✓ Flagged",
+          if (canVote || blockedOffline) "⚑ This looks false" else "✓ Flagged",
           style = jakarta(12, 16f, 700, color),
           modifier =
               Modifier.padding(start = 8.dp)
@@ -818,7 +828,7 @@ private fun SightingVoteRow(
                   .clickable(enabled = canVote, onClick = onVote)
                   .padding(horizontal = 10.dp, vertical = 6.dp)
                   .testTag(
-                      if (canVote) AlertDetailTestTags.vote(sighting.id)
+                      if (canVote || blockedOffline) AlertDetailTestTags.vote(sighting.id)
                       else AlertDetailTestTags.flagged(sighting.id)
                   ),
       )

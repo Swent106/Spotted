@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.vote
 
 import androidx.lifecycle.ViewModel
@@ -6,11 +7,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
 import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.trust.TrustLevel
@@ -30,15 +33,34 @@ class VoteViewModel(
     private val sightingRepository: SightingRepository,
     private val trustRepository: TrustRepository,
     private val authRepository: AuthRepository,
+    /** Offline, voting is disabled with a reason; without one, the phone is taken as online. */
+    private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(VoteUiState())
+  private val _uiState =
+      MutableStateFlow(VoteUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<VoteUiState> = _uiState.asStateFlow()
 
   private var sighting: Sighting? = null
 
   init {
     load()
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch { monitor.onlineChanges.collect { online -> onOnlineChanged(online) } }
+    }
+  }
+
+  /**
+   * Offline, voting is disabled and load errors are hidden (the reason says why). Back online, the
+   * vote state is loaded again, so the user can vote without leaving the screen.
+   */
+  private fun onOnlineChanged(online: Boolean) {
+    val wasOffline = _uiState.value.isOffline
+    _uiState.update {
+      if (online) it.copy(isOffline = false)
+      else it.copy(isOffline = true, canVote = false, errorMessage = null)
+    }
+    if (online && wasOffline) load()
   }
 
   fun load() {
@@ -78,7 +100,7 @@ class VoteViewModel(
                 _uiState.update {
                   it.copy(
                       isLoading = false,
-                      errorMessage = LOAD_FAILED,
+                      errorMessage = if (it.isOffline) null else LOAD_FAILED,
                   )
                 }
               },
@@ -105,14 +127,17 @@ class VoteViewModel(
           voteCount = voteCount.getOrDefault(0),
           alreadyVoted = already,
           canVote =
-              alreadyVoted.isSuccess &&
+              !it.isOffline &&
+                  alreadyVoted.isSuccess &&
                   voteCount.isSuccess &&
                   trust.isSuccess &&
                   notEligibleReason == null,
           notEligibleReason = notEligibleReason,
           isLoading = false,
+          // Offline, the count can't be read from the server: the offline reason says why
           errorMessage =
-              if (alreadyVoted.isFailure || voteCount.isFailure || trust.isFailure) LOAD_FAILED
+              if (it.isOffline) null
+              else if (alreadyVoted.isFailure || voteCount.isFailure || trust.isFailure) LOAD_FAILED
               else null,
       )
     }
@@ -120,7 +145,7 @@ class VoteViewModel(
 
   fun vote() {
     val uid = authRepository.currentUser.value?.uid
-    if (uid == null || !_uiState.value.canVote) return
+    if (uid == null || !_uiState.value.canVote || _uiState.value.isOffline) return
 
     _uiState.update { it.copy(errorMessage = null) }
     viewModelScope.launch {
@@ -171,6 +196,10 @@ class VoteViewModel(
               sightingRepository = SightingRepositoryFirestore(),
               trustRepository = TrustRepositoryFirestore(),
               authRepository = AuthRepositoryProvider.authRepository,
+              networkMonitor =
+                  this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {
+                    NetworkMonitorAndroid(it)
+                  },
           )
         }
       }

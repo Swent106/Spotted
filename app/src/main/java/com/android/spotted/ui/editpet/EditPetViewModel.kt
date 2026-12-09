@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
+import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
@@ -17,6 +18,7 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
@@ -32,10 +34,13 @@ class EditPetViewModel(
     private val petRepository: PetRepository,
     private val alertRepository: AlertRepository,
     private val photoRepository: PhotoRepository,
+    /** Offline, deleting is disabled with a reason; without one, the phone is taken as online. */
+    private val networkMonitor: NetworkMonitor? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(EditPetUiState())
+  private val _uiState =
+      MutableStateFlow(EditPetUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<EditPetUiState> = _uiState.asStateFlow()
   private var originalPet: Pet? = null
 
@@ -44,6 +49,11 @@ class EditPetViewModel(
 
   init {
     loadPet()
+    networkMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+      }
+    }
   }
 
   /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
@@ -231,7 +241,7 @@ class EditPetViewModel(
    */
   fun delete() {
     val pet = originalPet ?: return
-    if (_uiState.value.saving || _uiState.value.deleted) return
+    if (!_uiState.value.canDelete) return
 
     _uiState.update { it.copy(saving = true, errorMessage = null) }
     viewModelScope.launch {
@@ -338,6 +348,7 @@ class EditPetViewModel(
             petRepository = PetRepositoryFirestore(photoRepository = photoRepository),
             alertRepository = AlertRepositoryFirestore(),
             photoRepository = photoRepository,
+            networkMonitor = NetworkMonitorAndroid(application),
         )
       }
     }

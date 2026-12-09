@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -24,9 +25,11 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.ui.components.PetDetailsChipsTestTags
 import com.android.spotted.ui.editpet.EditPetViewModel
+import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.utils.FakeOpenAlertsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -151,6 +154,36 @@ class PetProfileContentTest {
         .assertTextEquals("Unable to load the pet")
   }
 
+  @Test fun offline_deleteIsDisabledAndSaysWhy_light() = offlineDelete(darkTheme = false)
+
+  @Test fun offline_deleteIsDisabledAndSaysWhy_dark() = offlineDelete(darkTheme = true)
+
+  private fun offlineDelete(darkTheme: Boolean) {
+    var deletes = 0
+    composeTestRule.setContent {
+      SpottedTheme(darkTheme = darkTheme) {
+        PetProfileContent(
+            loaded,
+            canDelete = false,
+            deleteOfflineReason = R.string.edit_pet_delete_offline,
+            onDelete = { deletes++ },
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(PetProfileScreenTestTags.OFFLINE_REASON)
+        .assertIsDisplayed()
+        .assertTextEquals("Needs a connection: deleting a pet checks its alerts and photos online")
+    composeTestRule
+        .onNodeWithTag(PetProfileScreenTestTags.DELETE_BUTTON)
+        .assertIsNotEnabled()
+        .performClick()
+    assertEquals(0, deletes)
+    // Editing is sent later: it stays possible
+    composeTestRule.onNodeWithTag(PetProfileScreenTestTags.EDIT_BUTTON).assertIsEnabled()
+  }
+
   @Test
   fun reloadingKeepsThePetShown() {
     composeTestRule.setContent { PetProfileContent(loaded.copy(isLoading = true)) }
@@ -209,10 +242,12 @@ class PetProfileContentTest {
   private fun setScreen(
       openAlerts: List<Alert> = emptyList(),
       deletePets: PetRepository = petRepository,
+      network: NetworkMonitor? = null,
   ) {
     val alerts = FakeOpenAlertsRepository(openAlerts)
     val viewModel = PetProfileViewModel(petRepository)
-    val deleteViewModel = EditPetViewModel(luna.id, deletePets, alerts, FakePhotoRepository())
+    val deleteViewModel =
+        EditPetViewModel(luna.id, deletePets, alerts, FakePhotoRepository(), network)
     composeTestRule.setContent {
       PetProfileScreen(
           viewModel = viewModel,
@@ -276,6 +311,22 @@ class PetProfileContentTest {
     composeTestRule
         .onNodeWithTag(PetProfileScreenTestTags.DELETE_ERROR)
         .assertTextEquals("Unable to load the pet")
+    composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_DIALOG).assertDoesNotExist()
+    assertTrue(petStillExists())
+  }
+
+  @Test
+  fun screen_offline_disablesDeleteAndSaysWhy() {
+    setScreen(
+        network =
+            object : NetworkMonitor {
+              override fun isOnline() = false
+            }
+    )
+    composeTestRule.waitUntil { hasNode(PetProfileScreenTestTags.OFFLINE_REASON) }
+
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_BUTTON).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_BUTTON).performClick()
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.DELETE_DIALOG).assertDoesNotExist()

@@ -95,6 +95,7 @@
     <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
+    <string name="edit_pet_delete_offline">Needs a connection: deleting a pet checks its alerts and photos online</string>
     <string name="edit_pet_open_alert_error">Close this pet\'s open alert before deleting it</string>
     <string name="edit_pet_title">Edit %1$s</string>
     <string name="edit_pet_subtitle">Changes are saved to %1$s’s profile</string>
@@ -209,6 +210,8 @@
     <string name="link_tag_chip_writing">Writing to the tag</string>
     <string name="link_tag_chip_linked">✓ Tag linked</string>
     <string name="link_tag_start">Link tag</string>
+    <string name="link_tag_offline">Needs a connection: the server checks that the tag is free</string>
+    <string name="link_tag_offline_error">You went offline before the tag was saved. Nothing was linked: try again once you\'re back online.</string>
     <string name="link_tag_retry">Try again</string>
     <string name="link_tag_done">Done</string>
     <string name="link_tag_cancel">Cancel</string>
