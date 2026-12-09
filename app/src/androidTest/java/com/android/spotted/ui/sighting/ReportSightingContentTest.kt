@@ -126,8 +126,9 @@ class ReportSightingContentTest {
     composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.PRESELECTED_ALERT)
+        .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("Milo").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Milo").performScrollTo().assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .assertDoesNotExist()
