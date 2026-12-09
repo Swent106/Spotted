@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.model.photo
 
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class FakePhotoRepository : PhotoRepository {
@@ -26,11 +27,24 @@ class FakePhotoRepository : PhotoRepository {
     return Result.success(url)
   }
 
-  override suspend fun deletePetPhoto(ownerId: String, petId: String): Result<Unit> {
+  override suspend fun addPetPhoto(
+      ownerId: String,
+      petId: String,
+      localUri: String,
+  ): Result<String> {
     failure?.let {
       return Result.failure(it)
     }
-    photos.remove("$FAKE_URL_PREFIX/pets/$ownerId/$petId/photo.jpg")
+    val url = "$FAKE_URL_PREFIX/pets/$ownerId/$petId/${UUID.randomUUID()}.jpg"
+    photos[url] = localUri
+    return Result.success(url)
+  }
+
+  override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    photos.remove(photoUrl)
     return Result.success(Unit)
   }
 

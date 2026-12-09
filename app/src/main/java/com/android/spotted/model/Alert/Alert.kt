@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted.model.alert
 
 import com.android.spotted.model.Location
@@ -6,6 +7,7 @@ import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.distanceKm
 
 enum class AlertStatus {
   OPEN,
@@ -67,6 +69,8 @@ data class FoundDetails(
     val condition: FoundCondition = FoundCondition.UNKNOWN,
     /** From [Alert.lostLocation] to [location], computed by the app, never typed by the owner. */
     val distanceKm: Double? = null,
+    /** Time between [Alert.lostAtMillis] and the alert closing, computed by the app. */
+    val durationMillis: Long? = null,
 )
 
 data class Alert(
@@ -79,7 +83,8 @@ data class Alert(
     val status: AlertStatus = AlertStatus.OPEN,
     val petName: String,
     val petSpecies: Species,
-    val petPhotoUrl: String? = null,
+    /** The pet's photos when the alert was published, cover first. */
+    val petPhotoUrls: List<String> = emptyList(),
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: Set<Behavior> = emptySet(),
     /**
@@ -104,7 +109,23 @@ data class Alert(
     /** Set when the owner closes the alert; all unknown while it is open. */
     val found: FoundDetails = FoundDetails(),
 ) {
+  /** The cover photo, shown where there is room for only one; null without photos. */
+  val petPhotoUrl: String?
+    get() = petPhotoUrls.firstOrNull()
+
   /** When the pet was last seen at [lastKnownLocation]: confirmed sighting, else when lost. */
   val lastSeenAt: Long
     get() = lastSeenAtMillis ?: lostAtMillis
+}
+
+/** Distance between the original lost place and the place entered for the found form. */
+fun foundDistanceKm(lostLocation: Location?, foundLocation: Location?): Double? =
+    if (lostLocation == null || foundLocation == null) null
+    else lostLocation.distanceKm(foundLocation)
+
+/** Elapsed time from loss to close. Missing or invalid timestamps return null. */
+fun lostDurationMillis(lostAtMillis: Long?, nowMillis: Long?): Long? {
+  if (lostAtMillis == null || nowMillis == null || lostAtMillis <= 0L || nowMillis <= 0L)
+      return null
+  return (nowMillis - lostAtMillis).coerceAtLeast(0L)
 }

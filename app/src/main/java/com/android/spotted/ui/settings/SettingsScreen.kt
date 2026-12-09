@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -86,9 +88,12 @@ object SettingsScreenTexts {
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
+    notificationsViewModel: NotificationPreferencesViewModel =
+        viewModel(factory = NotificationPreferencesViewModel.Factory),
     onBack: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val notificationsState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
   // Forgets the chosen Google account; the ViewModel runs it once the buttons are disabled
@@ -104,6 +109,16 @@ fun SettingsScreen(
       onSignOut = { viewModel.signOut(clearCredentials) },
       onDeleteAccount = viewModel::requestDeleteAccount,
       onThemeSelected = viewModel::onThemeSelected,
+      notificationsState = notificationsState,
+      notificationsCallbacks =
+          NotificationsCallbacks(
+              onLostPetNearHomeChanged = notificationsViewModel::onLostPetNearHomeChanged,
+              onNewSightingOnMyAlertChanged = notificationsViewModel::onNewSightingOnMyAlertChanged,
+              onThanksReceivedChanged = notificationsViewModel::onThanksReceivedChanged,
+              onQuietHoursEnabledChanged = notificationsViewModel::onQuietHoursEnabledChanged,
+              onQuietHoursStartChanged = notificationsViewModel::onQuietHoursStartChanged,
+              onQuietHoursEndChanged = notificationsViewModel::onQuietHoursEndChanged,
+          ),
   )
 
   if (state.isDeleteConfirmationVisible) {
@@ -115,8 +130,8 @@ fun SettingsScreen(
 }
 
 /**
- * Stateless Settings screen: a top bar with a Back button, then the Appearance and Account
- * sections.
+ * Stateless Settings screen: a top bar with a Back button, then the Appearance, Notifications and
+ * Account sections, scrolling when they don't fit.
  */
 @Composable
 fun SettingsContent(
@@ -125,6 +140,8 @@ fun SettingsContent(
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onThemeSelected: (ThemeMode) -> Unit = {},
+    notificationsState: NotificationPreferencesUiState = NotificationPreferencesUiState(),
+    notificationsCallbacks: NotificationsCallbacks = NotificationsCallbacks(),
 ) {
   Box(
       Modifier.fillMaxSize()
@@ -139,7 +156,11 @@ fun SettingsContent(
         modifier = Modifier.matchParentSize().alpha(0.4f),
     )
     Column(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(20.dp),
+        modifier =
+            Modifier.fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       SpottedTopBar(
@@ -148,6 +169,7 @@ fun SettingsContent(
           backTestTag = SettingsScreenTestTags.BACK_BUTTON,
       )
       AppearanceSection(state, onThemeSelected)
+      NotificationsSection(notificationsState, notificationsCallbacks)
       AccountSection(state, onSignOut, onDeleteAccount)
     }
   }

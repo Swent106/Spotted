@@ -14,8 +14,11 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeLocationRepository
+import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.formatDistance
 import com.android.spotted.model.location.LocationException
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import java.time.Instant
@@ -136,7 +139,7 @@ class AlertDetailViewModelTest {
                 status = AlertStatus.OPEN,
                 petName = "Luna",
                 petSpecies = Species.CAT,
-                petPhotoUrl = "https://example.com/luna.jpg",
+                petPhotoUrls = listOf("https://example.com/luna.jpg"),
                 petAllergies = listOf("chicken"),
                 petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
             )
@@ -535,6 +538,68 @@ class AlertDetailViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.canReportSighting)
       }
+
+  @Test
+  fun loadAlert_showsPublicSightingsNewestFirst() =
+      runTest(testDispatcher) {
+        val sightingRepository = FakeSightingRepository()
+        alertRepository.publishAlert(alert("alert-1"))
+        val old = sighting("old", seenAtMillis = 1_000L)
+        val recent = sighting("recent", seenAtMillis = 2_000L)
+        val confirmed = sighting("confirmed", seenAtMillis = 500L, SightingStatus.CONFIRMED)
+        listOf(
+                old,
+                recent,
+                confirmed,
+                sighting("dismissed", 3_000L, SightingStatus.DISMISSED),
+                sighting("hidden", 4_000L, SightingStatus.VOTED_FALSE),
+            )
+            .forEach { sightingRepository.reportSighting(it) }
+        val viewModel =
+            AlertDetailViewModel(alertRepository, sightingRepository = sightingRepository)
+
+        viewModel.loadAlert("alert-1")
+        advanceUntilIdle()
+
+        // Dismissed and hidden sightings are only for the owner
+        assertEquals(listOf(recent, old, confirmed), viewModel.uiState.value.sightings)
+        assertNull(viewModel.uiState.value.sightingsErrorMessage)
+      }
+
+  @Test
+  fun loadAlert_sightingsReadFails_keepsTheAlertAndShowsTheError() =
+      runTest(testDispatcher) {
+        val sightingRepository =
+            FakeSightingRepository().apply { queryFailure = IllegalStateException("offline") }
+        alertRepository.publishAlert(alert("alert-1"))
+        val viewModel =
+            AlertDetailViewModel(alertRepository, sightingRepository = sightingRepository)
+
+        viewModel.loadAlert("alert-1")
+        advanceUntilIdle()
+
+        assertEquals("alert-1", viewModel.uiState.value.alert?.id)
+        assertTrue(viewModel.uiState.value.sightings.isEmpty())
+        assertEquals(
+            AlertDetailViewModel.SIGHTINGS_LOAD_FAILED,
+            viewModel.uiState.value.sightingsErrorMessage,
+        )
+      }
+
+  private fun sighting(
+      id: String,
+      seenAtMillis: Long,
+      status: SightingStatus = SightingStatus.PENDING,
+  ) =
+      Sighting(
+          id = id,
+          reporterId = "reporter-$id",
+          location = Location(latitude = 46.21, longitude = 6.11),
+          seenAtMillis = seenAtMillis,
+          species = Species.CAT,
+          alertId = "alert-1",
+          status = status,
+      )
 
   private fun alert(id: String) =
       Alert(

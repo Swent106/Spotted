@@ -169,7 +169,8 @@ class AlertRepositoryFirestoreInstrumentedTest {
             status = AlertStatus.OPEN,
             petName = "Luna",
             petSpecies = Species.CAT,
-            petPhotoUrl = "https://example.com/luna.jpg",
+            petPhotoUrls =
+                listOf("https://example.com/luna-1.jpg", "https://example.com/luna-2.jpg"),
             petAllergies = listOf("chicken"),
             petBehaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
         )
@@ -708,6 +709,43 @@ class AlertRepositoryFirestoreInstrumentedTest {
             Location(46.0, 6.0),
             2000L,
         )
+
+    assertTrue(
+        "Expected NoSuchElementException, got ${result.exceptionOrNull()}",
+        result.exceptionOrNull() is NoSuchElementException,
+    )
+  }
+
+  @Test
+  fun updatePetPhotos_onOpenAlert_replacesOnlyThePhotos() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+    val urls = List(5) { "firestore://photos/${alert.petId}_$it" }
+
+    val result = repository.updatePetPhotos(alert.id, urls)
+
+    assertTrue("Should update: ${result.exceptionOrNull()?.message}", result.isSuccess)
+    assertEquals(
+        alert.copy(petPhotoUrls = urls),
+        repository.getAlertById(alert.id).getOrThrow(),
+    )
+  }
+
+  @Test
+  fun updatePetPhotos_onClosedAlert_succeedsAndLeavesTheAlert() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+    nowMillis = 5_000L
+    repository.closeAlert(alert.id).getOrThrow()
+    val closed = repository.getAlertById(alert.id).getOrThrow()
+
+    val result = repository.updatePetPhotos(alert.id, listOf("firestore://photos/new"))
+
+    assertTrue("Should succeed: ${result.exceptionOrNull()?.message}", result.isSuccess)
+    assertEquals(closed, repository.getAlertById(alert.id).getOrThrow())
+  }
+
+  @Test
+  fun updatePetPhotos_returnsNoSuchElementWhenAlertDoesNotExist() = runBlocking {
+    val result = repository.updatePetPhotos("missing-${java.util.UUID.randomUUID()}", emptyList())
 
     assertTrue(
         "Expected NoSuchElementException, got ${result.exceptionOrNull()}",

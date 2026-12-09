@@ -12,6 +12,7 @@ import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
+import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
@@ -23,6 +24,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.trust.TrustRepository
+import com.android.spotted.model.vote.VoteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,8 @@ class MyAlertViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     /** Names the place the pet was last seen, for the shared text; null: coordinates instead. */
     private val addressRepository: AddressRepository? = null,
+    /** Counts the votes on hidden sightings, for "Flagged as false by 4 people"; null: no count. */
+    private val voteRepository: VoteRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MyAlertUiState())
@@ -45,6 +49,8 @@ class MyAlertViewModel(
   // Tracks the stream error so a successful snapshot clears only that error, not action errors.
   private var sightingsError: String? = null
   private var trustLevelsRequestId = 0L
+  // Sightings whose street was already asked for, so a failure or a new snapshot never re-asks
+  private val streetRequested = mutableSetOf<String>()
 
   init {
     loadAlert()
@@ -69,6 +75,7 @@ class MyAlertViewModel(
                           alert = alert,
                           isLoading = false,
                           isClosed = alert.status == AlertStatus.CLOSED,
+                          nowMillis = now(),
                       )
                     }
                     observeSightings(alert)
@@ -99,19 +106,25 @@ class MyAlertViewModel(
         result.fold(
             onSuccess = { sightings ->
               val reporterIds = sightings.mapTo(mutableSetOf()) { it.reporterId }
+              val hiddenIds =
+                  sightings.filter { it.status == SightingStatus.VOTED_FALSE }.map { it.id }
               _uiState.update {
                 it.copy(
                     sightings = sightings,
+                    hiddenVoteCounts = it.hiddenVoteCounts.filterKeys { id -> id in hiddenIds },
                     reporterTrustLevels =
                         it.reporterTrustLevels.filterKeys { reporterId ->
                           reporterId in reporterIds
                         },
                     likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
+                    nowMillis = now(),
                     errorMessage = if (it.errorMessage == sightingsError) null else it.errorMessage,
                 )
               }
               sightingsError = null
               loadTrustLevels(sightings)
+              loadHiddenVoteCounts(hiddenIds)
+              loadStreetNames(sightings)
             },
             onFailure = { failure ->
               val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
@@ -121,6 +134,23 @@ class MyAlertViewModel(
         )
       }
     }
+  }
+
+  /**
+   * Names the street of each sighting ("Rue de Veyrier"). A sighting keeps the same place, so its
+   * street is asked for once, even if that fails; without a name, the screen shows its coordinates.
+   */
+  private fun loadStreetNames(sightings: List<Sighting>) {
+    val repository = addressRepository ?: return
+    sightings
+        .filter { streetRequested.add(it.id) }
+        .forEach { sighting ->
+          viewModelScope.launch {
+            repository.streetName(sighting.location).onSuccess { street ->
+              _uiState.update { it.copy(streetNames = it.streetNames + (sighting.id to street)) }
+            }
+          }
+        }
   }
 
   /** Loads optional trust metadata separately so a failed read never hides its sighting. */
@@ -158,6 +188,22 @@ class MyAlertViewModel(
                 )
           }
         }
+  }
+
+  /** Loads how many users flagged each hidden sighting; a failed read only leaves out its count. */
+  private fun loadHiddenVoteCounts(hiddenIds: List<String>) {
+    val repository = voteRepository ?: return
+    hiddenIds.forEach { id ->
+      viewModelScope.launch {
+        repository.getVoteCount(id).onSuccess { count ->
+          _uiState.update { state ->
+            // The sighting may have been restored while its votes were being counted
+            if (state.hiddenSightings.none { it.id == id }) state
+            else state.copy(hiddenVoteCounts = state.hiddenVoteCounts + (id to count))
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -311,6 +357,7 @@ class MyAlertViewModel(
                   this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {
                     AddressRepositoryGeocoder(it)
                   },
+              voteRepository = VoteRepositoryFirestore(),
           )
         }
       }
