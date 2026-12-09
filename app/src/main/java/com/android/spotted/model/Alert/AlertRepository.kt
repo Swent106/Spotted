@@ -43,6 +43,12 @@ interface AlertRepository {
   ): Result<Boolean>
 
   /**
+   * Replaces the pet photos of the open alert [alertId] with [photoUrls], cover first. A closed
+   * alert is left as it is. Fails with [NoSuchElementException] if it doesn't exist.
+   */
+  suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit>
+
+  /**
    * Returns open alerts within the inclusive [radiusKm] of [center], filtered by exact distance and
    * ordered newest first. Alerts with the same [Alert.lostAtMillis] are ordered by ascending
    * [Alert.id].
