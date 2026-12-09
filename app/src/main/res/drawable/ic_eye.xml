@@ -1,0 +1,19 @@
+<!-- "icon/eye" from the Spotted Figma (frame 13): the My sightings card and its empty list. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:pathData="M2.291,11C2.291,11 5.499,5.042 11,5.042C16.499,5.042 19.708,11 19.708,11C19.708,11 16.499,16.958 11,16.958C5.499,16.958 2.291,11 2.291,11Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M13.567,11C13.567,12.417 12.418,13.566 11,13.566C9.583,13.566 8.434,12.417 8.434,11C8.434,9.582 9.583,8.433 11,8.433C12.418,8.433 13.567,9.582 13.567,11Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
