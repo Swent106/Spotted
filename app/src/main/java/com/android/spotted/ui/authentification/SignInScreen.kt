@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -67,10 +66,6 @@ fun SignInContent(state: SignInUiState, onSignInClick: () -> Unit) {
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .testTag(SignInScreenTestTags.SCREEN)
   ) {
     if (maxWidth > maxHeight) {

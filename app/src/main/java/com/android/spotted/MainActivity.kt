@@ -8,7 +8,6 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -30,9 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
@@ -309,15 +305,9 @@ fun WithAppOfflineBanner(
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   val showsBanner = showsAppOfflineBanner(isOnline, route)
-  // The screens' background and paw texture (as on Home) behind the banner, so the strip above
-  // the screen looks like part of it in both themes
-  Box(modifier.fillMaxSize().background(SpottedTheme.colors.homeBackground)) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
+  // The screens' background behind the banner, so the strip above the screen looks like part of it
+  // in both themes
+  Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
     Column(Modifier.fillMaxSize()) {
       if (showsBanner) {
         OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))

@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +79,7 @@ import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.ui.components.LikelyAreaLegend
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
-import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.components.showLikelyArea
 import com.android.spotted.ui.home.timeAgo
@@ -527,7 +526,7 @@ private fun HiddenSightingRow(
     Spacer(Modifier.width(8.dp))
     Text(
         "Restore",
-        style = jakarta(11, 14f, 700, SpottedTheme.colors.blue),
+        style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText),
         modifier =
             Modifier.clip(CircleShape)
                 .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
@@ -548,7 +547,7 @@ private fun NumberPin(number: Int) {
           .border(2.dp, SpottedTheme.colors.blue, CircleShape),
       contentAlignment = Alignment.Center,
   ) {
-    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blue))
+    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blueText))
   }
 }
 
@@ -567,9 +566,9 @@ private fun DirectionChip(sightingId: String, heading: Int) {
     Text(
         "↑",
         modifier = Modifier.graphicsLayer { rotationZ = heading.toFloat() },
-        style = jakarta(12, 14f, 700, SpottedTheme.colors.blue),
+        style = jakarta(12, 14f, 700, SpottedTheme.colors.blueText),
     )
-    Text(compassLabel(heading), style = jakarta(11, 14f, 700, SpottedTheme.colors.blue))
+    Text(compassLabel(heading), style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText))
   }
 }
 
@@ -623,8 +622,8 @@ private fun TrustBadge(level: TrustLevel) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Text("★", style = jakarta(14, 18f, 700, SpottedTheme.colors.rankYou))
-    Text(label, style = jakarta(12, 16f, 700, SpottedTheme.colors.rankYou))
+    Text("★", style = jakarta(14, 18f, 700, SpottedTheme.colors.blueText))
+    Text(label, style = jakarta(12, 16f, 700, SpottedTheme.colors.blueText))
   }
 }
 
@@ -673,7 +672,7 @@ private fun <T : Enum<T>> Iterable<T>.displayNames(): String = sortedBy {
 private fun StatusChip(sighting: Sighting) {
   val (label, color) =
       when (sighting.status) {
-        SightingStatus.PENDING -> "New" to SpottedTheme.colors.blue
+        SightingStatus.PENDING -> "New" to SpottedTheme.colors.blueText
         SightingStatus.CONFIRMED -> "Confirmed" to SpottedTheme.colors.success
         SightingStatus.DISMISSED -> "Dismissed" to SpottedTheme.colors.error
         SightingStatus.VOTED_FALSE -> "Hidden" to SpottedTheme.colors.textSecondary
@@ -690,8 +689,8 @@ private fun StatusChip(sighting: Sighting) {
 
 /**
  * OpenStreetMap view with a numbered pin per sighting and the likely area as a circle, the pet's
- * photo at its centre. It reuses the app's map setup ([createMapView]) and pauses the map with the
- * screen.
+ * photo at its centre. It reuses the app's map setup ([rememberMapView]) and pauses the map with
+ * the screen.
  */
 @Composable
 private fun MyAlertMap(
@@ -702,14 +701,7 @@ private fun MyAlertMap(
     petPhotoUrl: String? = null,
 ) {
   val context = LocalContext.current
-  val mapView = remember { createMapView(context) }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  val mapView = rememberMapView()
   // Re-centre when the centre moves (a new likely area), not on every recomposition
   LaunchedEffect(center) {
     mapView.controller.setZoom(MAP_ZOOM)
