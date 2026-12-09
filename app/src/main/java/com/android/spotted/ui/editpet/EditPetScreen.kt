@@ -1,7 +1,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.editpet
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -94,7 +91,8 @@ fun EditPetScreen(
       onBack = onBack,
       onNameChange = viewModel::onNameChanged,
       onSpeciesSelect = viewModel::onSpeciesChanged,
-      onPhotoChange = viewModel::onPhotoChanged,
+      onPhotoAdd = viewModel::onPhotoAdded,
+      onPhotoRemove = viewModel::onPhotoRemoved,
       onPhotoError = viewModel::onPhotoPickerError,
       onDescriptionChange = viewModel::onDescriptionChanged,
       onAllergiesChange = viewModel::onAllergiesChanged,
@@ -116,7 +114,8 @@ fun EditPetContent(
     onBack: () -> Unit,
     onNameChange: (String) -> Unit,
     onSpeciesSelect: (Species) -> Unit,
-    onPhotoChange: (String?) -> Unit,
+    onPhotoAdd: (String) -> Unit,
+    onPhotoRemove: (String) -> Unit,
     onPhotoError: () -> Unit,
     onDescriptionChange: (String) -> Unit,
     onAllergiesChange: (List<String>) -> Unit,
@@ -131,13 +130,6 @@ fun EditPetContent(
           .background(SpottedTheme.colors.screenBackground)
           .testTag(EditPetScreenTestTags.SCREEN)
   ) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alpha = 0.4f,
-        modifier = Modifier.fillMaxSize(),
-    )
     if (state.isLoading) {
       CircularProgressIndicator(
           color = SpottedTheme.colors.blue,
@@ -163,7 +155,8 @@ fun EditPetContent(
           onBack,
           onNameChange,
           onSpeciesSelect,
-          onPhotoChange,
+          onPhotoAdd,
+          onPhotoRemove,
           onPhotoError,
           onDescriptionChange,
           onAllergiesChange,
@@ -183,7 +176,8 @@ private fun EditPetForm(
     onBack: () -> Unit,
     onNameChange: (String) -> Unit,
     onSpeciesSelect: (Species) -> Unit,
-    onPhotoChange: (String?) -> Unit,
+    onPhotoAdd: (String) -> Unit,
+    onPhotoRemove: (String) -> Unit,
     onPhotoError: () -> Unit,
     onDescriptionChange: (String) -> Unit,
     onAllergiesChange: (List<String>) -> Unit,
@@ -211,8 +205,10 @@ private fun EditPetForm(
       FormCard {
         SectionLabel(R.string.add_pets_photo_section)
         PetPhotoPicker(
-            photoUri = state.photoUri,
-            onPhotoSelected = onPhotoChange,
+            photoUris = state.photoUris,
+            canAddPhoto = state.canAddPhoto,
+            onPhotoAdded = onPhotoAdd,
+            onPhotoRemoved = onPhotoRemove,
             onPhotoError = onPhotoError,
             isSaving = state.saving,
         )

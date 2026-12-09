@@ -127,7 +127,7 @@ class HomeNavigationTest {
 
   @Test
   fun reportMissingButton_opensReportMissing() {
-    scrollTo(HomeScreenTestTags.REPORT_MISSING_BUTTON).performClick()
+    node(HomeScreenTestTags.REPORT_MISSING_BUTTON).performClick()
 
     node(REPORT_MISSING_SCREEN).assertIsDisplayed()
   }
@@ -167,7 +167,7 @@ class HomeNavigationTest {
 
   @Test
   fun scanTagFromHome_opensSightingFlowForThatAlert() {
-    scrollTo(HomeScreenTestTags.SCAN_TAG_BUTTON).performClick()
+    node(HomeScreenTestTags.SCAN_TAG_BUTTON).performClick()
 
     node(SCAN_TAG_SCREEN).assertIsDisplayed()
     node(SCAN_TAG_REPORT_SIGHTING).performClick()

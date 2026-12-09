@@ -1,6 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -14,11 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -32,11 +36,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.test.espresso.Espresso
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.pressBack
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.android.spotted.model.Location
+import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -233,7 +239,9 @@ class MapPickerTest {
     setContent(location = DefaultMapCenter)
     openFullScreen()
 
-    Espresso.pressBack()
+    // Sent to the dialog's own window: Espresso.pressBack() goes to the focused window, which under
+    // load can still be the activity behind the dialog
+    onView(isRoot()).inRoot(isDialog()).perform(pressBack())
 
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
   }
@@ -243,7 +251,7 @@ class MapPickerTest {
     lateinit var mapView: MapView
     composeTestRule.setContent {
       AndroidView(
-          factory = { context -> createMapView(context).also { mapView = it } },
+          factory = { context -> createMapView(context, darkTheme = false).also { mapView = it } },
           modifier = Modifier.size(300.dp),
       )
     }
@@ -263,7 +271,77 @@ class MapPickerTest {
     }
   }
 
-  /** The only MapView under [view]: the preview's, while the full-screen map is closed. */
+  @Test
+  fun mapTiles_areDarkInDarkTheme_andUnchangedInLightTheme() {
+    var darkTheme by mutableStateOf(false)
+    composeTestRule.setContent {
+      SpottedTheme(darkTheme = darkTheme) {
+        // A new map for each theme, as when the screen is opened
+        key(darkTheme) {
+          MapPicker(
+              location = null,
+              radiusKm = 3,
+              onLocationChange = {},
+              title = TITLE,
+              modifier = Modifier.fillMaxWidth().height(200.dp),
+          )
+        }
+      }
+    }
+
+    assertMapIsLight("preview", previewMap())
+    openFullScreen()
+    assertMapIsLight("full screen", fullScreenMap())
+
+    // The new key also closes the full-screen map
+    darkTheme = true
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    assertMapIsDark("preview", previewMap())
+    openFullScreen()
+    assertMapIsDark("full screen", fullScreenMap())
+  }
+
+  private fun assertMapIsLight(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in light theme: $brightness", brightness > 0.6f)
+  }
+
+  private fun assertMapIsDark(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in dark theme: $brightness", brightness < 0.4f)
+  }
+
+  /**
+   * Average brightness (0 black, 1 white) of the middle of [map], away from the labels. The tiles
+   * may not be loaded: osmdroid then draws a light placeholder, which goes through the same filter.
+   */
+  private fun brightness(map: MapView): Float {
+    val bitmap = composeTestRule.runOnIdle {
+      Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888).also {
+        map.draw(Canvas(it))
+      }
+    }
+    val middle =
+        (bitmap.width / 4 until bitmap.width * 3 / 4 step 8).flatMap { x ->
+          (bitmap.height / 4 until bitmap.height * 3 / 4 step 8).map { y ->
+            Color(bitmap.getPixel(x, y)).run { (red + green + blue) / 3 }
+          }
+        }
+    return middle.average().toFloat()
+  }
+
+  private fun previewMap(): MapView = composeTestRule.runOnIdle {
+    findMapView(composeTestRule.activity.window.decorView)
+  }
+
+  /** The map of the full-screen dialog, which has its own window. */
+  private fun fullScreenMap(): MapView {
+    lateinit var map: MapView
+    onView(isRoot()).inRoot(isDialog()).check { root, _ -> map = findMapView(root) }
+    return map
+  }
+
+  /** The only MapView under [view]. */
   private fun findMapView(view: View): MapView =
       checkNotNull(findMapViewOrNull(view)) { "No MapView on the screen" }
 

@@ -139,9 +139,10 @@ describe("Firestore security rules", () => {
     });
   }
 
+  // Another user gets the pet when scanning its tag (#616)
   const readCases = [
     { who: "owner", userId: "owner-1", allowed: true },
-    { who: "another user", userId: "owner-2", allowed: false },
+    { who: "another user", userId: "owner-2", allowed: true },
     { who: "anonymous user", userId: null, allowed: false },
   ];
 
@@ -586,6 +587,32 @@ describe("Firestore security rules", () => {
     await assertFails(updateDoc(profile, { createdAt: serverTimestamp() }));
   });
 
+  /** A profile saved before createdAt existed (#462). */
+  async function seedProfileWithoutCreatedAt(uid) {
+    const { createdAt, ...old } = userProfile(uid);
+    await testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), "users", uid), old),
+    );
+  }
+
+  it("allows updating a profile without createdAt when it sets it to the server time", async () => {
+    await seedProfileWithoutCreatedAt("user-1");
+    const db = firestoreForUser("user-1");
+
+    // Like UserRepositoryFirestore.saveUser: nothing to read back, so it sends the server time
+    await assertSucceeds(
+      setDoc(doc(db, "users", "user-1"), userProfile("user-1", { name: "Alex" })),
+    );
+  });
+
+  it("denies updating a profile without createdAt with another createdAt or none", async () => {
+    await seedProfileWithoutCreatedAt("user-1");
+    const profile = doc(firestoreForUser("user-1"), "users", "user-1");
+
+    await assertFails(updateDoc(profile, { createdAt: SEEDED_CREATED_AT }));
+    await assertFails(updateDoc(profile, { name: "Alex" }));
+  });
+
   it("denies a profile update that removes createdAt", async () => {
     await seedUser("user-1");
     const db = firestoreForUser("user-1");
@@ -930,6 +957,47 @@ describe("Firestore alert access rules", () => {
       await assertFails(publishAlert({ petPhotoUrls: value }));
     });
   }
+
+  it("photos: the owner can change those of their open alert, up to 5", async () => {
+    await seedAlert();
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    for (const count of [1, 5, 0]) {
+      await assertSucceeds(updateDoc(alert, { petPhotoUrls: photoUrls(count) }));
+    }
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: changing those of an open alert to ${what} is denied`, async () => {
+      await seedAlert();
+      const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+      await assertFails(updateDoc(alert, { petPhotoUrls: value }));
+    });
+  }
+
+  it("photos: another user or an anonymous one is denied changing those of an alert", async () => {
+    await seedAlert();
+    const anonymous = testEnvironment.unauthenticatedContext().firestore();
+
+    for (const db of [firestoreForUser("owner-2"), anonymous]) {
+      await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { petPhotoUrls: photoUrls(1) }));
+    }
+  });
+
+  it("photos: those of a closed alert can't be changed", async () => {
+    await seedAlert(closing);
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { petPhotoUrls: photoUrls(1) }));
+  });
+
+  it("photos: the pet's name can't be changed along with them", async () => {
+    await seedAlert();
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { petPhotoUrls: photoUrls(1), petName: "Max" }));
+  });
 
   it("photos: an alert stored with the old single photo can still be closed", async () => {
     await seedAlert({ petPhotoUrl: "firestore://photos/pet-1" });
@@ -1367,6 +1435,18 @@ describe("Firestore alert access rules", () => {
   it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
     for (const distanceKm of [0, MAX_FOUND_DISTANCE_KM]) {
       await assertSucceeds(closeWith(found({ distanceKm })));
+    }
+  });
+
+  it("found: durationMillis accepts zero and positive integers", async () => {
+    for (const durationMillis of [0, 3_600_000]) {
+      await assertSucceeds(closeWith(found({ durationMillis })));
+    }
+  });
+
+  it("found: negative, fractional or string durationMillis values are denied", async () => {
+    for (const durationMillis of [-1, 1.5, "1h"]) {
+      await assertFails(closeWith(found({ durationMillis })));
     }
   });
 

@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
 import android.content.ActivityNotFoundException
@@ -10,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,6 +22,13 @@ internal data class PhotoPickerActions(
     val pickFromGallery: () -> Unit,
     val takePhoto: () -> Unit,
 )
+
+/** Whether to offer the camera: false on devices without one. */
+@Composable
+internal fun rememberDeviceHasCamera(): Boolean {
+  val context = LocalContext.current
+  return remember(context) { CameraPhotoFile.deviceHasCamera(context) }
+}
 
 /** Shared gallery and camera launchers used by pet, profile, and sighting photos. */
 @Composable

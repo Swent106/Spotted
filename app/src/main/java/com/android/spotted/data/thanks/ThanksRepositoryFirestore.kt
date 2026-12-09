@@ -48,6 +48,17 @@ class ThanksRepositoryFirestore(
     }
   }
 
+  // Malformed documents are left out, as in observeThanksReceived
+  override suspend fun getThanksForAlert(alertId: String): Result<List<Thanks>> = firestoreResult {
+    thanksCollection
+        .whereEqualTo(ALERT_ID, alertId)
+        .get()
+        .await()
+        .documents
+        .mapNotNull { it.toThanks() }
+        .sortedBy { it.id }
+  }
+
   override suspend fun getThanksCount(helperId: String): Result<Int> = firestoreResult {
     thanksCollection
         .whereEqualTo(HELPER_ID, helperId)

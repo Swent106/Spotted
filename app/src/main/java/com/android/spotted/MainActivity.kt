@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted
 
 import android.content.Intent
@@ -8,7 +9,6 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -30,14 +30,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -71,6 +69,8 @@ import com.android.spotted.ui.home.HomeScreen
 import com.android.spotted.ui.linktag.LinkTagScreen
 import com.android.spotted.ui.linktag.LinkTagViewModel
 import com.android.spotted.ui.map.AlertsMapScreen
+import com.android.spotted.ui.myalert.FoundFormScreen
+import com.android.spotted.ui.myalert.FoundFormViewModel
 import com.android.spotted.ui.myalert.MyAlertScreen
 import com.android.spotted.ui.myalert.MyAlertViewModel
 import com.android.spotted.ui.notifications.NotificationsScreen
@@ -119,6 +119,10 @@ object Route {
   /** The owner's view of their own alert: sightings, likely area, "My pet is home". */
   private const val MY_ALERT_BASE = "my_alert"
   const val MY_ALERT = "$MY_ALERT_BASE/{$ALERT_ID}"
+  /** Optional details about how and where the owner's pet was found. */
+  private const val FOUND_FORM_BASE = "found_form"
+  const val FOUND_FORM = "$FOUND_FORM_BASE/{$ALERT_ID}"
+  const val FOUND_CLOSED_RESULT = "found_closed"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
@@ -131,6 +135,8 @@ object Route {
   fun linkTag(petId: String) = "$LINK_TAG_BASE/$petId"
 
   fun myAlert(alertId: String) = "$MY_ALERT_BASE/$alertId"
+
+  fun foundForm(alertId: String) = "$FOUND_FORM_BASE/$alertId"
 
   fun alertDetail(alertId: String) = "$ALERT/$alertId"
 
@@ -309,15 +315,9 @@ fun WithAppOfflineBanner(
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   val showsBanner = showsAppOfflineBanner(isOnline, route)
-  // The screens' background and paw texture (as on Home) behind the banner, so the strip above
-  // the screen looks like part of it in both themes
-  Box(modifier.fillMaxSize().background(SpottedTheme.colors.homeBackground)) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
+  // The screens' background behind the banner, so the strip above the screen looks like part of it
+  // in both themes
+  Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
     Column(Modifier.fillMaxSize()) {
       if (showsBanner) {
         OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
@@ -439,12 +439,35 @@ fun NavGraphBuilder.homeDestinations(
         { onBack, onOpenAlert ->
           NotificationsScreen(onBack = onBack, onOpenAlert = onOpenAlert)
         },
-    myAlertContent: @Composable (alertId: String, onBack: () -> Unit) -> Unit = { alertId, onBack ->
-      MyAlertScreen(
-          viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
-          onBack = onBack,
-      )
-    },
+    myAlertContent:
+        @Composable
+        (
+            alertId: String,
+            foundClosed: Boolean,
+            onFoundClosedHandled: () -> Unit,
+            onMarkFound: () -> Unit,
+            onBack: () -> Unit,
+        ) -> Unit =
+        { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
+          MyAlertScreen(
+              viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
+              onBack = onBack,
+              onMarkFound = onMarkFound,
+              reloadAfterFound = foundClosed,
+              onReloadAfterFoundHandled = onFoundClosedHandled,
+          )
+        },
+    foundFormContent:
+        @Composable
+        (alertId: String, onDone: () -> Unit, onBack: () -> Unit) -> Unit =
+        { alertId, onDone, onBack ->
+          FoundFormScreen(
+              viewModel =
+                  viewModel(key = "found-$alertId", factory = FoundFormViewModel.Factory(alertId)),
+              onDone = onDone,
+              onBack = onBack,
+          )
+        },
     reportMissingContent: @Composable (onDone: () -> Unit) -> Unit = { onDone ->
       ReportMissingScreen(
           onBack = onDone,
@@ -637,9 +660,34 @@ fun NavGraphBuilder.homeDestinations(
     reportSightingContent(null) { navController.popBackStackSafely() }
   }
   composable(Route.MY_ALERT) { entry ->
-    myAlertContent(entry.arguments?.getString(Route.ALERT_ID).orEmpty()) {
+    val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
+    // Set by the found form; read as a flow and cleared once handled, not during composition
+    val foundClosed by
+        entry.savedStateHandle
+            .getStateFlow(Route.FOUND_CLOSED_RESULT, false)
+            .collectAsStateWithLifecycle()
+    myAlertContent(
+        alertId,
+        foundClosed,
+        { entry.savedStateHandle[Route.FOUND_CLOSED_RESULT] = false },
+        dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
+    ) {
       navController.popBackStackSafely()
     }
+  }
+  composable(Route.FOUND_FORM) { entry ->
+    val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
+    foundFormContent(
+        alertId,
+        {
+          navController
+              .getBackStackEntry(Route.MY_ALERT)
+              .savedStateHandle
+              .set(Route.FOUND_CLOSED_RESULT, true)
+          navController.popBackStackSafely()
+        },
+        { navController.popBackStackSafely() },
+    )
   }
 }
 

@@ -163,7 +163,7 @@ private fun OfflineBanner(onRetryClick: () -> Unit) {
         onClick = onRetryClick,
         modifier = Modifier.testTag(HomeScreenTestTags.OFFLINE_RETRY),
     ) {
-      Text(HomeScreenTexts.RETRY, color = SpottedTheme.colors.blue)
+      Text(HomeScreenTexts.RETRY, color = SpottedTheme.colors.blueText)
     }
   }
 }

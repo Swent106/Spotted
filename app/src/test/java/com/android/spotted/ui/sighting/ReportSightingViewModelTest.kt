@@ -1643,6 +1643,17 @@ class ReportSightingViewModelTest {
     assertTrue(vm.uiState.value.canSubmit)
   }
 
+  @Test
+  fun cameraUnavailable_isShown_untilAPhotoIsChosenFromTheGallery() {
+    assertFalse(viewModel.uiState.value.cameraUnavailable)
+
+    viewModel.onCameraUnavailable()
+    assertTrue(viewModel.uiState.value.cameraUnavailable)
+
+    viewModel.setPhotoUri(PHOTO)
+    assertFalse(viewModel.uiState.value.cameraUnavailable)
+  }
+
   /** A form with "No matching alert" that has everything except the photo. */
   private fun validNoMatchState() =
       ReportSightingUiState(
