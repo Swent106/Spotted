@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
 import androidx.activity.compose.BackHandler
@@ -63,7 +64,13 @@ fun FoundFormScreen(
     onBack: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  LaunchedEffect(state.isClosed) { if (state.isClosed) onDone() }
+  LaunchedEffect(state.isClosed, state.sent) {
+    when {
+      state.sent -> onDone()
+      // Already closed before this screen opened (e.g. from another device): nothing to celebrate
+      state.isClosed -> onBack()
+    }
+  }
   FoundFormContent(
       state = state,
       petName = state.alert?.petName ?: "your pet",
