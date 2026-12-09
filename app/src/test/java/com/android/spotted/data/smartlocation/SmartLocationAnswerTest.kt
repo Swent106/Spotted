@@ -2,6 +2,7 @@
 package com.android.spotted.data.smartlocation
 
 import com.android.spotted.model.Location
+import com.android.spotted.model.distanceKm
 import com.android.spotted.model.places.Place
 import com.android.spotted.model.places.PlaceKind
 import com.android.spotted.model.sighting.LikelyArea
@@ -57,9 +58,21 @@ class SmartLocationAnswerTest {
   }
 
   @Test
+  fun answer_inOneCodeFence_isAccepted() {
+    val json = """{"placeIndex": 1, "confidence": "HIGH", "reason": "Quiet field."}"""
+
+    assertEquals(field, parse("```json\n$json\n```").getOrThrow().place)
+    assertEquals(field, parse("```\n$json\n```").getOrThrow().place)
+  }
+
+  @Test
+  fun answer_inACodeFence_isStillChecked() {
+    assertRefused("```json\n{\"placeIndex\": 1}\n```")
+  }
+
+  @Test
   fun notJson_isRefused() {
     assertRefused("The cat is probably in the field.")
-    assertRefused("```json\n{\"placeIndex\": 1}\n```")
     assertRefused("")
     assertRefused("[1, \"HIGH\", \"reason\"]")
   }
@@ -83,12 +96,42 @@ class SmartLocationAnswerTest {
   @Test
   fun reason_missingOrBlank_isRefused() {
     assertRefused("""{"placeIndex": 1, "confidence": "HIGH"}""")
+    assertRefused("""{"placeIndex": 1, "confidence": "HIGH", "reason": null}""")
+    assertRefused("""{"placeIndex": 1, "confidence": "HIGH", "reason": 42}""")
     assertRefused("""{"placeIndex": 1, "confidence": "HIGH", "reason": "   "}""")
   }
 
   @Test
   fun placeOutsideTheLikelyArea_isRefused() {
     assertRefused("""{"placeIndex": 2, "confidence": "LOW", "reason": "By the lake."}""")
+  }
+
+  @Test
+  fun placeExactlyOnTheEdgeOfTheLikelyArea_isAccepted() {
+    val edge = area.copy(radiusMeters = area.center.distanceKm(field.location) * 1000)
+
+    val result =
+        parseSmartLocationAnswer(
+            """{"placeIndex": 1, "confidence": "LOW", "reason": "On the edge."}""",
+            places,
+            edge,
+        )
+
+    assertEquals(field, result.getOrThrow().place)
+  }
+
+  @Test
+  fun waterInsideTheLikelyArea_isRefused() {
+    val pond = Place(PlaceKind.WATER, "Étang", Location(46.5192, 6.5667), 10, "N")
+
+    val result =
+        parseSmartLocationAnswer(
+            """{"placeIndex": 0, "confidence": "HIGH", "reason": "In the pond."}""",
+            listOf(pond),
+            area,
+        )
+
+    assertTrue(result.exceptionOrNull() is InvalidSmartLocationAnswerException)
   }
 
   @Test

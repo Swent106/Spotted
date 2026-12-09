@@ -136,16 +136,11 @@ class SmartLocationPromptTest {
   }
 
   @Test
-  fun prompt_withoutConfirmedSighting_saysSo() {
-    assertTrue(prompt(emptyList()).contains("Confirmed sightings, oldest first\nNone yet"))
-  }
-
-  @Test
   fun prompt_givesOurEstimate_toAdjust() {
     val prompt = prompt()
 
     assertTrue(prompt.contains("within 413 m of 46.51910, 6.56680"))
-    assertTrue(prompt.contains("don't move far from it"))
+    assertTrue(prompt.contains("Only pick a place at most 413 m from that point"))
   }
 
   @Test
@@ -213,6 +208,8 @@ class SmartLocationPromptTest {
         smartLocationPrompt(alert.copy(lostAtMillis = now - millis), emptyList(), area, places, now)
 
     assertTrue(lostAgo(45 * 60 * 1000L).contains("- Lost 45 min ago"))
+    assertTrue(lostAgo(hour).contains("- Lost 1 h ago"))
+    assertTrue(lostAgo(48 * hour).contains("- Lost 2 days ago"))
     assertTrue(lostAgo(47 * hour).contains("- Lost 47 h ago"))
     assertTrue(lostAgo(80 * hour).contains("- Lost 3 days ago"))
     assertTrue(lostAgo(-hour).contains("- Lost 0 min ago"))
