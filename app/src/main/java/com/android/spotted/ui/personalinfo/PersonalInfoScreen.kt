@@ -57,6 +57,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +93,9 @@ object PersonalInfoScreenTestTags {
   const val USERNAME_HINT = "personalInfo_usernameHint"
   const val FIRST_NAME_INPUT = "personalInfo_firstNameInput"
   const val LAST_NAME_INPUT = "personalInfo_lastNameInput"
+  const val PHONE_INPUT = "personalInfo_phoneInput"
+  const val PHONE_HINT = "personalInfo_phoneHint"
+  const val PHONE_ERROR = "personalInfo_phoneError"
   const val HOME_AREA_INPUT = "personalInfo_homeAreaInput"
   const val USE_MY_LOCATION = "personalInfo_useMyLocation"
   const val ERROR_MESSAGE = "personalInfo_errorMessage"
@@ -158,6 +162,7 @@ fun PersonalInfoContent(
     onCreateProfileClick: () -> Unit,
     isPickingPhoto: Boolean = false,
     onSuggestionPick: (AddressSuggestion) -> Unit = {},
+    onPhoneChange: (String) -> Unit = {},
 ) {
   Box(
       Modifier.fillMaxSize()
@@ -174,7 +179,7 @@ fun PersonalInfoContent(
       ) {
         Header(state.isEditing, onBackClick)
         Avatar(state.photoUri, onChangePhotoClick, !state.isSaving && !isPickingPhoto)
-        IdentityCard(state, onUsernameChange, onFirstNameChange, onLastNameChange)
+        IdentityCard(state, onUsernameChange, onFirstNameChange, onLastNameChange, onPhoneChange)
         HomeLocationCard(
             state,
             onHomeAreaChange,
@@ -300,6 +305,7 @@ private fun IdentityCard(
     onUsernameChange: (String) -> Unit,
     onFirstNameChange: (String) -> Unit,
     onLastNameChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
 ) {
   Card {
     Text(stringResource(R.string.personal_info_username_section), style = labelStyle)
@@ -338,6 +344,30 @@ private fun IdentityCard(
             capitalization = KeyboardCapitalization.Words,
         )
       }
+    }
+    Text(stringResource(R.string.personal_info_phone_section), style = labelStyle)
+    InputField(
+        value = state.phone,
+        onValueChange = onPhoneChange,
+        placeholder = stringResource(R.string.personal_info_phone_placeholder),
+        testTag = PersonalInfoScreenTestTags.PHONE_INPUT,
+        keyboardType = KeyboardType.Phone,
+        isError = state.phoneError != null,
+    )
+    // Format check only: the number is optional, and the error says what to fix
+    val phoneError = state.phoneError
+    if (phoneError != null) {
+      Text(
+          stringResource(phoneError, PersonalInfoUiState.MAX_PHONE_LENGTH),
+          style = jakarta(12, 16, FontWeight.SemiBold, SpottedTheme.colors.error),
+          modifier = Modifier.testTag(PersonalInfoScreenTestTags.PHONE_ERROR),
+      )
+    } else {
+      Text(
+          stringResource(R.string.personal_info_phone_hint),
+          style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+          modifier = Modifier.testTag(PersonalInfoScreenTestTags.PHONE_HINT),
+      )
     }
   }
 }
@@ -490,22 +520,34 @@ private fun InputField(
     testTag: String,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     imeAction: ImeAction = ImeAction.Next,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isError: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+  val shape = RoundedCornerShape(14.dp)
   BasicTextField(
       value = value,
       onValueChange = onValueChange,
       singleLine = true,
       textStyle = inputStyle,
-      keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = imeAction),
+      keyboardOptions =
+          KeyboardOptions(
+              capitalization = capitalization,
+              keyboardType = keyboardType,
+              imeAction = imeAction,
+          ),
       modifier = Modifier.fillMaxWidth().testTag(testTag),
       decorationBox = { innerTextField ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(shape)
                     .background(SpottedTheme.colors.inputBackground)
+                    .then(
+                        if (isError) Modifier.border(1.dp, SpottedTheme.colors.error, shape)
+                        else Modifier
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
           Box(Modifier.weight(1f)) {
@@ -612,6 +654,7 @@ fun PersonalInfoScreen(
       onUsernameChange = viewModel::onUsernameChanged,
       onFirstNameChange = viewModel::onFirstNameChanged,
       onLastNameChange = viewModel::onLastNameChanged,
+      onPhoneChange = viewModel::onPhoneChanged,
       onHomeAreaChange = viewModel::onHomeAreaChanged,
       onSuggestionPick = viewModel::onSuggestionPicked,
       onUseMyLocationClick = {

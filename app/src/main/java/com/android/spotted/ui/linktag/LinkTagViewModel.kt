@@ -64,10 +64,12 @@ class LinkTagViewModel(
 
   init {
     loadPet()
+    loadOwnerPhone()
   }
 
+  /** Ignored while the owner has no phone number: there is nothing to show. */
   fun onShowPhoneChanged(show: Boolean) {
-    if (isEditable()) _uiState.update { it.copy(showPhone = show) }
+    if (isEditable() && _uiState.value.hasPhone) _uiState.update { it.copy(showPhone = show) }
   }
 
   fun onShowEmailChanged(show: Boolean) {
@@ -85,7 +87,7 @@ class LinkTagViewModel(
     linkJob = viewModelScope.launch {
       val result =
           try {
-            link(tagWriter, showPhone = state.showPhone, showEmail = state.showEmail)
+            link(tagWriter, showPhone = state.isPhoneShown, showEmail = state.showEmail)
           } catch (exception: CancellationException) {
             Result.failure(exception)
           }
@@ -145,10 +147,12 @@ class LinkTagViewModel(
       return Result.failure(it)
     }
     val tagId = write.getOrThrow().tagId // The link succeeded, so the write did too.
+    // The owner's current number, read just before the tap: if it was removed since the screen
+    // opened, the tag doesn't show an empty one (a "Call" that dials nothing).
     val saved = attempt {
       petTagRepository.setVisibleContacts(
           tagId = tagId,
-          showPhone = showPhone,
+          showPhone = showPhone && owner.phone.isNotBlank(),
           showEmail = showEmail,
           phone = owner.phone,
           email = owner.email,
@@ -196,6 +200,19 @@ class LinkTagViewModel(
                 }
               },
           )
+    }
+  }
+
+  /**
+   * Reads the owner's phone number, so the phone switch is off and disabled when there is none. If
+   * the profile can't be read, the switch stays disabled: the email can still be shown, and [link]
+   * reads the profile again anyway.
+   */
+  private fun loadOwnerPhone() {
+    viewModelScope.launch {
+      loadOwner().onSuccess { owner ->
+        _uiState.update { it.copy(ownerPhone = owner.phone.trim()) }
+      }
     }
   }
 

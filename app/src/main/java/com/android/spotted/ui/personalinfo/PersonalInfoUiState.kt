@@ -1,6 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.personalinfo
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.user.UserProfile
@@ -11,7 +13,7 @@ data class PersonalInfoUiState(
     val lastName: String = "",
     val name: String = "",
     val email: String = "",
-    /** Not edited on this screen, but kept so that saving doesn't erase the stored phone. */
+    /** Optional: shown to people who scan the user's pet tags, if turned on for that tag. */
     val phone: String = "",
     val homeArea: String = "",
     /** Home pin placed on the map picker; lost pets are searched around it. */
@@ -36,16 +38,37 @@ data class PersonalInfoUiState(
   val cleanUsername: String
     get() = username.trim().removePrefix("@").trim()
 
+  /** [phone] as it is saved: without spaces around it; empty when the user has no number. */
+  val cleanPhone: String
+    get() = phone.trim()
+
+  /**
+   * Why the phone number is refused, shown under it as soon as it is typed; `null` when it is empty
+   * or valid. Only digits, spaces and a leading "+", within the Firestore rules' limit.
+   */
+  @get:StringRes
+  val phoneError: Int?
+    get() =
+        when {
+          !PHONE_FORMAT.matches(cleanPhone) -> R.string.personal_info_phone_invalid
+          cleanPhone.length > MAX_PHONE_LENGTH -> R.string.personal_info_phone_too_long
+          else -> null
+        }
+
   /** Whether the button can be tapped: to save the form, or to read the profile again. */
   val canSave: Boolean
     get() =
         (isProfileLoadFailed ||
-            (cleanUsername.isNotEmpty() && name.isNotBlank() && homeArea.isNotBlank())) &&
-            !isSaving &&
-            !isSignedOut
+            (cleanUsername.isNotEmpty() &&
+                name.isNotBlank() &&
+                homeArea.isNotBlank() &&
+                phoneError == null)) && !isSaving && !isSignedOut
 
   companion object {
     val ALERT_RADIUS_OPTIONS_KM = listOf(1, 3, 5, 10)
     const val DEFAULT_ALERT_RADIUS_KM = UserProfile.DEFAULT_ALERT_RADIUS_KM
+    const val MAX_PHONE_LENGTH = UserProfile.MAX_PHONE_LENGTH
+    /** Empty, or digits and spaces with an optional leading "+". */
+    private val PHONE_FORMAT = Regex("""^(\+?[0-9 ]*[0-9][0-9 ]*)?$""")
   }
 }

@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.personalinfo
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAddressRepository
@@ -178,6 +179,94 @@ class PersonalInfoViewModelTest {
 
         assertTrue(userRepository.getUser("user-1").isFailure)
         assertFalse(viewModel.uiState.value.isSaved)
+      }
+
+  private fun fillRequiredFields() {
+    viewModel.onUsernameChanged("jamie")
+    viewModel.onFirstNameChanged("Jamie")
+    viewModel.onHomeAreaChanged("Lausanne")
+  }
+
+  @Test
+  fun saveProfile_withAPhone_savesItWithoutSpacesAround() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        viewModel.onPhoneChanged(" +41 79 123 45 67 ")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals("+41 79 123 45 67", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun saveProfile_withNoPhone_savesAnEmptyOne() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        viewModel.onPhoneChanged("   ")
+
+        assertNull(viewModel.uiState.value.phoneError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals("", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun savedPhone_canBeChangedAndRemoved() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val editing = viewModelFor(userRepository)
+        advanceUntilIdle()
+        assertEquals("+41 79 123 45 67", editing.uiState.value.phone)
+
+        editing.onPhoneChanged("079 000 00 00")
+        editing.saveProfile()
+        advanceUntilIdle()
+        assertEquals("079 000 00 00", userRepository.getUser("user-1").getOrThrow().phone)
+
+        editing.onPhoneChanged("")
+        editing.saveProfile()
+        advanceUntilIdle()
+        assertEquals("", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun invalidPhone_showsAnErrorAndIsNotSaved() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        listOf("079 abc", "+", "41+79", "079-123", "++41 79").forEach { invalid ->
+          viewModel.onPhoneChanged(invalid)
+
+          assertEquals(
+              invalid,
+              R.string.personal_info_phone_invalid,
+              viewModel.uiState.value.phoneError,
+          )
+          assertFalse(invalid, viewModel.uiState.value.canSave)
+          viewModel.saveProfile()
+          advanceUntilIdle()
+        }
+
+        assertEquals(0, userRepository.saveCalls)
+      }
+
+  @Test
+  fun phoneLongerThanTheLimit_showsAnErrorAndIsNotSaved() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        val longest = "+" + "1".repeat(UserProfile.MAX_PHONE_LENGTH - 1)
+
+        viewModel.onPhoneChanged(longest)
+        assertNull(viewModel.uiState.value.phoneError)
+        assertTrue(viewModel.uiState.value.canSave)
+
+        viewModel.onPhoneChanged(longest + "1")
+        assertEquals(R.string.personal_info_phone_too_long, viewModel.uiState.value.phoneError)
+        assertFalse(viewModel.uiState.value.canSave)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(0, userRepository.saveCalls)
       }
 
   @Test

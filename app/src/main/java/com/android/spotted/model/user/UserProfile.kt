@@ -26,5 +26,7 @@ data class UserProfile(
     const val DEFAULT_ALERT_RADIUS_KM = 3
     /** Same limit as the Firestore rules. */
     const val MAX_USERNAME_LENGTH = 30
+    /** Same limit as the Firestore rules, on the profile and on the pet tags it is copied to. */
+    const val MAX_PHONE_LENGTH = 32
   }
 }

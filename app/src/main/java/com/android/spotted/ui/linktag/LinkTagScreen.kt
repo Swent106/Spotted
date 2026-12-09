@@ -339,10 +339,11 @@ private fun ContactsCard(
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
         R.string.link_tag_phone,
-        state.showPhone,
-        editable,
+        state.isPhoneShown,
+        editable && state.hasPhone,
         LinkTagScreenTestTags.PHONE_SWITCH,
         onShowPhoneChange,
+        detail = phoneDetail(state),
     )
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
@@ -355,6 +356,19 @@ private fun ContactsCard(
   }
 }
 
+/**
+ * What the phone row says under its label, as in the Figma: the owner's number, or that there is
+ * none yet once the profile says so. `null` while the profile is loading: the row then says whether
+ * the phone is shown, like the email row.
+ */
+@Composable
+private fun phoneDetail(state: LinkTagUiState): String? =
+    when {
+      state.ownerPhone == null -> null
+      !state.hasPhone -> stringResource(R.string.link_tag_no_phone)
+      else -> state.ownerPhone
+    }
+
 /** One contact and its switch. The whole row toggles, so its touch target is large enough. */
 @Composable
 private fun ContactRow(
@@ -363,8 +377,10 @@ private fun ContactRow(
     enabled: Boolean,
     testTag: String,
     onChange: (Boolean) -> Unit,
+    detail: String? = null,
 ) {
   val colors = SpottedTheme.colors
+  val status = stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden)
   Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
@@ -378,9 +394,12 @@ private fun ContactRow(
               .testTag(testTag),
   ) {
     Column(Modifier.weight(1f)) {
-      Text(stringResource(label), style = jakarta(14, 18f, 700, colors.ink))
       Text(
-          stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden),
+          stringResource(label),
+          style = jakarta(14, 18f, 700, if (enabled) colors.ink else colors.textMuted),
+      )
+      Text(
+          detail ?: status,
           style = jakarta(12, 16f, 500, colors.textSecondary),
       )
     }

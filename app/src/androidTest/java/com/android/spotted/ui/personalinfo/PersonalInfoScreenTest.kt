@@ -64,10 +64,12 @@ class PersonalInfoScreenTest {
       onAlertRadiusSelect: (Int) -> Unit = {},
       onCreateProfileClick: () -> Unit = {},
       onSuggestionPick: (AddressSuggestion) -> Unit = {},
+      onPhoneChange: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
       PersonalInfoContent(
           onSuggestionPick = onSuggestionPick,
+          onPhoneChange = onPhoneChange,
           state = state,
           onBackClick = onBackClick,
           onChangePhotoClick = {},
@@ -104,6 +106,49 @@ class PersonalInfoScreenTest {
         .onNodeWithTag(PersonalInfoScreenTestTags.USERNAME_HINT)
         .assertTextEquals("Choose a username")
     button().assertIsDisplayed().assertIsNotEnabled()
+  }
+
+  @Test
+  fun phoneField_isOptional_showsItsHint_andReportsTyping() {
+    val typed = mutableListOf<String>()
+    setContent(validState, onPhoneChange = { typed += it })
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_HINT)
+        .performScrollTo()
+        .assertTextEquals(
+            "Shown to people who scan your pet's tag, only if you turn it on for that tag."
+        )
+    composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR).assertDoesNotExist()
+    button().assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_INPUT)
+        .performScrollTo()
+        .performTextInput("+41 79")
+    assertEquals(listOf("+41 79"), typed)
+  }
+
+  @Test
+  fun invalidPhone_showsAnErrorUnderTheField_andDisablesCreateProfile() {
+    setContent(validState.copy(phone = "079 abc"))
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR)
+        .performScrollTo()
+        .assertTextEquals("Use only digits and spaces, with an optional + in front")
+    composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.PHONE_HINT).assertDoesNotExist()
+    button().assertIsNotEnabled()
+  }
+
+  @Test
+  fun tooLongPhone_showsTheLimit() {
+    setContent(validState.copy(phone = "1".repeat(33)))
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR)
+        .performScrollTo()
+        .assertTextEquals("The number can be at most 32 characters")
+    button().assertIsNotEnabled()
   }
 
   @Test

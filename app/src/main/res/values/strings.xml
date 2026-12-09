@@ -123,6 +123,11 @@
     <string name="personal_info_first_name_placeholder">First name</string>
     <string name="personal_info_last_name_section">LAST NAME</string>
     <string name="personal_info_last_name_placeholder">Last name</string>
+    <string name="personal_info_phone_section">PHONE (OPTIONAL)</string>
+    <string name="personal_info_phone_placeholder">+41 79 123 45 67</string>
+    <string name="personal_info_phone_hint">Shown to people who scan your pet\'s tag, only if you turn it on for that tag.</string>
+    <string name="personal_info_phone_invalid">Use only digits and spaces, with an optional + in front</string>
+    <string name="personal_info_phone_too_long">The number can be at most %1$d characters</string>
     <string name="personal_info_home_section">HOME LOCATION</string>
     <string name="personal_info_home_placeholder">Neighbourhood, city</string>
     <string name="personal_info_use_my_location">Use my location</string>
@@ -219,6 +224,7 @@
     <string name="link_tag_email">Email</string>
     <string name="link_tag_shown">Shown</string>
     <string name="link_tag_hidden">Hidden</string>
+    <string name="link_tag_no_phone">No number yet · add it in Edit profile</string>
     <string name="link_tag_address_note">Your home address is never shown on the tag.</string>
     <string name="link_tag_nfc_disabled">NFC is turned off. Turn it on to link the tag.</string>
     <string name="link_tag_nfc_unsupported">This phone can\'t write NFC tags.</string>
