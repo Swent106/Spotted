@@ -34,10 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,10 +129,6 @@ fun ReportMissingContent(
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .verticalScroll(rememberScrollState())
               .padding(16.dp)
               .testTag(ReportMissingScreenTestTags.SCREEN),
@@ -216,10 +210,6 @@ private fun WhatHappenedStep(
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .verticalScroll(rememberScrollState())
               .padding(16.dp)
               .testTag(ReportMissingScreenTestTags.WHAT_HAPPENED),
@@ -335,7 +325,7 @@ private fun PublishButton(
   Button(
       onClick = onClick,
       enabled = enabled,
-      colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.error),
+      colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.lostRed),
       shape = RoundedCornerShape(16.dp),
       modifier = Modifier.fillMaxWidth().height(56.dp).testTag(testTag),
   ) {

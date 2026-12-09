@@ -180,7 +180,7 @@ fun PetHomeCelebrationContent(
               Modifier.align(Alignment.CenterHorizontally)
                   .testTag(MyAlertScreenTestTags.FOUND_SKIP),
       ) {
-        Text("Skip for now", style = jakarta(14, 18f, 600, colors.blue))
+        Text("Skip for now", style = jakarta(14, 18f, 600, colors.blueText))
       }
     }
   }

@@ -5,7 +5,6 @@ package com.android.spotted.ui.personalinfo
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -165,13 +164,6 @@ fun PersonalInfoContent(
           .background(SpottedTheme.colors.screenBackground)
           .testTag(PersonalInfoScreenTestTags.SCREEN)
   ) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alpha = 0.4f,
-        modifier = Modifier.fillMaxSize(),
-    )
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, top = 52.dp, end = 20.dp, bottom = 34.dp)
     ) {
@@ -294,7 +286,7 @@ private fun Avatar(photoUri: String?, onChangePhotoClick: () -> Unit, enabled: B
     }
     Text(
         stringResource(R.string.profile_photo_change_optional),
-        style = jakarta(12, 16, Bold, SpottedTheme.colors.blue),
+        style = jakarta(12, 16, Bold, SpottedTheme.colors.blueText),
         modifier =
             Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onChangePhotoClick)
                 .testTag(PersonalInfoScreenTestTags.CHANGE_PHOTO),
@@ -371,7 +363,7 @@ private fun HomeLocationCard(
     ) {
       Text(
           stringResource(R.string.personal_info_use_my_location),
-          style = jakarta(12, 16, Bold, SpottedTheme.colors.blue),
+          style = jakarta(12, 16, Bold, SpottedTheme.colors.blueText),
           modifier =
               Modifier.padding(start = 8.dp)
                   .clickable(role = Role.Button, onClick = onUseMyLocationClick)
@@ -470,7 +462,7 @@ private fun RowScope.RadiusChip(radiusKm: Int, selected: Boolean, onSelect: (Int
     Text(
         stringResource(R.string.personal_info_radius_km, radiusKm),
         style =
-            if (selected) jakarta(13, 16, Bold, SpottedTheme.colors.blue)
+            if (selected) jakarta(13, 16, Bold, SpottedTheme.colors.blueText)
             else jakarta(13, 16, FontWeight.SemiBold, SpottedTheme.colors.inkSoft),
     )
   }
@@ -729,7 +721,7 @@ private fun PhotoOption(text: String, testTag: String, onClick: () -> Unit, enab
   ) {
     Text(
         text,
-        style = jakarta(15, 20, Bold, SpottedTheme.colors.blue),
+        style = jakarta(15, 20, Bold, SpottedTheme.colors.blueText),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )

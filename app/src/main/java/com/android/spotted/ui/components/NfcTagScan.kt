@@ -12,8 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.android.spotted.data.tag.NfcTagReader
-import com.android.spotted.data.tag.NfcTagWriter
+import com.android.spotted.data.tag.NfcTagProvider
 import com.android.spotted.data.tag.UnsupportedTagReader
 import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.ScannedTag
@@ -32,7 +31,7 @@ import com.android.spotted.model.tag.TagWriter
 fun rememberNfcTagReader(): TagReader {
   val activity = LocalActivity.current
   return remember(activity) {
-    if (activity == null) UnsupportedTagReader else NfcTagReader(activity)
+    if (activity == null) UnsupportedTagReader else NfcTagProvider.createReader(activity)
   }
 }
 
@@ -45,7 +44,7 @@ fun rememberNfcTagReader(): TagReader {
 fun rememberNfcTagWriter(): TagWriter {
   val activity = LocalActivity.current
   return remember(activity) {
-    if (activity == null) UnsupportedTagWriter else NfcTagWriter(activity)
+    if (activity == null) UnsupportedTagWriter else NfcTagProvider.createWriter(activity)
   }
 }
 
