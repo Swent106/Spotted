@@ -5,6 +5,7 @@ package com.android.spotted.ui.personalinfo
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,12 +55,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,10 +96,14 @@ object PersonalInfoScreenTestTags {
   const val PHOTO_FROM_CAMERA = "personalInfo_photoFromCamera"
   const val PHOTO_REMOVE = "personalInfo_photoRemove"
   const val USERNAME_INPUT = "personalInfo_usernameInput"
-  const val USERNAME_HINT = "personalInfo_usernameHint"
+  const val REQUIRED_LEGEND = "personalInfo_requiredLegend"
+  const val USERNAME_ERROR = "personalInfo_usernameError"
   const val FIRST_NAME_INPUT = "personalInfo_firstNameInput"
+  const val FIRST_NAME_ERROR = "personalInfo_firstNameError"
   const val LAST_NAME_INPUT = "personalInfo_lastNameInput"
+  const val NAME_ERROR = "personalInfo_nameError"
   const val HOME_AREA_INPUT = "personalInfo_homeAreaInput"
+  const val HOME_AREA_ERROR = "personalInfo_homeAreaError"
   const val USE_MY_LOCATION = "personalInfo_useMyLocation"
   const val ERROR_MESSAGE = "personalInfo_errorMessage"
   const val CREATE_PROFILE_BUTTON = "personalInfo_createProfileButton"
@@ -141,7 +151,8 @@ private val MapPickerHeight = 118.dp
  * Stateless "Create your profile" screen.
  *
  * The form scrolls, and the "Create profile" button stays pinned at the bottom. The button is
- * enabled only when [PersonalInfoUiState.canSave] is true. Back is shown only when [onBackClick] is
+ * enabled when [PersonalInfoUiState.canSave] is true, even with a required field (marked "*")
+ * empty: tapping it then shows an error under each one. Back is shown only when [onBackClick] is
  * given: during onboarding there is no screen to go back to.
  */
 @Composable
@@ -231,6 +242,11 @@ private fun Header(isEditing: Boolean, onBackClick: (() -> Unit)?) {
           ),
           style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
       )
+      Text(
+          stringResource(R.string.personal_info_required_legend),
+          style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+          modifier = Modifier.testTag(PersonalInfoScreenTestTags.REQUIRED_LEGEND),
+      )
     }
   }
 }
@@ -310,31 +326,27 @@ private fun IdentityCard(
     onLastNameChange: (String) -> Unit,
 ) {
   Card {
-    Text(stringResource(R.string.personal_info_username_section), style = labelStyle)
+    RequiredLabel(stringResource(R.string.personal_info_username_section))
     InputField(
         value = state.username,
         onValueChange = onUsernameChange,
         placeholder = stringResource(R.string.personal_info_username_placeholder),
         testTag = PersonalInfoScreenTestTags.USERNAME_INPUT,
+        isError = state.usernameError != null,
     )
-    // Save stays disabled without a username, so the form says why
-    if (state.cleanUsername.isEmpty()) {
-      Text(
-          stringResource(R.string.personal_info_username_hint),
-          style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
-          modifier = Modifier.testTag(PersonalInfoScreenTestTags.USERNAME_HINT),
-      )
-    }
+    FieldError(state.usernameError, PersonalInfoScreenTestTags.USERNAME_ERROR)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-        Text(stringResource(R.string.personal_info_first_name_section), style = labelStyle)
+        RequiredLabel(stringResource(R.string.personal_info_first_name_section))
         InputField(
             value = state.firstName,
             onValueChange = onFirstNameChange,
             placeholder = stringResource(R.string.personal_info_first_name_placeholder),
             testTag = PersonalInfoScreenTestTags.FIRST_NAME_INPUT,
             capitalization = KeyboardCapitalization.Words,
+            isError = state.firstNameError != null || state.nameError != null,
         )
+        FieldError(state.firstNameError, PersonalInfoScreenTestTags.FIRST_NAME_ERROR)
       }
       Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
         Text(stringResource(R.string.personal_info_last_name_section), style = labelStyle)
@@ -344,9 +356,16 @@ private fun IdentityCard(
             placeholder = stringResource(R.string.personal_info_last_name_placeholder),
             testTag = PersonalInfoScreenTestTags.LAST_NAME_INPUT,
             capitalization = KeyboardCapitalization.Words,
+            isError = state.nameError != null,
         )
       }
     }
+    // Under both names: the limit is on the first and last name together
+    FieldError(
+        state.nameError,
+        PersonalInfoScreenTestTags.NAME_ERROR,
+        PersonalInfoUiState.MAX_NAME_LENGTH,
+    )
   }
 }
 
@@ -360,7 +379,7 @@ private fun HomeLocationCard(
     onAlertRadiusSelect: (Int) -> Unit,
 ) {
   Card {
-    Text(stringResource(R.string.personal_info_home_section), style = labelStyle)
+    RequiredLabel(stringResource(R.string.personal_info_home_section))
     InputField(
         value = state.homeArea,
         onValueChange = onHomeAreaChange,
@@ -368,6 +387,7 @@ private fun HomeLocationCard(
         testTag = PersonalInfoScreenTestTags.HOME_AREA_INPUT,
         capitalization = KeyboardCapitalization.Words,
         imeAction = ImeAction.Done,
+        isError = state.homeAreaError != null,
     ) {
       Text(
           stringResource(R.string.personal_info_use_my_location),
@@ -378,6 +398,11 @@ private fun HomeLocationCard(
                   .testTag(PersonalInfoScreenTestTags.USE_MY_LOCATION),
       )
     }
+    FieldError(
+        state.homeAreaError,
+        PersonalInfoScreenTestTags.HOME_AREA_ERROR,
+        PersonalInfoUiState.MAX_HOME_AREA_LENGTH,
+    )
     if (state.addressSuggestions.isNotEmpty() || state.isNoPlaceFound) {
       AddressSuggestions(state.addressSuggestions, onSuggestionPick)
     }
@@ -498,8 +523,10 @@ private fun InputField(
     testTag: String,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     imeAction: ImeAction = ImeAction.Next,
+    isError: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+  val shape = RoundedCornerShape(14.dp)
   BasicTextField(
       value = value,
       onValueChange = onValueChange,
@@ -512,8 +539,12 @@ private fun InputField(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(shape)
                     .background(SpottedTheme.colors.inputBackground)
+                    .then(
+                        if (isError) Modifier.border(1.dp, SpottedTheme.colors.error, shape)
+                        else Modifier
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
           Box(Modifier.weight(1f)) {
@@ -523,6 +554,34 @@ private fun InputField(
           trailing?.invoke()
         }
       },
+  )
+}
+
+/**
+ * The label of a required field, with a red "*" (see the legend under the title). Screen readers
+ * read "…, required" instead of the star.
+ */
+@Composable
+private fun RequiredLabel(label: String) {
+  val description = stringResource(R.string.personal_info_required_label, label)
+  Text(
+      buildAnnotatedString {
+        append(label)
+        withStyle(SpanStyle(color = SpottedTheme.colors.error)) { append(" *") }
+      },
+      style = labelStyle,
+      modifier = Modifier.semantics { contentDescription = description },
+  )
+}
+
+/** Why a field is refused, in red under it; nothing when [error] is null. */
+@Composable
+private fun FieldError(@StringRes error: Int?, testTag: String, vararg formatArgs: Any) {
+  if (error == null) return
+  Text(
+      stringResource(error, *formatArgs),
+      style = jakarta(12, 16, FontWeight.SemiBold, SpottedTheme.colors.error),
+      modifier = Modifier.testTag(testTag),
   )
 }
 
