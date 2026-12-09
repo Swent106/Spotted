@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -57,20 +57,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.alertShareText
-import com.android.spotted.model.formatKm
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -81,10 +77,12 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
+import com.android.spotted.ui.components.LikelyAreaLegend
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
+import com.android.spotted.ui.components.showLikelyArea
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
@@ -93,7 +91,6 @@ import java.util.Locale
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polygon
 
 /** Test tags used by UI tests to find the elements of the My alert screen. */
 object MyAlertScreenTestTags {
@@ -117,7 +114,13 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
-  const val FOUND_NEXT_STEPS_DIALOG = "myAlertFoundNextStepsDialog"
+  /** The full-screen "pet is home" celebration. */
+  const val FOUND_SCREEN = "myAlertFoundScreen"
+  const val FOUND_CONFETTI = "myAlertFoundConfetti"
+  const val FOUND_PHOTO = "myAlertFoundPhoto"
+  const val FOUND_CHIP = "myAlertFoundChip"
+  const val FOUND_TITLE = "myAlertFoundTitle"
+  const val FOUND_MESSAGE = "myAlertFoundMessage"
   const val FOUND_THANK_HELPERS = "myAlertFoundThankHelpers"
   const val FOUND_HOW_FOUND = "myAlertFoundHowFound"
   const val FOUND_SKIP = "myAlertFoundSkip"
@@ -206,6 +209,21 @@ fun MyAlertContent(
         },
 ) {
   var askPetHome by rememberSaveable { mutableStateOf(false) }
+  val closedAlert = state.alert
+  // The pet is home: the celebration replaces the whole screen until the owner moves on
+  if (state.showFoundNextSteps && closedAlert != null) {
+    PetHomeCelebrationContent(
+        petName = closedAlert.petName,
+        photoUrl = closedAlert.petPhotoUrl,
+        species = closedAlert.petSpecies,
+        sex = closedAlert.petSex,
+        helperCount = state.helperCount,
+        onThankHelpers = onThankHelpers,
+        onHowFound = onHowFound,
+        onSkip = onSkipFoundNextSteps,
+    )
+    return
+  }
   // Numbers follow the list (newest first), so a number means the same sighting on the map
   val numbers =
       state.sightings.withIndex().associate { (index, sighting) -> sighting.id to index + 1 }
@@ -256,9 +274,10 @@ fun MyAlertContent(
             modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 52.dp),
         )
         state.likelyArea?.let {
-          LikelyAreaChip(
-              it,
-              Modifier.align(Alignment.BottomStart).padding(18.dp, 0.dp, 0.dp, 46.dp),
+          LikelyAreaLegend(
+              radiusMeters = it.radiusMeters,
+              testTag = MyAlertScreenTestTags.LIKELY_AREA,
+              modifier = Modifier.align(Alignment.BottomStart).padding(18.dp, 0.dp, 0.dp, 46.dp),
           )
         }
       }
@@ -387,74 +406,6 @@ fun MyAlertContent(
           }
         },
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
-    )
-  }
-
-  if (state.showFoundNextSteps) {
-    val petName = state.alert?.petName ?: "Your pet"
-    AlertDialog(
-        onDismissRequest = onSkipFoundNextSteps,
-        title = {
-          Text(
-              "$petName is home! \uD83C\uDF89",
-              style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
-              modifier = Modifier.fillMaxWidth(),
-          )
-        },
-        text = {
-          Text(
-              "The alert is closed. Two optional steps help the community. You can skip them.",
-              style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
-              modifier = Modifier.fillMaxWidth(),
-          )
-        },
-        confirmButton = {
-          Column(
-              modifier = Modifier.fillMaxWidth(),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Button(
-                onClick = onThankHelpers,
-                colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
-                shape = RoundedCornerShape(12.dp),
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .height(49.dp)
-                        .testTag(MyAlertScreenTestTags.FOUND_THANK_HELPERS),
-            ) {
-              Text(
-                  "Thank your helpers",
-                  style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
-              )
-            }
-            OutlinedButton(
-                onClick = onHowFound,
-                shape = RoundedCornerShape(12.dp),
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 49.dp)
-                        .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
-            ) {
-              Text(
-                  "How was $petName found?",
-                  style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
-                  textAlign = TextAlign.Center,
-                  softWrap = true,
-                  overflow = TextOverflow.Visible,
-                  modifier = Modifier.fillMaxWidth(),
-              )
-            }
-            TextButton(
-                onClick = onSkipFoundNextSteps,
-                modifier =
-                    Modifier.align(Alignment.CenterHorizontally)
-                        .testTag(MyAlertScreenTestTags.FOUND_SKIP),
-            ) {
-              Text("Skip for now")
-            }
-          }
-        },
-        modifier = Modifier.testTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG),
     )
   }
 }
@@ -649,27 +600,6 @@ private fun PetHeader(alert: Alert, sightingCount: Int, nowMillis: Long) {
   }
 }
 
-/** "● Most likely area · 400 m", over the bottom of the map. */
-@Composable
-private fun LikelyAreaChip(area: LikelyArea, modifier: Modifier) {
-  Row(
-      modifier =
-          modifier
-              .clip(CircleShape)
-              .background(SpottedTheme.colors.surface)
-              .padding(horizontal = 12.dp, vertical = 8.dp)
-              .testTag(MyAlertScreenTestTags.LIKELY_AREA),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Box(Modifier.size(12.dp).clip(CircleShape).background(SpottedTheme.colors.error))
-    Text(
-        "Most likely area · ${formatKm(area.radiusMeters / 1000)}",
-        style = jakarta(12, 16f, 600, SpottedTheme.colors.ink),
-    )
-  }
-}
-
 /**
  * A star badge for a trusted reporter. As in the Figma, a New or Low reporter has no badge, so
  * "New" on a card is only the sighting's status.
@@ -790,7 +720,8 @@ private fun MyAlertMap(
       PinColors(
           blue = SpottedTheme.colors.blue.toArgb(),
           fill = SpottedTheme.colors.surface.toArgb(),
-          area = SpottedTheme.colors.error.toArgb(),
+          // The same red as the likely area on Alert detail
+          area = SpottedTheme.colors.lostRed.toArgb(),
       )
   // The pet's photo for the likely centre, loaded once; the red-ringed dot until then or without
   var petPin by remember { mutableStateOf<Drawable?>(null) }
@@ -807,25 +738,17 @@ private fun MyAlertMap(
 /** Colours of the pins, read from the theme (osmdroid draws outside of Compose). */
 private data class PinColors(val blue: Int, val fill: Int, val area: Int)
 
-/** Replaces the pins and the likely-area circle. */
+/** Replaces the pins and the likely area (light, with a dashed ring: [showLikelyArea]). */
 private fun MapView.showSightings(
     markers: List<SightingMarker>,
     likelyArea: LikelyArea?,
     colors: PinColors,
     petPin: Drawable?,
 ) {
-  overlays.removeAll { it is Marker || it is Polygon }
+  overlays.removeAll { it is Marker }
+  showLikelyArea(likelyArea, Color(colors.area))
   likelyArea?.let { area ->
     val centre = GeoPoint(area.center.latitude, area.center.longitude)
-    overlays.add(
-        Polygon(this).apply {
-          // In metres, so the circle keeps its real size when the user zooms
-          points = Polygon.pointsAsCircle(centre, area.radiusMeters)
-          fillPaint.color = ColorUtils.setAlphaComponent(colors.area, AREA_ALPHA)
-          outlinePaint.color = colors.area
-          outlinePaint.strokeWidth = 4f
-        }
-    )
     overlays.add(pin(centre, petPin ?: likelyCentrePin(colors), 0.5f, 0.5f))
   }
   markers.forEach { marker ->
@@ -936,8 +859,6 @@ private const val BADGE_DP = 20f
 private const val BADGE_LEFT_DP = 28f
 private const val BADGE_ABOVE_DP = 14f
 private const val LIKELY_PIN_DP = 40f
-/** 15 % of 255: the likely area is a light tint under the pins. */
-private const val AREA_ALPHA = 38
 /** How far the sheet slides over the bottom of the map. */
 private val SHEET_OVERLAP = 24.dp
 private const val DISMISSED_ALPHA = 0.45f

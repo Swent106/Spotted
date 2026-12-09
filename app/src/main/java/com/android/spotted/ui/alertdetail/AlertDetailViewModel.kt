@@ -24,6 +24,7 @@ import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,9 +44,10 @@ import kotlinx.coroutines.launch
  * @property locationRepository gives the device position; null measures from the home.
  * @property authRepository gives the signed-in user, whose home is the fallback; null: no fallback.
  * @property userRepository gives the signed-in user's profile; null: no fallback.
- * @property addressRepository names the place the pet was last seen and finds the position of the
- *   home area; null: no place name, and only the home pin.
- * @property now the current time in epoch millis, used to compute the pet's age.
+ * @property addressRepository names the place the pet was last seen and those of the sightings, and
+ *   finds the position of the home area; null: no place names, and only the home pin.
+ * @property now the current time in epoch millis, used to compute the pet's age and the likely
+ *   area.
  * @property sightingRepository gives the alert's sightings; null: no sightings are shown.
  */
 class AlertDetailViewModel(
@@ -102,27 +104,41 @@ class AlertDetailViewModel(
     }
   }
 
-  /** Loads the sightings anyone can see, so helpers can flag the false ones. */
+  /**
+   * Loads the sightings anyone can see, so helpers can flag the false ones, and where the pet most
+   * likely is from the confirmed ones. Then names the place of each sighting.
+   */
   private suspend fun loadSightings(alert: Alert) {
     val repository = sightingRepository ?: return
-    repository
-        .getSightingsForAlert(alert.id)
-        .fold(
-            onSuccess = { sightings ->
-              _uiState.update {
-                it.copy(
-                    sightings =
-                        sightings
-                            .filter { sighting -> sighting.status in PUBLIC_STATUSES }
-                            .sortedByDescending(Sighting::seenAtMillis),
-                    sightingsErrorMessage = null,
-                )
-              }
-            },
-            onFailure = {
+    val visible =
+        repository
+            .getSightingsForAlert(alert.id)
+            .getOrElse {
               _uiState.update { it.copy(sightingsErrorMessage = SIGHTINGS_LOAD_FAILED) }
-            },
-        )
+              return
+            }
+            .filter { sighting -> sighting.status in PUBLIC_STATUSES }
+            .sortedByDescending(Sighting::seenAtMillis)
+    _uiState.update {
+      it.copy(
+          sightings = visible,
+          sightingsErrorMessage = null,
+          likelyArea = estimateLikelyArea(visible, alert.petSpecies, now()),
+      )
+    }
+    loadSightingPlaces(visible)
+  }
+
+  /**
+   * Names the place of each sighting, newest first, so the rows at the top are named first. One at
+   * a time, not to flood the geocoder; a sighting whose place can't be named keeps its coordinates.
+   */
+  private suspend fun loadSightingPlaces(sightings: List<Sighting>) {
+    val repository = addressRepository ?: return
+    sightings.forEach { sighting ->
+      val name = repository.areaName(sighting.location).getOrNull() ?: return@forEach
+      _uiState.update { it.copy(sightingPlaces = it.sightingPlaces + (sighting.id to name)) }
+    }
   }
 
   private suspend fun loadDistance(alert: Alert) {

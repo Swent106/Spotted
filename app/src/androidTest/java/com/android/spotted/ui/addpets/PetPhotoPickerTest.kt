@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.addpets
 
 import android.content.ActivityNotFoundException
@@ -17,11 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.ui.components.CameraPhotoFile
@@ -47,15 +50,20 @@ class PetPhotoPickerTest {
 
   private var pickCalls = 0
   private var takeCalls = 0
-  private var removeCalls = 0
+  private val removed = mutableListOf<String>()
 
-  private fun setContent(photoUri: String?, canTakePhoto: Boolean = true) {
+  private fun setContent(
+      photoUris: List<String>,
+      canTakePhoto: Boolean = true,
+      canAddPhoto: Boolean = true,
+  ) {
     composeRule.setContent {
       PetPhotoPickerContent(
-          photoUri = photoUri,
+          photoUris = photoUris,
+          canAddPhoto = canAddPhoto,
           onPickPhoto = { pickCalls++ },
           onTakePhoto = { takeCalls++ },
-          onRemovePhoto = { removeCalls++ },
+          onRemovePhoto = { removed += it },
           canTakePhoto = canTakePhoto,
       )
     }
@@ -63,17 +71,17 @@ class PetPhotoPickerTest {
 
   @Test
   fun withoutPhoto_showsAddAndTakeButtonsOnly() {
-    setContent(photoUri = null)
+    setContent(photoUris = emptyList())
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).assertIsDisplayed()
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).assertIsDisplayed()
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.PREVIEW).assertDoesNotExist()
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.REMOVE_BUTTON).assertDoesNotExist()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.preview(0)).assertDoesNotExist()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.removeButton(0)).assertDoesNotExist()
   }
 
   @Test
   fun addButton_requestsThePicker() {
-    setContent(photoUri = null)
+    setContent(photoUris = emptyList())
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).performClick()
 
@@ -83,7 +91,7 @@ class PetPhotoPickerTest {
 
   @Test
   fun takePhotoButton_requestsTheCamera() {
-    setContent(photoUri = null)
+    setContent(photoUris = emptyList())
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
 
@@ -93,51 +101,74 @@ class PetPhotoPickerTest {
 
   @Test
   fun withoutCamera_takePhotoButtonIsHidden() {
-    setContent(photoUri = null, canTakePhoto = false)
+    setContent(photoUris = emptyList(), canTakePhoto = false)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).assertIsDisplayed()
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).assertDoesNotExist()
   }
 
   @Test
-  fun withPhoto_showsPreviewAndActions() {
-    setContent(photoUri = "content://test/photo.jpg")
+  fun withPhotos_showsEachOneWithItsRemoveButtonAndTheAddButtons() {
+    setContent(photoUris = uris(3))
 
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.PREVIEW).assertIsDisplayed()
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.CHANGE_BUTTON).assertIsDisplayed()
+    repeat(3) { index ->
+      preview(index).performScrollTo().assertIsDisplayed()
+      preview(index).assertContentDescriptionEquals("Pet photo ${index + 1} of 3")
+      removeButton(index).assertIsDisplayed()
+    }
+    preview(3).assertDoesNotExist()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).assertIsDisplayed()
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).assertIsDisplayed()
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.REMOVE_BUTTON).assertIsDisplayed()
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).assertDoesNotExist()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.LIMIT_MESSAGE).assertDoesNotExist()
   }
 
   @Test
+  fun whenNoPhotoCanBeAdded_showsAMessageInsteadOfTheAddButtons() {
+    setContent(photoUris = uris(5), canAddPhoto = false)
+
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.LIMIT_MESSAGE).assertIsDisplayed()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).assertDoesNotExist()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).assertDoesNotExist()
+    // The last photo is off screen until the row is scrolled
+    removeButton(4).performScrollTo().performClick()
+    assertEquals(listOf(uris(5).last()), removed)
+  }
+
+  private fun uris(count: Int) = List(count) { "content://test/$it.jpg" }
+
+  private fun preview(index: Int) = composeRule.onNodeWithTag(PetPhotoPickerTestTags.preview(index))
+
+  private fun removeButton(index: Int) =
+      composeRule.onNodeWithTag(PetPhotoPickerTestTags.removeButton(index))
+
+  @Test
   fun withPhoto_takePhotoButtonRequestsTheCamera() {
-    setContent(photoUri = "content://test/photo.jpg")
+    setContent(photoUris = listOf("content://test/photo.jpg"))
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
 
     assertEquals(1, takeCalls)
     assertEquals(0, pickCalls)
-    assertEquals(0, removeCalls)
+    assertTrue(removed.isEmpty())
   }
 
   @Test
-  fun changeButton_requestsThePickerAgain() {
-    setContent(photoUri = "content://test/photo.jpg")
+  fun withPhoto_addButtonRequestsThePickerAgain() {
+    setContent(photoUris = uris(1))
 
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.CHANGE_BUTTON).performClick()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).performClick()
 
     assertEquals(1, pickCalls)
-    assertEquals(0, removeCalls)
+    assertTrue(removed.isEmpty())
   }
 
   @Test
-  fun removeButton_removesThePhoto() {
-    setContent(photoUri = "content://test/photo.jpg")
+  fun removeButton_removesOnlyItsPhoto() {
+    setContent(photoUris = uris(3))
 
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.REMOVE_BUTTON).performClick()
+    removeButton(1).performClick()
 
-    assertEquals(1, removeCalls)
+    assertEquals(listOf(uris(3)[1]), removed)
     assertEquals(0, pickCalls)
   }
 
@@ -235,11 +266,11 @@ class PetPhotoPickerTest {
     composeRule.onNodeWithTag(PhotoPickerActionTestTags.PICKER_STATE).assertTextEquals("idle")
   }
 
-  /** Records every value PetPhotoPicker sends to onPhotoSelected (including null). */
-  private val selections = mutableListOf<String?>()
+  /** Every photo PetPhotoPicker sends to onPhotoAdded. */
+  private val selections = mutableListOf<String>()
 
   private fun setPicker(
-      photoUri: String?,
+      photoUris: List<String>,
       registry: FakeActivityRegistry,
       onPhotoError: () -> Unit = {},
   ) {
@@ -250,8 +281,10 @@ class PetPhotoPickerTest {
     composeRule.setContent {
       CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
         PetPhotoPicker(
-            photoUri = photoUri,
-            onPhotoSelected = { selections += it },
+            photoUris = photoUris,
+            canAddPhoto = true,
+            onPhotoAdded = { selections += it },
+            onPhotoRemoved = { removed += it },
             onPhotoError = onPhotoError,
             // CI emulators may have no camera: force the button so the wiring is always tested.
             canTakePhoto = true,
@@ -263,20 +296,20 @@ class PetPhotoPickerTest {
   // Gallery
 
   @Test
-  fun choosingAPhoto_sendsItsUriToOnPhotoSelected() {
+  fun choosingAPhoto_sendsItsUriToOnPhotoAdded() {
     val registry = FakeActivityRegistry(result = Uri.parse("content://media/picked/1"))
-    setPicker(photoUri = null, registry = registry)
+    setPicker(photoUris = emptyList(), registry = registry)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).performClick()
     composeRule.waitForIdle()
 
-    assertEquals(listOf<String?>("content://media/picked/1"), selections)
+    assertEquals(listOf("content://media/picked/1"), selections)
   }
 
   @Test
   fun picker_isLaunchedForImagesOnly() {
     val registry = FakeActivityRegistry(result = null)
-    setPicker(photoUri = null, registry = registry)
+    setPicker(photoUris = emptyList(), registry = registry)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).performClick()
     composeRule.waitForIdle()
@@ -315,26 +348,27 @@ class PetPhotoPickerTest {
   }
 
   @Test
-  fun cancellingThePicker_keepsTheCurrentPhoto() {
+  fun cancellingThePicker_withAPhoto_addsNothing() {
     val registry = FakeActivityRegistry(result = null)
-    setPicker(photoUri = "content://test/current.jpg", registry = registry)
+    setPicker(photoUris = listOf("content://test/current.jpg"), registry = registry)
 
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.CHANGE_BUTTON).performClick()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.ADD_BUTTON).performClick()
     composeRule.waitForIdle()
 
     assertEquals(1, registry.launchedInputs.size) // the picker did open
-    assertTrue(selections.isEmpty()) // but nothing was sent: the photo stays the same
+    assertTrue(selections.isEmpty()) // but nothing was sent: the photos stay the same
   }
 
   @Test
-  fun removeButton_sendsNullToOnPhotoSelected() {
+  fun removeButton_sendsItsPhotoToOnPhotoRemoved() {
     val registry = FakeActivityRegistry(result = null)
-    setPicker(photoUri = "content://test/current.jpg", registry = registry)
+    setPicker(photoUris = listOf("content://test/current.jpg"), registry = registry)
 
-    composeRule.onNodeWithTag(PetPhotoPickerTestTags.REMOVE_BUTTON).performClick()
+    composeRule.onNodeWithTag(PetPhotoPickerTestTags.removeButton(0)).performClick()
     composeRule.waitForIdle()
 
-    assertEquals(listOf<String?>(null), selections)
+    assertEquals(listOf("content://test/current.jpg"), removed)
+    assertTrue(selections.isEmpty())
     assertTrue(registry.launchedInputs.isEmpty()) // removing never opens anything
   }
 
@@ -343,7 +377,7 @@ class PetPhotoPickerTest {
   @Test
   fun takePhoto_launchesCameraWithAFileProviderUri() {
     val registry = FakeActivityRegistry(result = false)
-    setPicker(photoUri = null, registry = registry)
+    setPicker(photoUris = emptyList(), registry = registry)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
     composeRule.waitForIdle()
@@ -362,7 +396,7 @@ class PetPhotoPickerTest {
             result = null,
             launchFailure = ActivityNotFoundException(),
         )
-    setPicker(photoUri = null, registry = registry, onPhotoError = { errorReported = true })
+    setPicker(photoUris = emptyList(), registry = registry, onPhotoError = { errorReported = true })
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
     composeRule.waitForIdle()
@@ -372,27 +406,27 @@ class PetPhotoPickerTest {
   }
 
   @Test
-  fun takingAPhoto_sendsTheFileUriToOnPhotoSelected() {
+  fun takingAPhoto_sendsTheFileUriToOnPhotoAdded() {
     val registry = FakeActivityRegistry(result = true)
-    setPicker(photoUri = null, registry = registry)
+    setPicker(photoUris = emptyList(), registry = registry)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
     composeRule.waitForIdle()
 
     val target = registry.launchedInputs.single() as Uri
-    assertEquals(listOf<String?>(target.toString()), selections)
+    assertEquals(listOf(target.toString()), selections)
   }
 
   @Test
-  fun cancellingTheCamera_keepsTheCurrentPhoto() {
+  fun cancellingTheCamera_addsNothing() {
     val registry = FakeActivityRegistry(result = false)
-    setPicker(photoUri = "content://test/current.jpg", registry = registry)
+    setPicker(photoUris = listOf("content://test/current.jpg"), registry = registry)
 
     composeRule.onNodeWithTag(PetPhotoPickerTestTags.TAKE_PHOTO_BUTTON).performClick()
     composeRule.waitForIdle()
 
     assertEquals(1, registry.launchedInputs.size) // the camera did open
-    assertTrue(selections.isEmpty()) // but nothing was sent: the photo stays the same
+    assertTrue(selections.isEmpty()) // but nothing was sent: the photos stay the same
   }
 
   // ---------- CameraPhotoFile ----------

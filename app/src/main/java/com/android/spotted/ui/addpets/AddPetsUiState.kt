@@ -22,7 +22,8 @@ data class AddPetsUiState(
     val name: String = "",
     val species: Species? = null,
     val breed: String = "",
-    val photoUri: String? = null,
+    /** The photos, cover first: URIs on this device, uploaded when the pet is saved. */
+    val photoUris: List<String> = emptyList(),
     val description: String = "",
     val allergies: List<String> = emptyList(),
     val behaviors: Set<Behavior> = emptySet(),
@@ -46,6 +47,10 @@ data class AddPetsUiState(
    */
   val canSave: Boolean
     get() = name.isNotBlank() && species != null && birthYearError == null && !isSaving
+
+  /** False once the pet has [Pet.MAX_PHOTOS] photos. */
+  val canAddPhoto: Boolean
+    get() = photoUris.size < Pet.MAX_PHOTOS
 
   /** The step can end with an empty form, or with a complete one that is saved first. */
   val canFinish: Boolean
@@ -78,7 +83,7 @@ data class AddPetsUiState(
         name.isNotBlank() ||
             species != null ||
             breed.isNotBlank() ||
-            photoUri != null ||
+            photoUris.isNotEmpty() ||
             description.isNotBlank() ||
             allergies.isNotEmpty() ||
             behaviors.isNotEmpty() ||
