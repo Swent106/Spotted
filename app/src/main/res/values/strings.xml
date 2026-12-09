@@ -257,4 +257,13 @@
     <!-- Map picker: the preview in a form opens the map in full screen (Figma 04 and 04b) -->
     <string name="map_picker_open_full_screen">Open the map in full screen</string>
     <string name="map_picker_done">Done</string>
+    <!-- My sightings: what became of each sighting (Figma 13f) -->
+    <string name="my_sightings_stray">Saved as a stray you saw</string>
+    <string name="my_sightings_unavailable">It was removed or couldn’t be loaded</string>
+    <string name="my_sightings_waiting">Waiting for the owner to check</string>
+    <string name="my_sightings_confirmed">Owner confirmed it’s %1$s</string>
+    <string name="my_sightings_home">Owner confirmed · %1$s is home</string>
+    <string name="my_sightings_not_checked">Not checked · %1$s is home</string>
+    <string name="my_sightings_not_their_pet">Owner says it’s not %1$s</string>
+    <string name="my_sightings_hidden">Hidden after other helpers’ votes</string>
 </resources>
