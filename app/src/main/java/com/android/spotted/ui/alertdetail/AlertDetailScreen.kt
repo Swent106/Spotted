@@ -69,7 +69,7 @@ import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.ui.components.DefaultAvatar
-import com.android.spotted.ui.components.FullScreenPhoto
+import com.android.spotted.ui.components.FullScreenPhotos
 import com.android.spotted.ui.components.LikelyAreaLegend
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
@@ -79,6 +79,7 @@ import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.home.timeAgo
+import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import com.android.spotted.ui.vote.VoteUiState
@@ -92,7 +93,10 @@ object AlertDetailTestTags {
   const val NOT_FOUND = "alertDetail_notFound"
   /** "Go back" under "This alert is no longer available" (Figma 07d). */
   const val NOT_FOUND_BACK = "alertDetail_notFoundBack"
+  /** The thumbnail of the pet's first photo, which opens them all full screen. */
   const val PHOTO = "alertDetail_photo"
+  /** The number of photos on the thumbnail, only with several. */
+  const val PHOTO_COUNT = "alertDetail_photoCount"
   const val PHOTO_PLACEHOLDER = "alertDetail_photoPlaceholder"
   const val NAME = "alertDetail_name"
   /** The line under the name: "Cat · 3 years · Male · Large". */
@@ -505,9 +509,13 @@ private fun petDetailsLine(species: Species, ageYears: Int?, sex: Sex, size: Pet
         )
         .joinToString(" · ")
 
-/** The pet's photo, which opens full screen; without one, the species' illustration. */
+/**
+ * The pet's first photo, with the number of photos when there are several; tapping it opens them
+ * full screen, to swipe through (#564). Without a photo, the species' illustration.
+ */
 @Composable
 private fun PetThumbnail(alert: Alert) {
+  val photoUrls = alert.petPhotoUrls
   Box(Modifier.size(50.dp).clip(RoundedCornerShape(12.dp))) {
     // The species' illustration, under the photo while it loads, and alone without one (#546)
     DefaultAvatar(
@@ -516,27 +524,48 @@ private fun PetThumbnail(alert: Alert) {
         modifier =
             Modifier.fillMaxSize()
                 .then(
-                    if (alert.petPhotoUrl == null)
-                        Modifier.testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER)
+                    if (photoUrls.isEmpty()) Modifier.testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER)
                     else Modifier
                 ),
     )
-    if (alert.petPhotoUrl != null) {
-      // A UI toggle only, kept across a rotation
-      var showPhoto by rememberSaveable { mutableStateOf(false) }
+    if (photoUrls.isNotEmpty()) {
+      // The photos open full screen: a UI toggle only, kept across a rotation
+      var showPhotos by rememberSaveable { mutableStateOf(false) }
+      val descriptions =
+          photoUrls.indices.map { page ->
+            if (photoUrls.size == 1) stringResource(R.string.alert_detail_photo, alert.petName)
+            else
+                stringResource(
+                    R.string.alert_detail_photo_position,
+                    alert.petName,
+                    page + 1,
+                    photoUrls.size,
+                )
+          }
       AsyncImage(
-          model = alert.petPhotoUrl,
-          contentDescription = "Photo of ${alert.petName}",
+          model = photoUrls.first(),
+          contentDescription = descriptions.first(),
           contentScale = ContentScale.Crop,
           modifier =
               Modifier.fillMaxSize()
-                  .clickable(onClickLabel = "Open photo") { showPhoto = true }
+                  .clickable(onClickLabel = "Open photo") { showPhotos = true }
                   .testTag(AlertDetailTestTags.PHOTO),
       )
-      // #564: the photo opens full screen; without a photo, the default avatar above stays
-      if (showPhoto) {
-        FullScreenPhoto(alert.petPhotoUrl, "Photo of ${alert.petName}") { showPhoto = false }
+      if (photoUrls.size > 1) {
+        Text(
+            "${photoUrls.size}",
+            style = jakarta(10, 12f, 700, SpottedTheme.colors.onAccent),
+            modifier =
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(50.dp))
+                    // Dark behind the number, so it stays readable on a light photo
+                    .background(SpottedIllustration.cameraBackground.copy(alpha = 0.6f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                    .testTag(AlertDetailTestTags.PHOTO_COUNT),
+        )
       }
+      if (showPhotos) FullScreenPhotos(photoUrls, descriptions) { showPhotos = false }
     }
   }
 }

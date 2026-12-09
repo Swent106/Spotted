@@ -1,0 +1,14 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Home tab icon. Exported from the Figma (S9 Home, tab bar). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.6667dp"
+    android:height="16.6667dp"
+    android:viewportWidth="16.6667"
+    android:viewportHeight="16.6667">
+    <path
+        android:pathData="M0.833333 7.08333L8.33333 0.833333L15.8333 7.08333V15C15.8333 15.221 15.7455 15.433 15.5893 15.5893C15.433 15.7455 15.221 15.8333 15 15.8333H10.8333V10.8333H5.83333V15.8333H1.66667C1.44565 15.8333 1.23369 15.7455 1.07741 15.5893C0.921131 15.433 0.833333 15.221 0.833333 15V7.08333Z"
+        android:strokeWidth="1.66667"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -84,7 +84,7 @@ class MyAlertScreenTest {
     assertEquals(1, backs)
     assertFalse(viewModel.uiState.value.showFoundNextSteps)
     composeTestRule
-        .onNodeWithTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG, useUnmergedTree = true)
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SCREEN, useUnmergedTree = true)
         .assertDoesNotExist()
   }
 
@@ -96,7 +96,7 @@ class MyAlertScreenTest {
     assertEquals(true, viewModel.uiState.value.isClosed)
     assertEquals(0, backs)
     composeTestRule
-        .onNodeWithTag(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG, useUnmergedTree = true)
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SCREEN, useUnmergedTree = true)
         .assertIsDisplayed()
 
     composeTestRule

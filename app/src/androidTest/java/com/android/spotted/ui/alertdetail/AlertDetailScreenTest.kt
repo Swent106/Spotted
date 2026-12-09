@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildAt
@@ -20,6 +22,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
@@ -100,7 +104,7 @@ class AlertDetailScreenTest {
           lostAtMillis = 1_700_000_000_000L,
           petName = "Luna",
           petSpecies = Species.CAT,
-          petPhotoUrl = petPhotoUrl,
+          petPhotoUrls = listOfNotNull(petPhotoUrl),
       )
 
   @Test
@@ -116,7 +120,7 @@ class AlertDetailScreenTest {
             lostAtMillis = 1_700_000_000_000L,
             petName = "Luna",
             petSpecies = Species.CAT,
-            petPhotoUrl = "https://example.com/luna.jpg",
+            petPhotoUrls = listOf("https://example.com/luna.jpg"),
             petAllergies = listOf("chicken"),
             petBehaviors = Behavior.entries.toSet(),
         )
@@ -163,6 +167,74 @@ class AlertDetailScreenTest {
     assertTrue(reportClicked)
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SHARE).assertIsDisplayed().performClick()
     assertTrue(shareClicked)
+  }
+
+  private fun showAlertWithPhotos(vararg photoUrls: String) {
+    val alert =
+        Alert(
+            id = "alert-1",
+            petId = "pet-1",
+            ownerId = "owner-1",
+            lastKnownLocation = Location(46.5, 6.6),
+            lostAtMillis = 1_700_000_000_000L,
+            petName = "Luna",
+            petSpecies = Species.CAT,
+            petPhotoUrls = photoUrls.toList(),
+        )
+    composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
+  }
+
+  // The thumbnail has the first photo's description too: only look in the full screen
+  private fun fullScreenPhoto(description: String) =
+      composeTestRule.onNode(
+          hasTestTag(FullScreenPhotoTestTags.IMAGE) and hasContentDescription(description)
+      )
+
+  @Test
+  fun severalPhotos_thumbnailShowsTheCount_andOpensThemFullScreenToSwipe() {
+    showAlertWithPhotos("fake://1", "fake://2", "fake://3")
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertTextEquals("3")
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.PHOTO)
+        .assertContentDescriptionEquals("Photo of Luna, 1 of 3")
+        .performClick()
+
+    val pager = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.PAGER)
+    val position = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.POSITION)
+    fullScreenPhoto("Photo of Luna, 1 of 3").assertIsDisplayed()
+    position.assertTextEquals("1 / 3")
+
+    pager.performTouchInput { swipeLeft() }
+    fullScreenPhoto("Photo of Luna, 2 of 3").assertIsDisplayed()
+    position.assertTextEquals("2 / 3")
+
+    pager.performTouchInput { swipeRight() }
+    fullScreenPhoto("Photo of Luna, 1 of 3").assertIsDisplayed()
+    position.assertTextEquals("1 / 3")
+  }
+
+  @Test
+  fun singlePhoto_hasNoCount_andOpensWithoutAPosition() {
+    showAlertWithPhotos("fake://1")
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.PHOTO)
+        .assertContentDescriptionEquals("Photo of Luna")
+        .performClick()
+
+    fullScreenPhoto("Photo of Luna").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.POSITION).assertDoesNotExist()
+  }
+
+  @Test
+  fun noPhoto_showsPlaceholderOnly() {
+    showAlertWithPhotos()
+
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_PLACEHOLDER).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertDoesNotExist()
   }
 
   @Test
@@ -432,7 +504,7 @@ class AlertDetailScreenTest {
                   lostAtMillis = NOW - 2 * 60 * MINUTE,
                   petName = "Milo",
                   petSpecies = Species.CAT,
-                  petPhotoUrl = "https://example.com/milo.jpg",
+                  petPhotoUrls = listOf("https://example.com/milo.jpg"),
               ),
           sightings = listOf(NEWEST, OLDEST),
           sightingPlaces = places,

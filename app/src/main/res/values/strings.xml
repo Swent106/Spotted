@@ -8,6 +8,8 @@
     <string name="pet_profile_photo_description">Pet profile picture</string>
     <string name="pet_profile_no_photo">No Photo</string>
     <string name="alert_detail_found_message">Good news: %1$s has been found</string>
+    <string name="alert_detail_photo">Photo of %1$s</string>
+    <string name="alert_detail_photo_position">Photo of %1$s, %2$d of %3$d</string>
     <string name="add_pets_screen_title">Add your pet</string>
     <string name="add_pets_onboarding_step">Step 2 of 2 · you can edit it later</string>
     <string name="add_pets_skip">Skip</string>
@@ -45,7 +47,7 @@
     <string name="alerts_map_last_seen">%1$s · last seen %2$s</string>
     <string name="alerts_map_see_alert">See alert</string>
 
-    <string name="add_pets_photo_section">PHOTO</string>
+    <string name="add_pets_photo_section">PHOTOS</string>
     <string name="add_pets_description_section">DESCRIPTION</string>
     <string name="add_pets_description_placeholder">Colour, size, collar…</string>
     <string name="add_pets_birth_year_invalid">Enter a birth year between %1$d and %2$d</string>
@@ -80,7 +82,7 @@
     <string name="add_pets_save_and_continue">Save &amp; continue</string>
     <string name="add_pets_add_another">Add another pet</string>
     <string name="add_pets_not_signed_in">You need to be signed in to add a pet</string>
-    <string name="add_pets_photo_upload_error">The photo couldn\'t be uploaded: the pet was saved without it</string>
+    <string name="add_pets_photo_upload_error">Not all photos could be uploaded: the pet was saved without the missing ones</string>
     <string name="add_pets_save_error">Unable to save the pet</string>
     <string name="edit_pet_load_error">Unable to load the pet</string>
     <string name="edit_pet_save_error">Unable to save changes to the pet</string>
@@ -90,6 +92,7 @@
     <string name="edit_pet_future_birth_year_error">Birth year cannot be in the future</string>
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
+    <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
     <string name="edit_pet_open_alert_error">Close this pet\'s open alert before deleting it</string>
@@ -132,7 +135,9 @@
     <string name="personal_info_create_profile">Create profile</string>
     <string name="personal_info_save_changes">Save changes</string>
     <string name="photo_camera_unavailable">Unable to open the camera. Choose a photo from your gallery instead.</string>
-    <string name="pet_photo_description">Pet photo</string>
+    <string name="pet_photo_description">Pet photo %1$d of %2$d</string>
+    <string name="pet_photo_remove">Remove photo %1$d</string>
+    <string name="pet_photo_limit_reached">You\'ve added the most photos a pet can have. Remove one to add another.</string>
     <string name="pet_photo_upload">Upload a photo</string>
     <string name="photo_take">Take a photo</string>
     <string name="photo_change">Change photo</string>
@@ -153,6 +158,8 @@
     <string name="sighting_saved_offline_text">We\'ll send your sighting as soon as you\'re back online. You don\'t need to keep the app open.</string>
     <string name="sighting_back_home">Back to Home</string>
     <string name="offline_banner_text">You\'re offline · showing saved data</string>
+    <string name="home_greeting">Hey</string>
+    <string name="home_greeting_name">Hey %1$s</string>
     <plurals name="home_waiting_banner_title">
         <item quantity="one">%1$d sighting waiting to send</item>
         <item quantity="other">%1$d sightings waiting to send</item>

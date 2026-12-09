@@ -765,6 +765,71 @@ class MyAlertViewModelTest {
         assertEquals("alert-1", viewModel.uiState.value.alert?.id)
       }
 
+  @Test
+  fun streetNames_nameEachSighting() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        val sighting = sighting(status = SightingStatus.PENDING)
+        sightingRepository.reportSighting(sighting)
+        val viewModel = viewModel("alert-1", FakeAddressRepository(street = "Rue de Veyrier"))
+        advanceUntilIdle()
+
+        assertEquals(mapOf(sighting.id to "Rue de Veyrier"), viewModel.uiState.value.streetNames)
+        assertEquals(NOW, viewModel.uiState.value.nowMillis)
+      }
+
+  @Test
+  fun streetNames_whenTheGeocoderFails_stayEmptyWithoutError() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        sightingRepository.reportSighting(sighting(status = SightingStatus.PENDING))
+        val addressRepository =
+            FakeAddressRepository().apply { failure = NoSuchElementException("no street") }
+        val viewModel = viewModel("alert-1", addressRepository)
+        advanceUntilIdle()
+
+        // Without a street, the card shows the coordinates, and nothing fails
+        assertTrue(viewModel.uiState.value.streetNames.isEmpty())
+        assertNull(viewModel.uiState.value.errorMessage)
+      }
+
+  @Test
+  fun streetNames_areAskedForOncePerSighting() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        sightingRepository.reportSighting(sighting(status = SightingStatus.PENDING))
+        val addressRepository = FakeAddressRepository()
+        viewModel("alert-1", addressRepository)
+        advanceUntilIdle()
+
+        sightingRepository.reportSighting(sighting(id = "s-2", status = SightingStatus.PENDING))
+        advanceUntilIdle()
+
+        // The second snapshot asks only for the new sighting's street
+        assertEquals(2, addressRepository.streetCalls)
+      }
+
+  @Test
+  fun streetNames_whenTheGeocoderFails_areNotAskedForAgain() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        sightingRepository.reportSighting(sighting(status = SightingStatus.PENDING))
+        val addressRepository =
+            FakeAddressRepository().apply { failure = NoSuchElementException("no street") }
+        viewModel("alert-1", addressRepository)
+        advanceUntilIdle()
+
+        sightingRepository.reportSighting(sighting(id = "s-2", status = SightingStatus.PENDING))
+        advanceUntilIdle()
+
+        // The failed sighting is not retried on the next snapshot
+        assertEquals(2, addressRepository.streetCalls)
+      }
+
   private suspend fun signIn() {
     authRepository.signInWithGoogle("token")
   }

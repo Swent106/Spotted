@@ -1,11 +1,20 @@
 <!-- Portions of this code were generated with the help of Claude (Anthropic). -->
-<!-- Bell of "This alert is no longer available" (Figma 07d, Material "notifications_none"). Tinted in code. -->
+<!-- Notifications button of the Home header. Exported from the Figma (S9 Home header). The stroke is black: screens tint it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:width="14.8334dp"
+    android:height="15.6667dp"
+    android:viewportWidth="14.8334"
+    android:viewportHeight="15.6667">
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17H8v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z" />
+        android:pathData="M2.41669 9.91667V5.75C2.41669 4.42392 2.94347 3.15215 3.88115 2.21447C4.81884 1.27678 6.09061 0.75 7.41669 0.75C8.74277 0.75 10.0145 1.27678 10.9522 2.21447C11.8899 3.15215 12.4167 4.42392 12.4167 5.75V9.91667L14.0834 11.5833H0.750022L2.41669 9.91667Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M5.75002 13.25C5.75002 13.692 5.92562 14.1159 6.23818 14.4285C6.55074 14.7411 6.97466 14.9167 7.41669 14.9167C7.85872 14.9167 8.28264 14.7411 8.5952 14.4285C8.90776 14.1159 9.08335 13.692 9.08335 13.25"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
