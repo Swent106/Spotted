@@ -12,7 +12,10 @@ import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -25,14 +28,16 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.showLikelyArea
+import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 
 /**
- * The map at the top of Alert detail (Figma 07): a red pin where the pet was last seen, a numbered
- * pin per sighting, and the likely area. Centred on the last seen place; the user can pan and zoom.
+ * The map at the top of Alert detail (Figma 07): the pet's photo where it was last seen (a red pin
+ * without one), a numbered pin per sighting, and the likely area. Centred on the last seen place;
+ * the user can pan and zoom.
  *
  * @param numbers the number of each sighting, by sighting ID, the same as in the list.
  */
@@ -42,6 +47,7 @@ internal fun AlertDetailMap(
     sightings: List<Sighting>,
     numbers: Map<String, Int>,
     likelyArea: LikelyArea?,
+    petPhotoUrl: String?,
     modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -66,21 +72,27 @@ internal fun AlertDetailMap(
       remember(numbers, blue, pinBackground) {
         numbers.mapValues { (_, number) -> numberedPin(context, number, blue, pinBackground) }
       }
+  // The pet's photo as a round pin, loaded once; the red pin until then, without one, or on failure
+  var petPin by remember { mutableStateOf<Drawable?>(null) }
+  LaunchedEffect(petPhotoUrl, red) {
+    petPin = petPhotoUrl?.let { loadPhotoPin(context, it, PET_PHOTO_PIN_DP, red.toArgb()) }
+  }
   AndroidView(
       factory = { mapView },
       modifier = modifier,
       update = { map ->
         map.showLikelyArea(likelyArea, red)
-        map.showPins(lastSeen, sightings, sightingPins)
+        map.showPins(lastSeen, sightings, sightingPins, petPin)
       },
   )
 }
 
-/** Replaces the pins: one per sighting, then the pet's on top of them. */
+/** Replaces the pins: one per sighting, then the pet's on top: [petPin], or the red pin. */
 private fun MapView.showPins(
     lastSeen: Location,
     sightings: List<Sighting>,
     sightingPins: Map<String, Drawable>,
+    petPin: Drawable?,
 ) {
   overlays.removeAll { it is Marker }
   sightings.forEach { sighting ->
@@ -99,8 +111,15 @@ private fun MapView.showPins(
       Marker(this).apply {
         id = PET_PIN_ID
         position = GeoPoint(lastSeen.latitude, lastSeen.longitude)
-        icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
-        setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
+        if (petPin != null) {
+          // A round photo: centred on the place
+          icon = petPin
+          setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        } else {
+          // The red pin: its tip on the place
+          icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
+          setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
+        }
         infoWindow = null
       }
   )
@@ -145,6 +164,8 @@ internal const val PET_PIN_ID = "pet"
 internal fun sightingPinId(sightingId: String) = "sighting_$sightingId"
 
 private const val ALERT_DETAIL_MAP_ZOOM = 15.0
+/** The same size as the photo pins of the alerts map. */
+internal const val PET_PHOTO_PIN_DP = 44
 private const val PIN_DP = 30
 private const val RING_DP = 2f
 private const val TEXT_SP = 13f

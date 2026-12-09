@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
+import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -102,6 +104,24 @@ class AlertDetailMapTest {
 
     update(AlertDetailUiState(alert = alert, sightings = listOf(NEWEST, OLDEST)))
     assertEquals(panned, onMap { it.mapCenter.longitude }, DELTA)
+  }
+
+  @Test
+  fun thePetsPin_isItsPhoto_orTheRedPinWithoutOne() {
+    show(AlertDetailUiState(alert = alert))
+    assertTrue(petPin().icon !is BitmapDrawable)
+
+    // A photo from the app's own resources: loaded without network
+    val photo = "android.resource://${composeTestRule.activity.packageName}/${R.drawable.hero_pin}"
+    update(AlertDetailUiState(alert = alert.copy(petPhotoUrls = listOf(photo))))
+    val sizePx =
+        (PET_PHOTO_PIN_DP * composeTestRule.activity.resources.displayMetrics.density).toInt()
+    composeTestRule.waitUntil(5_000) { (petPin().icon as? BitmapDrawable)?.bitmap?.width == sizePx }
+    assertAt(LAUSANNE, petPin())
+  }
+
+  private fun petPin(): Marker = onMap { map ->
+    map.overlays.filterIsInstance<Marker>().single { it.id == PET_PIN_ID }
   }
 
   private fun assertCentreAndPetPin(expected: Location) = onMap { map ->

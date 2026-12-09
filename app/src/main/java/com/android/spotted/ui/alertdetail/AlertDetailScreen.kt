@@ -409,6 +409,7 @@ private fun MapHeader(
           sightings = state.sightings,
           numbers = state.sightingNumbers,
           likelyArea = state.likelyArea,
+          petPhotoUrl = alert.petPhotoUrl,
           modifier = Modifier.fillMaxSize().testTag(AlertDetailTestTags.MAP),
       )
     }
