@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -94,6 +95,11 @@ class SpottedThemeTest {
                 "red text on the screen" to (error to screenBackground),
                 "red text on its tint" to (error to errorTint),
                 "amber text on its tint" to (warning to warningTint),
+                "green text on a card" to (success to surface),
+                "green text on its tint in My alert" to (success to success.tintOn(surface, 0.12f)),
+                "green text on its tint in Link tag" to (success to success.tintOn(surface, 0.14f)),
+                "Missing chip" to (missingChipText to missingChipBackground),
+                "Safe chip" to (safeChipText to safeChipBackground),
                 "secondary text on a card" to (textSecondary to surface),
                 "read-only tag" to (inkSoft to greyTint),
                 "blue button" to (onAccent to blue),
@@ -106,6 +112,10 @@ class SpottedThemeTest {
       }
     }
   }
+
+  /** What is seen when this colour, at [alpha], is drawn on [background]. */
+  private fun Color.tintOn(background: Color, alpha: Float) =
+      copy(alpha = alpha).compositeOver(background)
 
   /** Contrast ratio of the WCAG, from 1 (same colour) to 21 (black on white). */
   private fun contrast(a: Color, b: Color): Float {

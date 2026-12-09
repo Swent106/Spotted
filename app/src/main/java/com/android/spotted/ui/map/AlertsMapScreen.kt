@@ -59,7 +59,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.ui.components.DefaultMapCenter
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.SpottedTopBar
-import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.home.AlertTitle
 import com.android.spotted.ui.home.DistancePill
 import com.android.spotted.ui.home.HomeScreenTexts
@@ -257,18 +257,15 @@ private fun AlertsMap(
 ) {
   val context = LocalContext.current
   val currentOnPinClick by rememberUpdatedState(onPinClick)
-  val darkTheme = SpottedTheme.isDark
-  val mapView = remember { createMapView(context, darkTheme) }
+  val mapView = rememberMapView()
   // Where the user left the map (latitude, longitude, zoom), saved when an alert is opened above
   // it, so Back returns to the same view instead of the first alert
   var savedCamera by rememberSaveable { mutableStateOf<DoubleArray?>(null) }
+  // Runs before rememberMapView releases the map: effects are disposed last to first
   DisposableEffect(mapView) {
-    mapView.onResume()
     onDispose {
       val mapCenter = mapView.mapCenter
       savedCamera = doubleArrayOf(mapCenter.latitude, mapCenter.longitude, mapView.zoomLevelDouble)
-      mapView.onPause()
-      mapView.onDetach()
     }
   }
   // Centre on the first alert once the alerts are loaded, not on every recomposition

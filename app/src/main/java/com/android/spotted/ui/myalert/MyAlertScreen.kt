@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +79,7 @@ import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
-import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.map.loadPhotoPin
@@ -710,8 +709,8 @@ private fun StatusChip(sighting: Sighting) {
 
 /**
  * OpenStreetMap view with a numbered pin per sighting and the likely area as a circle, the pet's
- * photo at its centre. It reuses the app's map setup ([createMapView]) and pauses the map with the
- * screen.
+ * photo at its centre. It reuses the app's map setup ([rememberMapView]) and pauses the map with
+ * the screen.
  */
 @Composable
 private fun MyAlertMap(
@@ -722,15 +721,7 @@ private fun MyAlertMap(
     petPhotoUrl: String? = null,
 ) {
   val context = LocalContext.current
-  val darkTheme = SpottedTheme.isDark
-  val mapView = remember { createMapView(context, darkTheme) }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  val mapView = rememberMapView()
   // Re-centre when the centre moves (a new likely area), not on every recomposition
   LaunchedEffect(center) {
     mapView.controller.setZoom(MAP_ZOOM)

@@ -289,20 +289,34 @@ class MapPickerTest {
       }
     }
 
-    assertTrue("light theme: ${mapBrightness()}", mapBrightness() > 0.6f)
+    assertMapIsLight("preview", previewMap())
+    openFullScreen()
+    assertMapIsLight("full screen", fullScreenMap())
 
+    // The new key also closes the full-screen map
     darkTheme = true
-    composeTestRule.waitForIdle()
-    assertTrue("dark theme: ${mapBrightness()}", mapBrightness() < 0.4f)
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    assertMapIsDark("preview", previewMap())
+    openFullScreen()
+    assertMapIsDark("full screen", fullScreenMap())
+  }
+
+  private fun assertMapIsLight(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in light theme: $brightness", brightness > 0.6f)
+  }
+
+  private fun assertMapIsDark(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in dark theme: $brightness", brightness < 0.4f)
   }
 
   /**
-   * Average brightness (0 black, 1 white) of the middle of the map, away from the labels. The tiles
+   * Average brightness (0 black, 1 white) of the middle of [map], away from the labels. The tiles
    * may not be loaded: osmdroid then draws a light placeholder, which goes through the same filter.
    */
-  private fun mapBrightness(): Float {
+  private fun brightness(map: MapView): Float {
     val bitmap = composeTestRule.runOnIdle {
-      val map = findMapView(composeTestRule.activity.window.decorView)
       Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888).also {
         map.draw(Canvas(it))
       }
@@ -316,7 +330,18 @@ class MapPickerTest {
     return middle.average().toFloat()
   }
 
-  /** The only MapView under [view]: the preview's, while the full-screen map is closed. */
+  private fun previewMap(): MapView = composeTestRule.runOnIdle {
+    findMapView(composeTestRule.activity.window.decorView)
+  }
+
+  /** The map of the full-screen dialog, which has its own window. */
+  private fun fullScreenMap(): MapView {
+    lateinit var map: MapView
+    onView(isRoot()).inRoot(isDialog()).check { root, _ -> map = findMapView(root) }
+    return map
+  }
+
+  /** The only MapView under [view]. */
   private fun findMapView(view: View): MapView =
       checkNotNull(findMapViewOrNull(view)) { "No MapView on the screen" }
 

@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.Color
  *
  * [greyTint] is behind what can't be tapped: read-only tags, locked badges and the steps still to
  * do. [warning] and [warningTint] are the amber of notices (offline, pet found), and [success] the
- * green of confirmed sightings. [onAccent] is the white of text and icons on blue or red buttons
+ * green of confirmed sightings; it is also written with, so in light mode it is the darker green of
+ * the Figma (onSuccessContainer). [onAccent] is the white of text and icons on blue or red buttons
  * and on photos, in both modes; on [success], which is pale in dark mode, use [surface].
  *
  * The pet cards of Home's "Your pets" carousel: [petCardBackground] and [petCardBorder] for a safe
@@ -99,7 +100,7 @@ val LightSpottedColors =
         warningTint = Color(0xFFFBF0D9),
         errorTint = Color(0xFFFFE4E1),
         onAccent = Color(0xFFFFFFFF),
-        success = Color(0xFF1F8A4C),
+        success = Color(0xFF1B6B42),
         petCardBackground = Color(0xFFF0F4FB),
         petCardBorder = Color(0xFFD9E2F4),
         missingCardBackground = Color(0xFFFDF3F3),

@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +38,7 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.theme.LightSpottedColors
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -91,6 +95,12 @@ class AddPetsScreenTest {
   private fun addAnother() = node(AddPetsScreenTestTags.ADD_ANOTHER_BUTTON)
 
   private fun stepBar() = node(AddPetsScreenTestTags.STEP_BAR)
+
+  /** The colours drawn in the middle of the two parts of the step bar. */
+  private fun stepBarColors(): List<Color> {
+    val pixels = stepBar().captureToImage().toPixelMap()
+    return listOf(1, 3).map { quarter -> pixels[pixels.width * quarter / 4, pixels.height / 2] }
+  }
 
   private val completeForm = AddPetsUiState(name = "Rex", species = Species.DOG)
 
@@ -153,10 +163,12 @@ class AddPetsScreenTest {
     composeTestRule.setContent { FormContent(state) }
 
     stepBar().assertIsDisplayed().assertRangeInfoEquals(ProgressBarRangeInfo(1f, 0f..2f))
+    assertEquals(listOf(LightSpottedColors.blue, LightSpottedColors.greyTint), stepBarColors())
     composeTestRule.onNodeWithText("Step 1 of 2 · you can edit it later").assertIsDisplayed()
 
     state = completeForm.copy(step = AddPetsStep.DETAILS)
     stepBar().assertIsDisplayed().assertRangeInfoEquals(ProgressBarRangeInfo(2f, 0f..2f))
+    assertEquals(listOf(LightSpottedColors.blue, LightSpottedColors.blue), stepBarColors())
     composeTestRule.onNodeWithText("Step 2 of 2 · all optional, helps finders").assertIsDisplayed()
   }
 

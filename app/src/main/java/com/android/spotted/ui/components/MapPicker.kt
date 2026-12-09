@@ -4,6 +4,7 @@ package com.android.spotted.ui.components
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.ColorMatrixColorFilter
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -227,20 +228,7 @@ private fun PinMap(
     onTap: ((Location) -> Unit)?,
     modifier: Modifier,
 ) {
-  val context = LocalContext.current
-  val currentOnTap by rememberUpdatedState(onTap)
-  val darkTheme = SpottedTheme.isDark
-  val mapView = remember {
-    if (onTap == null) createPreviewMapView(context, darkTheme)
-    else createMapView(context, darkTheme) { tapped -> currentOnTap?.invoke(tapped) }
-  }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  val mapView = rememberMapView(onTap)
   // The preview follows the location and the radius, so the pin and the whole circle stay in
   // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
   // the user's zoom and panning.
@@ -252,16 +240,15 @@ private fun PinMap(
   // Read here: the circle is drawn by osmdroid, outside of Compose
   val circleColor = SpottedTheme.colors.blue
   AndroidView(
-      factory = { mapView },
+      factory = { if (onTap == null) mapView.apply { ignoreTouches() } else mapView },
       modifier = modifier,
       update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
   )
 }
 
-/** A map that ignores touches: the preview's tap is handled by the Compose box above it. */
+/** For the preview: its tap is handled by the Compose box above the map. */
 @SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
-private fun createPreviewMapView(context: Context, darkTheme: Boolean): MapView =
-    createMapView(context, darkTheme).apply { setOnTouchListener { _, _ -> true } }
+private fun MapView.ignoreTouches() = setOnTouchListener { _, _ -> true }
 
 /** The hint or the radius in a small pill over the map. */
 @Composable
@@ -332,15 +319,39 @@ private fun nightMapFilter(): ColorMatrixColorFilter {
 }
 
 /**
- * An OpenStreetMap view set up for the app, with dark tiles in [darkTheme]; [onTap] receives each
- * tapped point, when given.
- *
- * [darkTheme] has no default, so no map can stay bright by mistake. It is the app's theme
- * ([SpottedTheme.isDark]), which can differ from the phone's.
+ * The map of every screen: an OpenStreetMap view that is dark when the app is
+ * ([SpottedTheme.isDark], which can differ from the phone's theme), and that is paused and released
+ * with the screen. [onTap] receives each tapped point; whether it is given is read once, when the
+ * map is created.
  */
+@Composable
+internal fun rememberMapView(onTap: ((Location) -> Unit)? = null): MapView {
+  val context = LocalContext.current
+  val darkTheme = SpottedTheme.isDark
+  val currentOnTap by rememberUpdatedState(onTap)
+  val mapView = remember {
+    val tapListener: ((Location) -> Unit)? =
+        if (onTap == null) null else { tapped -> currentOnTap?.invoke(tapped) }
+    createMapView(context, darkTheme, tapListener)
+  }
+  DisposableEffect(mapView) {
+    mapView.onResume()
+    onDispose {
+      mapView.onPause()
+      mapView.onDetach()
+    }
+  }
+  return mapView
+}
+
+/**
+ * Creates the view of [rememberMapView], with dark tiles in [darkTheme]. Screens use
+ * [rememberMapView], so that no map stays bright in dark theme; only tests call this directly.
+ */
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
 internal fun createMapView(
     context: Context,
-    darkTheme: Boolean,
+    darkTheme: Boolean = false,
     onTap: ((Location) -> Unit)? = null,
 ): MapView {
   Configuration.getInstance().apply {
