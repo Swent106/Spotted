@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.AnimalActivity
@@ -276,6 +277,7 @@ class MyAlertContentTest {
         MyAlertUiState(
             isLoading = false,
             alert = MILO_ALERT,
+            sightings = listOf(CONFIRMED),
             isClosed = true,
             showFoundNextSteps = true,
         ),
@@ -284,7 +286,7 @@ class MyAlertContentTest {
         onSkipFoundNextSteps = { skipTaps++ },
     )
 
-    node(MyAlertScreenTestTags.FOUND_NEXT_STEPS_DIALOG).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_SCREEN).assertIsDisplayed()
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).performClick()
     assertEquals(1, thankTaps)
     assertEquals(0, howFoundTaps)
@@ -302,6 +304,47 @@ class MyAlertContentTest {
   }
 
   @Test
+  fun foundNextSteps_replacesTheWholeScreen_andCountsTheHelpers() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            // Three different reporters: only the one whose sighting is confirmed helped
+            sightings =
+                listOf(
+                    PENDING.copy(reporterId = "ben"),
+                    DISMISSED.copy(reporterId = "carla"),
+                    CONFIRMED,
+                ),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    node(MyAlertScreenTestTags.FOUND_SCREEN).assertIsDisplayed()
+    node(MyAlertScreenTestTags.SCREEN).assertDoesNotExist()
+    node(MyAlertScreenTestTags.MAP).assertDoesNotExist()
+    node(MyAlertScreenTestTags.FOUND_MESSAGE)
+        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.UNKNOWN))
+  }
+
+  @Test
+  fun foundNextSteps_noConfirmedSighting_hasNobodyToThank() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            isClosed = true,
+            showFoundNextSteps = true,
+        )
+    )
+
+    node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertDoesNotExist()
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).assertIsDisplayed()
+  }
+
+  @Test
   fun foundNextSteps_longPetName_keepsTheFullNameVisible() {
     val longName = "M".repeat(com.android.spotted.model.Pet.Pet.MAX_NAME_LENGTH)
     setContent(
@@ -313,8 +356,10 @@ class MyAlertContentTest {
         )
     )
 
+    // The title scrolls under the pinned actions: on a small screen it is reached by scrolling
     composeTestRule
-        .onNodeWithText("$longName is home! \uD83C\uDF89", useUnmergedTree = true)
+        .onNodeWithText("$longName is home!", useUnmergedTree = true)
+        .performScrollTo()
         .assertIsDisplayed()
     composeTestRule
         .onNodeWithText("How was $longName found?", useUnmergedTree = true)

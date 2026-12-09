@@ -16,10 +16,10 @@ import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.thanks.AlreadyThankedException
 import com.android.spotted.model.thanks.Thanks
 import com.android.spotted.model.thanks.ThanksRepository
+import com.android.spotted.model.thanks.helpSightingsOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -175,8 +175,7 @@ class ThanksViewModel(
         ownerId: String,
         alreadyThanked: Set<String>,
     ): List<ThankableHelper> =
-        sightings
-            .filter { it.status == SightingStatus.CONFIRMED && it.reporterId != ownerId }
+        helpSightingsOf(sightings, ownerId)
             .groupBy { it.reporterId }
             .map { (helperId, confirmed) ->
               val latest =

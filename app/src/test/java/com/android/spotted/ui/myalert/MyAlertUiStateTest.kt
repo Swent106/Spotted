@@ -3,6 +3,7 @@ package com.android.spotted.ui.myalert
 
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import org.junit.Assert.assertEquals
@@ -34,10 +35,59 @@ class MyAlertUiStateTest {
     assertEquals(listOf(votedFalse), state.hiddenSightings)
   }
 
-  private fun sighting(id: String, status: SightingStatus) =
+  @Test
+  fun helperCount_countsReportersOfConfirmedSightings_onceEach_withoutTheOwner() {
+    val state =
+        MyAlertUiState(
+            alert = ownerAlert,
+            sightings =
+                listOf(
+                    sighting("a1", SightingStatus.CONFIRMED, reporterId = "anna"),
+                    sighting("a2", SightingStatus.CONFIRMED, reporterId = "anna"),
+                    sighting("b1", SightingStatus.CONFIRMED, reporterId = "ben"),
+                    sighting("c1", SightingStatus.PENDING, reporterId = "carla"),
+                    sighting("d1", SightingStatus.DISMISSED, reporterId = "dan"),
+                    sighting("e1", SightingStatus.VOTED_FALSE, reporterId = "eve"),
+                    sighting("own", SightingStatus.CONFIRMED, reporterId = ownerAlert.ownerId),
+                ),
+        )
+
+    assertEquals(2, state.helperCount)
+  }
+
+  @Test
+  fun helperCount_noAlertYet_isZero() {
+    val state = MyAlertUiState(sightings = listOf(sighting("a1", SightingStatus.CONFIRMED)))
+
+    assertEquals(0, state.helperCount)
+  }
+
+  @Test
+  fun helperCount_noConfirmedSighting_isZero() {
+    val state =
+        MyAlertUiState(
+            alert = ownerAlert,
+            sightings = listOf(sighting("p", SightingStatus.PENDING)),
+        )
+
+    assertEquals(0, state.helperCount)
+  }
+
+  private val ownerAlert =
+      Alert(
+          id = "alert-1",
+          petId = "milo",
+          ownerId = "owner",
+          lastKnownLocation = Location(46.52, 6.63),
+          lostAtMillis = 0L,
+          petName = "Milo",
+          petSpecies = Species.DOG,
+      )
+
+  private fun sighting(id: String, status: SightingStatus, reporterId: String = "helper") =
       Sighting(
           id = id,
-          reporterId = "helper",
+          reporterId = reporterId,
           location = Location(46.52, 6.63),
           seenAtMillis = 1_000L,
           species = Species.DOG,

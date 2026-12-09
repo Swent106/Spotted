@@ -175,6 +175,9 @@ class AlertDetailLikelyAreaTest {
       return Result.success(NAMES[location] ?: "Ouchy, Lausanne")
     }
 
+    override suspend fun streetName(location: Location): Result<String> =
+        Result.failure(UnsupportedOperationException())
+
     override suspend fun locate(area: String): Result<Location> =
         Result.failure(UnsupportedOperationException())
 
