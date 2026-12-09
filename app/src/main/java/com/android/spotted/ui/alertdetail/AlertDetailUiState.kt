@@ -3,7 +3,9 @@ package com.android.spotted.ui.alertdetail
 
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingStatus
 
 /**
  * State for loading and presenting one alert. It intentionally contains no owner address.
@@ -19,6 +21,10 @@ import com.android.spotted.model.sighting.Sighting
  * @property sightings the alert's sightings that anyone can see, newest first: not the ones the
  *   owner dismissed nor the ones hidden by the votes.
  * @property sightingsErrorMessage failure while loading [sightings]; null otherwise.
+ * @property likelyArea where the pet most likely is, from the confirmed [sightings]; null until the
+ *   owner confirms one.
+ * @property sightingPlaces where each sighting was seen, e.g. "Ouchy, Lausanne", by sighting ID;
+ *   absent while unknown or when the place can't be named.
  */
 data class AlertDetailUiState(
     val alert: Alert? = null,
@@ -32,8 +38,24 @@ data class AlertDetailUiState(
     val shareErrorMessage: String? = null,
     val sightings: List<Sighting> = emptyList(),
     val sightingsErrorMessage: String? = null,
+    val likelyArea: LikelyArea? = null,
+    val sightingPlaces: Map<String, String> = emptyMap(),
 ) {
   /** Only an open alert of someone else: the rules refuse a sighting on your own alert. */
   val canReportSighting: Boolean
     get() = alert?.status == AlertStatus.OPEN && !isOwnAlert
+
+  /** How many sightings the owner confirmed: the ones the [likelyArea] is based on. */
+  val confirmedSightingCount: Int
+    get() = sightings.count { it.status == SightingStatus.CONFIRMED }
+
+  /**
+   * The number of each sighting on the map and in the list, by sighting ID: 1 for the oldest, so
+   * the numbers follow the pet's path (Figma 07).
+   */
+  val sightingNumbers: Map<String, Int>
+    get() =
+        sightings.sortedBy(Sighting::seenAtMillis).withIndex().associate { (index, sighting) ->
+          sighting.id to index + 1
+        }
 }
