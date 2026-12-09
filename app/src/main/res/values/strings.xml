@@ -147,8 +147,7 @@
     <string name="profile_photo_description">Profile photo</string>
     <string name="profile_photo_change_optional">Change photo (optional)</string>
     <string name="cancel">Cancel</string>
-    <string name="sighting_photo_add">Add Photo</string>
-    <string name="sighting_photo_retake">Retake</string>
+    <string name="sighting_photo_gallery">Gallery</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
     <string name="sighting_no_missing_pet_matches_nearby">No missing pet matches nearby</string>
