@@ -1035,6 +1035,113 @@ service cloud.firestore {
           && castsAVoteNow();
     }
 
+    // sitRequests/{requestId}: an owner asking for someone to look after their pet while away
+    // (SitRepositoryFirestore, #636). Any signed-in user can read the open requests: they hold no
+    // contact, only the pet, the dates and the area. Only the owner creates one, for their own
+    // pet, then accepts one of the offers or cancels it. Limits as in model/sitting/SitRequest.kt.
+    match /sitRequests/{requestId} {
+      function validRequest(d) {
+        return d.keys().hasAll(['ownerId', 'petId', 'petName', 'petSpecies', 'fromMillis',
+                'toMillis', 'area', 'location', 'note', 'status', 'createdAtMillis'])
+          && d.keys().hasOnly(['ownerId', 'petId', 'petName', 'petSpecies', 'fromMillis',
+                'toMillis', 'area', 'location', 'note', 'status', 'sitterId', 'createdAtMillis'])
+          && d.petId is string && d.petId.size() > 0 && d.petId.size() <= 128
+          && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
+          && d.petSpecies in ['DOG', 'CAT', 'OTHER']
+          && d.fromMillis is int && d.toMillis is int && d.toMillis > d.fromMillis
+          && d.area is string && d.area.size() <= 200
+          && d.location is map && d.location.keys().hasOnly(['latitude', 'longitude'])
+          && d.location.latitude is number && d.location.latitude >= -90
+          && d.location.latitude <= 90
+          && d.location.longitude is number && d.location.longitude >= -180
+          && d.location.longitude <= 180
+          && d.note is string && d.note.size() <= 500
+          // The time comes from the phone: a minute of clock difference is accepted
+          && d.createdAtMillis is int && d.createdAtMillis <= request.time.toMillis() + 60000;
+      }
+
+      function ownsPet(petId) {
+        let petPath = /databases/$(database)/documents/pets/$(petId);
+        return exists(petPath) && get(petPath).data.ownerId == request.auth.uid;
+      }
+
+      function changesOnly(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+      }
+
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit <= 100;
+      allow create: if isAuthenticated()
+          && validRequest(request.resource.data)
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.status == 'OPEN'
+          && !('sitterId' in request.resource.data)
+          // A sitting that already ended can't be asked for
+          && request.resource.data.toMillis > request.time.toMillis()
+          && ownsPet(request.resource.data.petId);
+      // Accept: an open request, for a sitter who offered on it
+      allow update: if isAuthenticated()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'OPEN'
+          && request.resource.data.status == 'ACCEPTED'
+          && changesOnly(['status', 'sitterId'])
+          && request.resource.data.sitterId is string
+          && exists(/databases/$(database)/documents/sitRequests/$(requestId)/offers/$(request.resource.data.sitterId));
+      // Cancel: an open or accepted request
+      allow update: if isAuthenticated()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.status in ['OPEN', 'ACCEPTED']
+          && request.resource.data.status == 'CANCELLED'
+          && changesOnly(['status']);
+
+      // sitRequests/{requestId}/offers/{sitterId}: a trusted user offering to help, once per
+      // request. It holds how to reach the sitter, so only the request's owner and the sitter
+      // read it (the sitter even before it exists, to know whether they already offered). An
+      // offer is never changed or removed.
+      match /offers/{sitterId} {
+        function parentRequest() {
+          return get(/databases/$(database)/documents/sitRequests/$(requestId)).data;
+        }
+
+        function ownsRequest() {
+          return exists(/databases/$(database)/documents/sitRequests/$(requestId))
+            && parentRequest().ownerId == request.auth.uid;
+        }
+
+        // TrustLevel.TRUSTED or above, as for votes: at least 3 judged sightings and a score of
+        // at least 0.4 (TrustRules in TrustScore.kt)
+        function isTrusted() {
+          let trustPath = /databases/$(database)/documents/trust/$(request.auth.uid);
+          return exists(trustPath)
+            && get(trustPath).data.judged >= 3
+            && get(trustPath).data.score >= 0.4;
+        }
+
+        function validOffer(d) {
+          return d.keys().hasAll(
+                  ['requestId', 'sitterId', 'sitterName', 'message', 'contact', 'createdAtMillis'])
+            && d.keys().hasOnly(
+                  ['requestId', 'sitterId', 'sitterName', 'message', 'contact', 'createdAtMillis'])
+            && d.requestId == requestId
+            && d.sitterId == sitterId
+            && d.sitterName is string && d.sitterName.size() > 0 && d.sitterName.size() <= 100
+            && d.message is string && d.message.size() <= 500
+            && d.contact is string && d.contact.size() > 0 && d.contact.size() <= 200
+            && d.createdAtMillis is int && d.createdAtMillis <= request.time.toMillis() + 60000;
+        }
+
+        allow get: if isAuthenticated() && (sitterId == request.auth.uid || ownsRequest());
+        allow list: if isAuthenticated() && ownsRequest();
+        allow create: if isAuthenticated()
+            && sitterId == request.auth.uid
+            && validOffer(request.resource.data)
+            && exists(/databases/$(database)/documents/sitRequests/$(requestId))
+            && parentRequest().status == 'OPEN'
+            && parentRequest().ownerId != request.auth.uid
+            && isTrusted();
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

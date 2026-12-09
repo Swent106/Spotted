@@ -4054,3 +4054,305 @@ describe("Firestore notification preferences rules", () => {
     await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
   });
 });
+
+describe("Firestore pet sitting rules", () => {
+  let testEnvironment;
+  const NOW = Date.now();
+  const DAY = 24 * 60 * 60 * 1000;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  function firestoreForUser(userId) {
+    return userId === null
+      ? testEnvironment.unauthenticatedContext().firestore()
+      : testEnvironment.authenticatedContext(userId).firestore();
+  }
+
+  function validRequest(overrides = {}) {
+    return {
+      ownerId: "owner-1",
+      petId: "pet-1",
+      petName: "Milo",
+      petSpecies: "CAT",
+      fromMillis: NOW + DAY,
+      toMillis: NOW + 3 * DAY,
+      area: "Ouchy, Lausanne",
+      location: { latitude: 46.5, longitude: 6.6 },
+      note: "Feed him twice a day",
+      status: "OPEN",
+      createdAtMillis: NOW,
+      ...overrides,
+    };
+  }
+
+  function validOffer(sitterId = "sitter-1", overrides = {}) {
+    return {
+      requestId: "request-1",
+      sitterId,
+      sitterName: "Sam",
+      message: "Happy to help",
+      contact: "sam@example.com",
+      createdAtMillis: NOW,
+      ...overrides,
+    };
+  }
+
+  /**
+   * owner-1's pet-1; sitter-1 trusted (3 judged sightings, score 0.5), newbie-1 not. With
+   * `request`, also stores request-1 (fields over validRequest); with `offerBy`, that user's offer.
+   */
+  async function seed({ request = null, offerBy = null } = {}) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, "pets", "pet-1"), { ownerId: "owner-1", name: "Milo" });
+      await setDoc(doc(db, "trust", "sitter-1"), { score: 0.5, judged: 3 });
+      await setDoc(doc(db, "trust", "owner-1"), { score: 0.9, judged: 10 });
+      await setDoc(doc(db, "trust", "newbie-1"), { score: 0.3, judged: 0 });
+      if (request) {
+        await setDoc(doc(db, "sitRequests", "request-1"), validRequest(request));
+      }
+      if (offerBy) {
+        await setDoc(doc(db, "sitRequests", "request-1", "offers", offerBy), validOffer(offerBy));
+      }
+    });
+  }
+
+  const requestDoc = (db) => doc(db, "sitRequests", "request-1");
+  const offerDoc = (db, sitterId) => doc(db, "sitRequests", "request-1", "offers", sitterId);
+
+  // ---------------------------------------- Requests ----------------------------------------
+
+  it("request create: the owner can ask a sitter for their own pet", async () => {
+    await seed();
+    await assertSucceeds(setDoc(requestDoc(firestoreForUser("owner-1")), validRequest()));
+  });
+
+  const invalidRequests = [
+    { what: "for someone else's pet", userId: "sitter-1", data: { ownerId: "sitter-1" } },
+    { what: "in someone else's name", userId: "sitter-1", data: {} },
+    { what: "by an anonymous user", userId: null, data: {} },
+    { what: "that is already accepted", userId: "owner-1", data: { status: "ACCEPTED" } },
+    { what: "with a sitter already", userId: "owner-1", data: { sitterId: "sitter-1" } },
+    { what: "ending before it starts", userId: "owner-1", data: { toMillis: NOW + DAY } },
+    {
+      what: "that already ended",
+      userId: "owner-1",
+      data: { fromMillis: NOW - 3 * DAY, toMillis: NOW - DAY },
+    },
+    { what: "with a note over 500 characters", userId: "owner-1", data: { note: "x".repeat(501) } },
+    { what: "with an unknown species", userId: "owner-1", data: { petSpecies: "DRAGON" } },
+    { what: "with an empty pet name", userId: "owner-1", data: { petName: "" } },
+    {
+      what: "with a latitude out of range",
+      userId: "owner-1",
+      data: { location: { latitude: 91, longitude: 6.6 } },
+    },
+    { what: "with an extra field", userId: "owner-1", data: { phone: "+41 79 000 00 00" } },
+    { what: "created in the future", userId: "owner-1", data: { createdAtMillis: NOW + DAY } },
+    { what: "with dates as strings", userId: "owner-1", data: { fromMillis: "tomorrow" } },
+  ];
+
+  for (const { what, userId, data } of invalidRequests) {
+    it(`request create: a request ${what} is refused`, async () => {
+      await seed();
+      await assertFails(setDoc(requestDoc(firestoreForUser(userId)), validRequest(data)));
+    });
+  }
+
+  it("request read: any signed-in user can get and list them, not an anonymous one", async () => {
+    await seed({ request: {} });
+    const sitter = firestoreForUser("sitter-1");
+
+    await assertSucceeds(getDoc(requestDoc(sitter)));
+    await assertSucceeds(
+      getDocs(query(collection(sitter, "sitRequests"), where("status", "==", "OPEN"), limit(100))),
+    );
+    await assertFails(getDocs(query(collection(sitter, "sitRequests"), limit(101))));
+    await assertFails(getDoc(requestDoc(firestoreForUser(null))));
+  });
+
+  it("request accept: the owner accepts a sitter who offered", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    await assertSucceeds(
+      updateDoc(requestDoc(firestoreForUser("owner-1")), {
+        status: "ACCEPTED",
+        sitterId: "sitter-1",
+      }),
+    );
+  });
+
+  it("request accept: not someone who didn't offer", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    await assertFails(
+      updateDoc(requestDoc(firestoreForUser("owner-1")), {
+        status: "ACCEPTED",
+        sitterId: "newbie-1",
+      }),
+    );
+  });
+
+  it("request accept: only the owner, and only while the request is open", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    const accept = { status: "ACCEPTED", sitterId: "sitter-1" };
+
+    await assertFails(updateDoc(requestDoc(firestoreForUser("sitter-1")), accept));
+    await seed({ request: { status: "CANCELLED" }, offerBy: "sitter-1" });
+    await assertFails(updateDoc(requestDoc(firestoreForUser("owner-1")), accept));
+  });
+
+  it("request accept: other fields can't change at the same time", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    await assertFails(
+      updateDoc(requestDoc(firestoreForUser("owner-1")), {
+        status: "ACCEPTED",
+        sitterId: "sitter-1",
+        toMillis: NOW + 30 * DAY,
+      }),
+    );
+  });
+
+  it("request cancel: the owner cancels an open or accepted request, no one else", async () => {
+    await seed({ request: {} });
+    await assertFails(updateDoc(requestDoc(firestoreForUser("sitter-1")), { status: "CANCELLED" }));
+    await assertSucceeds(
+      updateDoc(requestDoc(firestoreForUser("owner-1")), { status: "CANCELLED" }),
+    );
+
+    await seed({ request: { status: "ACCEPTED", sitterId: "sitter-1" } });
+    await assertSucceeds(
+      updateDoc(requestDoc(firestoreForUser("owner-1")), { status: "CANCELLED" }),
+    );
+  });
+
+  it("request: a cancelled request can't be reopened, and no one deletes one", async () => {
+    await seed({ request: { status: "CANCELLED" } });
+    const owner = firestoreForUser("owner-1");
+
+    await assertFails(updateDoc(requestDoc(owner), { status: "OPEN" }));
+    await assertFails(deleteDoc(requestDoc(owner)));
+  });
+
+  // ---------------------------------------- Offers ----------------------------------------
+
+  it("offer create: a trusted user offers to help on an open request", async () => {
+    await seed({ request: {} });
+    await assertSucceeds(setDoc(offerDoc(firestoreForUser("sitter-1"), "sitter-1"), validOffer()));
+  });
+
+  it("offer create: a user who isn't trusted yet is refused", async () => {
+    await seed({ request: {} });
+    await assertFails(
+      setDoc(offerDoc(firestoreForUser("newbie-1"), "newbie-1"), validOffer("newbie-1")),
+    );
+  });
+
+  it("offer create: a user without any trust score is refused", async () => {
+    await seed({ request: {} });
+    await assertFails(
+      setDoc(offerDoc(firestoreForUser("stranger-1"), "stranger-1"), validOffer("stranger-1")),
+    );
+  });
+
+  it("offer create: the owner can't offer on their own request", async () => {
+    await seed({ request: {} });
+    await assertFails(
+      setDoc(offerDoc(firestoreForUser("owner-1"), "owner-1"), validOffer("owner-1")),
+    );
+  });
+
+  it("offer create: not on a request that is accepted, cancelled or missing", async () => {
+    const sitter = firestoreForUser("sitter-1");
+    await seed();
+    await assertFails(setDoc(offerDoc(sitter, "sitter-1"), validOffer()));
+
+    for (const status of ["ACCEPTED", "CANCELLED"]) {
+      await seed({ request: { status } });
+      await assertFails(setDoc(offerDoc(sitter, "sitter-1"), validOffer()));
+    }
+  });
+
+  const invalidOffers = [
+    { what: "in someone else's name", path: "newbie-1", data: validOffer("newbie-1") },
+    { what: "whose sitterId isn't its id", path: "sitter-1", data: validOffer("newbie-1") },
+    {
+      what: "for another request",
+      path: "sitter-1",
+      data: validOffer("sitter-1", { requestId: "request-2" }),
+    },
+    { what: "without a contact", path: "sitter-1", data: validOffer("sitter-1", { contact: "" }) },
+    {
+      what: "with a message over 500 characters",
+      path: "sitter-1",
+      data: validOffer("sitter-1", { message: "x".repeat(501) }),
+    },
+    {
+      what: "with an extra field",
+      path: "sitter-1",
+      data: validOffer("sitter-1", { price: 20 }),
+    },
+  ];
+
+  for (const { what, path: sitterPath, data } of invalidOffers) {
+    it(`offer create: an offer ${what} is refused`, async () => {
+      await seed({ request: {} });
+      await assertFails(setDoc(offerDoc(firestoreForUser("sitter-1"), sitterPath), data));
+    });
+  }
+
+  it("offer: the sitter can't change or remove it", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    const sitter = firestoreForUser("sitter-1");
+
+    await assertFails(updateDoc(offerDoc(sitter, "sitter-1"), { message: "Changed" }));
+    await assertFails(deleteDoc(offerDoc(sitter, "sitter-1")));
+  });
+
+  it("offer read: the owner lists and gets the offers on their request", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    const owner = firestoreForUser("owner-1");
+
+    const offers = await assertSucceeds(
+      getDocs(collection(owner, "sitRequests", "request-1", "offers")),
+    );
+    assert.deepEqual(offers.docs.map((offer) => offer.id), ["sitter-1"]);
+    await assertSucceeds(getDoc(offerDoc(owner, "sitter-1")));
+  });
+
+  it("offer read: the sitter gets their own offer, even before it exists", async () => {
+    await seed({ request: {} });
+    const sitter = firestoreForUser("sitter-1");
+
+    const before = await assertSucceeds(getDoc(offerDoc(sitter, "sitter-1")));
+    assert.equal(before.exists(), false);
+    await seed({ request: {}, offerBy: "sitter-1" });
+    await assertSucceeds(getDoc(offerDoc(sitter, "sitter-1")));
+  });
+
+  it("offer read: another user can't read an offer, so its contact stays private", async () => {
+    await seed({ request: {}, offerBy: "sitter-1" });
+    const stranger = firestoreForUser("newbie-1");
+
+    await assertFails(getDoc(offerDoc(stranger, "sitter-1")));
+    await assertFails(getDocs(collection(stranger, "sitRequests", "request-1", "offers")));
+    await assertFails(getDoc(offerDoc(firestoreForUser(null), "sitter-1")));
+  });
+});
