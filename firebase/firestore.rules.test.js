@@ -4054,3 +4054,102 @@ describe("Firestore notification preferences rules", () => {
     await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
   });
 });
+
+describe("Firestore wallet address rules", () => {
+  let testEnvironment;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  function firestoreForUser(userId) {
+    return userId === null
+      ? testEnvironment.unauthenticatedContext().firestore()
+      : testEnvironment.authenticatedContext(userId).firestore();
+  }
+
+  const ADDRESS = "0x52908400098527886E0F7030069857D2E4169EE7";
+  const walletDoc = (db, userId) => doc(db, "wallets", userId);
+
+  const seedWallet = (userId) =>
+    testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(walletDoc(context.firestore(), userId), { address: ADDRESS }),
+    );
+
+  it("wallet write: a user can add and change their own address", async () => {
+    const db = firestoreForUser("alice");
+
+    await assertSucceeds(setDoc(walletDoc(db, "alice"), { address: ADDRESS }));
+    await assertSucceeds(
+      setDoc(walletDoc(db, "alice"), { address: "0x" + "a".repeat(40) }),
+    );
+  });
+
+  it("wallet write: someone else's address, or signed out, is denied", async () => {
+    await assertFails(setDoc(walletDoc(firestoreForUser("bob"), "alice"), { address: ADDRESS }));
+    await assertFails(setDoc(walletDoc(firestoreForUser(null), "alice"), { address: ADDRESS }));
+
+    await seedWallet("alice");
+    await assertFails(
+      setDoc(walletDoc(firestoreForUser("bob"), "alice"), { address: "0x" + "b".repeat(40) }),
+    );
+  });
+
+  it("wallet write: a badly formatted address or extra fields are denied", async () => {
+    const db = firestoreForUser("alice");
+
+    for (const address of [
+      "",
+      "52908400098527886E0F7030069857D2E4169EE7",
+      "0x5290840009852788",
+      "0x" + "a".repeat(41),
+      "0x" + "g".repeat(40),
+      42,
+    ]) {
+      await assertFails(setDoc(walletDoc(db, "alice"), { address }));
+    }
+    await assertFails(setDoc(walletDoc(db, "alice"), { address: ADDRESS, network: "eth" }));
+    await assertFails(setDoc(walletDoc(db, "alice"), {}));
+  });
+
+  it("wallet read: any signed-in user can read an address, signed out cannot", async () => {
+    await seedWallet("alice");
+
+    for (const userId of ["alice", "bob"]) {
+      const snapshot = await assertSucceeds(getDoc(walletDoc(firestoreForUser(userId), "alice")));
+      assert.equal(snapshot.data().address, ADDRESS);
+    }
+    await assertFails(getDoc(walletDoc(firestoreForUser(null), "alice")));
+  });
+
+  it("wallet read: listing every address is denied", async () => {
+    await seedWallet("alice");
+
+    await assertFails(getDocs(collection(firestoreForUser("bob"), "wallets")));
+  });
+
+  it("wallet delete: only the owner can remove their address", async () => {
+    await seedWallet("alice");
+
+    await assertFails(deleteDoc(walletDoc(firestoreForUser("bob"), "alice")));
+    await assertFails(deleteDoc(walletDoc(firestoreForUser(null), "alice")));
+    await assertSucceeds(deleteDoc(walletDoc(firestoreForUser("alice"), "alice")));
+  });
+});

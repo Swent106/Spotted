@@ -5,6 +5,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeLocationRepository
+import com.android.spotted.model.fakes.FakeWalletRepository
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationException
 import com.android.spotted.model.photo.FakePhotoRepository
@@ -852,4 +853,200 @@ class PersonalInfoViewModelTest {
     assertTrue("the profile is loaded for editing", editing.uiState.value.isEditing)
     return photoRepository to editing
   }
+
+  // --- Wallet address (#601) ---
+
+  private val walletAddress = "0x52908400098527886E0F7030069857D2E4169EE7"
+
+  private fun viewModelWithWallet(walletRepository: FakeWalletRepository) =
+      PersonalInfoViewModel(
+          user = User(uid = "user-1", email = "jamie@example.com"),
+          userRepository = userRepository,
+          walletRepository = walletRepository,
+      )
+
+  private fun PersonalInfoViewModel.fillRequiredFields() {
+    onUsernameChanged("jamie")
+    onFirstNameChanged("Jamie")
+    onHomeAreaChanged("Lausanne")
+  }
+
+  @Test
+  fun existingProfile_fillsTheSavedWalletAddress() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val walletRepository = FakeWalletRepository(mapOf("user-1" to walletAddress))
+
+        val editViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+
+        assertEquals(walletAddress, editViewModel.uiState.value.walletAddress)
+        assertTrue(editViewModel.uiState.value.canSave)
+      }
+
+  @Test
+  fun existingProfile_withoutWalletAddress_leavesTheFieldEmpty() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+
+        val editViewModel = viewModelWithWallet(FakeWalletRepository())
+        advanceUntilIdle()
+
+        assertEquals("", editViewModel.uiState.value.walletAddress)
+        assertTrue(editViewModel.uiState.value.isEditing)
+      }
+
+  @Test
+  fun saveProfile_savesTheTrimmedWalletAddress() =
+      runTest(testDispatcher) {
+        val walletRepository = FakeWalletRepository()
+        val walletViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+        walletViewModel.fillRequiredFields()
+        walletViewModel.onWalletAddressChanged("  $walletAddress ")
+
+        walletViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(walletAddress, walletRepository.getWalletAddress("user-1").getOrThrow())
+        assertTrue(walletViewModel.uiState.value.isSaved)
+      }
+
+  @Test
+  fun saveProfile_withAnEditedWalletAddress_replacesTheOldOne() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val walletRepository = FakeWalletRepository(mapOf("user-1" to walletAddress))
+        val editViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+        val newAddress = "0x" + "b".repeat(40)
+
+        editViewModel.onWalletAddressChanged(newAddress)
+        editViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(newAddress, walletRepository.getWalletAddress("user-1").getOrThrow())
+      }
+
+  @Test
+  fun saveProfile_withAClearedWalletAddress_removesIt() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val walletRepository = FakeWalletRepository(mapOf("user-1" to walletAddress))
+        val editViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+
+        editViewModel.onWalletAddressChanged("  ")
+        editViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertNull(walletRepository.getWalletAddress("user-1").getOrThrow())
+        assertTrue(editViewModel.uiState.value.isSaved)
+      }
+
+  @Test
+  fun invalidWalletAddress_cannotBeSaved() =
+      runTest(testDispatcher) {
+        val walletRepository = FakeWalletRepository()
+        val walletViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+        walletViewModel.fillRequiredFields()
+
+        walletViewModel.onWalletAddressChanged("0x1234")
+        assertFalse(walletViewModel.uiState.value.isWalletAddressValid)
+        assertFalse(walletViewModel.uiState.value.canSave)
+
+        walletViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(0, userRepository.saveCalls)
+        assertNull(walletRepository.getWalletAddress("user-1").getOrThrow())
+      }
+
+  @Test
+  fun emptyWalletAddress_isValid() {
+    viewModel.fillRequiredFields()
+
+    assertTrue(viewModel.uiState.value.isWalletAddressValid)
+    assertTrue(viewModel.uiState.value.canSave)
+  }
+
+  @Test
+  fun walletAddressChange_clearsTheErrorAndTheSavedFlag() =
+      runTest(testDispatcher) {
+        val walletViewModel = viewModelWithWallet(FakeWalletRepository())
+        advanceUntilIdle()
+        walletViewModel.fillRequiredFields()
+        walletViewModel.saveProfile()
+        advanceUntilIdle()
+        assertTrue(walletViewModel.uiState.value.isSaved)
+
+        walletViewModel.onWalletAddressChanged(walletAddress)
+
+        assertFalse(walletViewModel.uiState.value.isSaved)
+        assertNull(walletViewModel.uiState.value.errorMessage)
+      }
+
+  @Test
+  fun saveProfile_whenTheWalletAddressCannotBeSaved_saysSo() =
+      runTest(testDispatcher) {
+        val walletRepository =
+            FakeWalletRepository().apply { saveFailure = IllegalStateException("offline") }
+        val walletViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+        walletViewModel.fillRequiredFields()
+        walletViewModel.onWalletAddressChanged(walletAddress)
+
+        walletViewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = walletViewModel.uiState.value
+        assertEquals(PersonalInfoViewModel.WALLET_SAVE_FAILED, state.errorMessage)
+        assertFalse(state.isSaved)
+        assertFalse(state.isSaving)
+        assertTrue(state.canSave)
+      }
+
+  @Test
+  fun saveProfile_whenTheProfileCannotBeSaved_doesNotSaveTheWalletAddress() =
+      runTest(testDispatcher) {
+        val walletRepository = FakeWalletRepository()
+        val walletViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+        walletViewModel.fillRequiredFields()
+        walletViewModel.onWalletAddressChanged(walletAddress)
+        userRepository.failure = IllegalStateException("offline")
+
+        walletViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(PersonalInfoViewModel.SAVE_FAILED, walletViewModel.uiState.value.errorMessage)
+        assertNull(walletRepository.getWalletAddress("user-1").getOrThrow())
+      }
+
+  @Test
+  fun walletAddress_whenItCannotBeRead_isNotRemoved_andTheButtonReadsItAgain() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val walletRepository =
+            FakeWalletRepository(mapOf("user-1" to walletAddress)).apply {
+              failure = IllegalStateException("offline")
+            }
+        val editViewModel = viewModelWithWallet(walletRepository)
+        advanceUntilIdle()
+
+        val failed = editViewModel.uiState.value
+        assertEquals(PersonalInfoViewModel.PROFILE_LOAD_FAILED, failed.errorMessage)
+        assertTrue(failed.isProfileLoadFailed)
+        assertFalse(failed.isEditing)
+
+        // Back online, the button reads the profile again instead of saving the empty field
+        walletRepository.failure = null
+        editViewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(walletAddress, walletRepository.getWalletAddress("user-1").getOrThrow())
+        assertEquals(walletAddress, editViewModel.uiState.value.walletAddress)
+        assertTrue(editViewModel.uiState.value.isEditing)
+      }
 }

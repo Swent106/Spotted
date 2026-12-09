@@ -1035,6 +1035,20 @@ service cloud.firestore {
           && castsAVoteNow();
     }
 
+    // wallets/{uid}: the crypto wallet address user {uid} added to be tipped (#601), written by
+    // WalletRepositoryFirestore. Kept out of users/{uid}, which only its owner can read (email,
+    // phone): any signed-in user can read an address, so an owner can tip a helper. Only {uid}
+    // can add, change or remove it. Same format as isValidWalletAddress in
+    // model/wallet/WalletAddress.kt: "0x" and 40 hex characters.
+    match /wallets/{userId} {
+      allow get: if isAuthenticated();
+      allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['address'])
+          && request.resource.data.address is string
+          && request.resource.data.address.matches('^0x[0-9a-fA-F]{40}$');
+      allow delete: if isOwner(userId);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
