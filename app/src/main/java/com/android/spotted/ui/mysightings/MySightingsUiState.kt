@@ -12,10 +12,7 @@ data class MySightingRow(
     val status: SightingStatus,
     val alertId: String?,
     val isAlertOpen: Boolean,
-) {
-  val dateMillis: Long
-    get() = seenAtMillis
-}
+)
 
 /**
  * State of the "My sightings" screen.
@@ -28,9 +25,6 @@ data class MySightingsUiState(
     val errorMessage: String? = null,
     val destinationAlertId: String? = null,
 ) {
-  val items: List<MySightingRow>
-    get() = sightings
-
   val isEmpty: Boolean
     get() = !isLoading && errorMessage == null && sightings.isEmpty()
 }

@@ -4,18 +4,22 @@ package com.android.spotted.ui.mysightings
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
+import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -48,11 +52,12 @@ class MySightingsViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private suspend fun signIn(): String =
-      auth.signInWithGoogle("token").getOrThrow().uid
+  private suspend fun signIn(): String = auth.signInWithGoogle("token").getOrThrow().uid
 
-  private fun viewModel() =
-      MySightingsViewModel(auth, sightings, alerts, addresses)
+  private fun viewModel(
+      alertRepository: AlertRepository = alerts,
+      addressRepository: AddressRepository = addresses,
+  ) = MySightingsViewModel(auth, sightings, alertRepository, addressRepository)
 
   @Test
   fun signedOut_stateIsEmpty() =
@@ -98,7 +103,10 @@ class MySightingsViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(SightingStatus.entries.toSet(), vm.uiState.value.sightings.map { it.status }.toSet())
+        assertEquals(
+            SightingStatus.entries.toSet(),
+            vm.uiState.value.sightings.map { it.status }.toSet(),
+        )
       }
 
   @Test
@@ -162,9 +170,79 @@ class MySightingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            "${PLACE.latitude}, ${PLACE.longitude}",
+            "46.2044, 6.1432",
             vm.uiState.value.sightings.single().place,
         )
+      }
+
+  @Test
+  fun addressFailureIsRetriedOnLaterSnapshot() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        addresses.failure = IllegalStateException("offline")
+        sightings.reportSighting(sighting("first", uid, null, 1L))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("46.2044, 6.1432", vm.uiState.value.sightings.single().place)
+
+        addresses.failure = null
+        sightings.reportSighting(sighting("second", uid, null, 2L))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("Plainpalais, Geneva", "Plainpalais, Geneva"),
+            vm.uiState.value.sightings.map { it.place },
+        )
+      }
+
+  @Test
+  fun newerSnapshotCancelsOldRowsLookup() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        val slowPlace = Location(47.0000, 7.0000)
+        val fastPlace = Location(46.2044, 6.1432)
+        val controllableAddresses =
+            ControllableAddressRepository(addresses).apply { slowLocations += slowPlace }
+
+        sightings.reportSighting(
+            sighting("old", uid, null, 10L, location = slowPlace),
+        )
+        val vm = viewModel(addressRepository = controllableAddresses)
+        runCurrent()
+
+        sightings.reportSighting(
+            sighting("new", uid, null, 20L, location = fastPlace),
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf("new", "old"), vm.uiState.value.sightings.map { it.id })
+      }
+
+  @Test
+  fun snapshotLookupsAreDeduplicated() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        val countingAlerts = CountingAlertRepository(alerts)
+        val countingAddresses = ControllableAddressRepository(addresses)
+        alerts.publishAlert(alert("open-1", "Milo", AlertStatus.OPEN))
+        alerts.publishAlert(alert("open-2", "Luna", AlertStatus.OPEN))
+        repeat(10) { index ->
+          val alertId = if (index % 2 == 0) "open-1" else "open-2"
+          sightings.reportSighting(
+              sighting("s-$index", uid, alertId, index.toLong()),
+          )
+        }
+
+        val vm =
+            viewModel(
+                alertRepository = countingAlerts,
+                addressRepository = countingAddresses,
+            )
+        advanceUntilIdle()
+
+        assertEquals(2, countingAlerts.lookups)
+        assertEquals(1, countingAddresses.lookups)
       }
 
   @Test
@@ -232,16 +310,41 @@ class MySightingsViewModelTest {
       alertId: String?,
       seenAtMillis: Long,
       status: SightingStatus = SightingStatus.PENDING,
+      location: Location = PLACE,
   ) =
       Sighting(
           id = id,
           reporterId = reporterId,
-          location = PLACE,
+          location = location,
           seenAtMillis = seenAtMillis,
           species = Species.CAT,
           alertId = alertId,
           status = status,
       )
+
+  private class CountingAlertRepository(
+      private val delegate: FakeAlertRepository,
+  ) : AlertRepository by delegate {
+    var lookups = 0
+
+    override suspend fun getAlertById(id: String): Result<Alert?> {
+      lookups++
+      return delegate.getAlertById(id)
+    }
+  }
+
+  private class ControllableAddressRepository(
+      private val delegate: AddressRepository,
+  ) : AddressRepository by delegate {
+    val slowLocations = mutableSetOf<Location>()
+    var lookups = 0
+
+    override suspend fun areaName(location: Location): Result<String> {
+      lookups++
+      if (location in slowLocations) delay(1_000)
+      return delegate.areaName(location)
+    }
+  }
 
   private companion object {
     val PLACE = Location(latitude = 46.2044, longitude = 6.1432)
