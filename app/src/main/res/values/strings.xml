@@ -31,6 +31,8 @@
     <string name="my_sightings_empty_text">When you report a pet you saw, it shows up here with what its owner decided.</string>
     <string name="my_sightings_error_text">Please try again later.</string>
     <string name="my_sightings_privacy_note">Only you see this list. Owners see each sighting on their alert.</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_your_profile">Your profile</string>
     <!-- Pet details shown under the name (age, sex, size) -->
     <string name="pet_sex_male">Male</string>
     <string name="pet_sex_female">Female</string>
