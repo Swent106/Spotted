@@ -13,7 +13,8 @@ data class EditPetUiState(
     val species: Species? = null,
     val breed: String = "",
     val breedId: String? = null,
-    val photoUri: String? = null,
+    /** The photos, cover first: stored URLs, and URIs on this device for the ones not saved yet. */
+    val photoUris: List<String> = emptyList(),
     val description: String = "",
     val birthYear: Int? = null,
     /** Why [birthYear] is refused (before 1950 or in the future); null when valid. */
@@ -40,6 +41,10 @@ data class EditPetUiState(
             species != null &&
             birthYearError == null &&
             !tooManyAllergies
+
+  /** False once the pet has [Pet.MAX_PHOTOS] photos. */
+  val canAddPhoto: Boolean
+    get() = photoUris.size < Pet.MAX_PHOTOS
 
   /**
    * More allergies than [Pet.MAX_ALLERGIES], which the Firestore rules refuse. The name and

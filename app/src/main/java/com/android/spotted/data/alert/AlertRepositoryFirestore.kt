@@ -200,6 +200,30 @@ class AlertRepositoryFirestore(
     }
   }
 
+  override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit> {
+    return try {
+      val ref = db.collection(collectionPath).document(alertId)
+      // Read and write in one transaction, so an alert closed at the same time is left as it is
+      db.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
+            if (!snapshot.exists()) throw NoSuchElementException("No alert with id $alertId")
+            if (snapshot.getString("status") != AlertStatus.CLOSED.name) {
+              transaction.update(ref, mapOf("petPhotoUrls" to photoUrls))
+            }
+          }
+          .await()
+      Result.success(Unit)
+    } catch (e: Exception) {
+      if (e is kotlinx.coroutines.CancellationException) {
+        throw e
+      }
+      // Firestore may wrap what the transaction throws: give back the missing alert as it is
+      val missing =
+          generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is NoSuchElementException }
+      Result.failure(missing ?: e)
+    }
+  }
+
   override suspend fun getOpenAlertsByOwner(ownerId: String): Result<List<Alert>> {
     return try {
       // Two equality filters: served by Firestore's single-field indexes, no composite index
