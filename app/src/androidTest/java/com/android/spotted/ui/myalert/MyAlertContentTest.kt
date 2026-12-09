@@ -222,6 +222,14 @@ class MyAlertContentTest {
   }
 
   @Test
+  fun withoutALikelyArea_thereIsNoLegend() {
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)))
+
+    node(MyAlertScreenTestTags.MAP).assertIsDisplayed()
+    node(MyAlertScreenTestTags.LIKELY_AREA).assertDoesNotExist()
+  }
+
+  @Test
   fun petHome_closesTheAlertOnlyAfterConfirming() {
     var markedFound = false
     setContent(
