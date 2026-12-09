@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -62,6 +61,7 @@ import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.rememberDeviceHasCamera
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
@@ -73,7 +73,10 @@ object ReportSightingScreenTestTags {
   const val SCREEN = "sightingScreen"
   const val BACK_BUTTON = "sightingBackButton"
   const val PHOTO_AREA = "sightingPhotoArea"
+  /** Opens the gallery. */
   const val PHOTO_BUTTON = "sightingPhotoButton"
+  const val TAKE_PHOTO_BUTTON = "sighting_takePhotoButton"
+  const val CAMERA_UNAVAILABLE = "sighting_cameraUnavailable"
   const val LOCATION_CARD = "sightingLocationCard"
   const val PET_OPTION_PREFIX = "sightingPetOption_"
   const val NO_MATCH_OPTION = "sightingNoMatchOption"
@@ -100,6 +103,8 @@ fun ReportSightingContent(
     onSubmitClick: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onSavedOfflineDone: () -> Unit = {},
+    onCameraUnavailable: () -> Unit = {},
+    canTakePhoto: Boolean = rememberDeviceHasCamera(),
     onActivityToggled: (AnimalActivity) -> Unit = {},
     onConditionToggled: (AnimalCondition) -> Unit = {},
     onReactionToggled: (AnimalReaction) -> Unit = {},
@@ -107,16 +112,15 @@ fun ReportSightingContent(
     onCollarSelected: (CollarStatus) -> Unit = {},
 ) {
   val photoPickerActions =
-      rememberPhotoPickerActions(onPhotoSelected = onPhotoSelected, onCameraUnavailable = {})
+      rememberPhotoPickerActions(
+          onPhotoSelected = onPhotoSelected,
+          onCameraUnavailable = onCameraUnavailable,
+      )
 
   Column(
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .verticalScroll(rememberScrollState())
               .testTag(ReportSightingScreenTestTags.SCREEN)
   ) {
@@ -137,15 +141,25 @@ fun ReportSightingContent(
             modifier = Modifier.fillMaxSize(),
         )
       } else {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-          Text(
-              "[ PHOTO OF THE ANIMAL ]",
-              style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
-          )
-        }
+        Text(
+            "[ PHOTO OF THE ANIMAL ]",
+            style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
+        )
+      }
+
+      // Under the camera button, with or without a photo: a failed retake must be seen too. The
+      // bottom of the area is left to the species tag and the photo warnings.
+      if (state.cameraUnavailable) {
+        Text(
+            stringResource(R.string.photo_camera_unavailable),
+            style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft, TextAlign.Center),
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .padding(start = 16.dp, top = 72.dp, end = 16.dp)
+                    .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE),
+        )
       }
 
       // Back to the previous screen, over the photo as in Alert detail
@@ -157,24 +171,25 @@ fun ReportSightingContent(
         )
       }
 
-      // Retake / Add Photo Button in top right
-      Button(
-          onClick = { photoPickerActions.pickFromGallery() },
-          colors =
-              ButtonDefaults.buttonColors(containerColor = SpottedIllustration.cameraBackground),
-          shape = RoundedCornerShape(20.dp),
-          modifier =
-              Modifier.align(Alignment.TopEnd)
-                  .padding(16.dp)
-                  .testTag(ReportSightingScreenTestTags.PHOTO_BUTTON),
-          enabled = !state.isSubmitting && !photoPickerActions.isPicking,
+      // Camera and gallery buttons in the top right
+      val canPick = !state.isSubmitting && !photoPickerActions.isPicking
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
       ) {
-        Text(
-            stringResource(
-                if (state.photoUri != null) R.string.sighting_photo_retake
-                else R.string.sighting_photo_add
-            ),
-            style = jakarta(13, 16f, 600, SpottedTheme.colors.onAccent),
+        if (canTakePhoto) {
+          PhotoAreaButton(
+              text = stringResource(R.string.photo_take),
+              onClick = photoPickerActions.takePhoto,
+              enabled = canPick,
+              testTag = ReportSightingScreenTestTags.TAKE_PHOTO_BUTTON,
+          )
+        }
+        PhotoAreaButton(
+            text = stringResource(R.string.sighting_photo_gallery),
+            onClick = photoPickerActions.pickFromGallery,
+            enabled = canPick,
+            testTag = ReportSightingScreenTestTags.PHOTO_BUTTON,
         )
       }
 
@@ -462,6 +477,20 @@ fun ReportSightingContent(
   }
 }
 
+/** A camera or gallery button over the photo area. */
+@Composable
+private fun PhotoAreaButton(text: String, onClick: () -> Unit, enabled: Boolean, testTag: String) {
+  Button(
+      onClick = onClick,
+      colors = ButtonDefaults.buttonColors(containerColor = SpottedIllustration.cameraBackground),
+      shape = RoundedCornerShape(20.dp),
+      modifier = Modifier.testTag(testTag),
+      enabled = enabled,
+  ) {
+    Text(text, style = jakarta(13, 16f, 600, SpottedTheme.colors.onAccent))
+  }
+}
+
 /**
  * "Saved on your phone, sent when signal is back", from the Figma frame "10 · Report a sighting",
  * without its "You are offline" title: the app-wide banner already says it.
@@ -668,6 +697,7 @@ fun ReportSightingScreen(
       onBack = onBack,
       // The sighting is queued: the form is done, as after an online send
       onSavedOfflineDone = onSubmitted,
+      onCameraUnavailable = viewModel::onCameraUnavailable,
       onActivityToggled = viewModel::toggleActivity,
       onConditionToggled = viewModel::toggleCondition,
       onReactionToggled = viewModel::toggleReaction,

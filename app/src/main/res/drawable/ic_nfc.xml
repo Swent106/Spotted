@@ -1,0 +1,14 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- NFC waves of the Home header's "Scan a tag" button. Exported from the Figma (S9 Home, tab bar). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="9.96987dp"
+    android:height="15.6667dp"
+    android:viewportWidth="9.96987"
+    android:viewportHeight="15.6667">
+    <path
+        android:pathData="M0.75 4.91668C1.51345 5.69555 1.94107 6.74271 1.94107 7.83335C1.94107 8.92398 1.51345 9.97114 0.75 10.75M3.66667 2.83335C4.89655 4.2084 5.5765 5.98851 5.5765 7.83335C5.5765 9.67818 4.89655 11.4583 3.66667 12.8333M6.58333 0.750012C8.28403 2.71805 9.21987 5.23228 9.21987 7.83335C9.21987 10.4344 8.28403 12.9486 6.58333 14.9167"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

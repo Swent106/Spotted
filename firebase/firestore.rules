@@ -233,7 +233,10 @@ service cloud.firestore {
       allow create: if request.auth != null
           && request.resource.data.ownerId == request.auth.uid
           && validPet(request.resource.data);
-      allow read, delete: if request.auth != null
+      // Whoever scans the pet's tag sees its profile (#616), so any signed-in user can get a pet
+      // by its id. Listing stays owner-only: no one can browse the other users' pets.
+      allow get: if request.auth != null;
+      allow list, delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
@@ -261,11 +264,10 @@ service cloud.firestore {
       }
 
       // Where, how and in what condition the pet was found (FoundDto on the Android side). Every
-      // part is optional. The distance is computed by the app: the rules can't redo the maths, so
-      // they only refuse what is impossible on Earth (half its circumference at most).
+      // part is optional. Distance and duration are computed by the app.
       function validFound(f) {
         return f is map
-          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm'])
+          && f.keys().hasOnly(['location', 'how', 'condition', 'distanceKm', 'durationMillis'])
           && (f.get('location', null) == null || validLocation(f.location))
           && (!('how' in f) || f.how in [
                 'CAME_HOME_ALONE', 'APP_SIGHTING', 'TAG_SCAN', 'NEIGHBOUR_OR_POSTER',
@@ -273,7 +275,9 @@ service cloud.firestore {
           && (!('condition' in f) || f.condition in ['FINE', 'INJURED', 'UNKNOWN'])
           && (f.get('distanceKm', null) == null
               || (f.distanceKm is number && f.distanceKm >= 0
-                  && f.distanceKm <= maxFoundDistanceKm()));
+                  && f.distanceKm <= maxFoundDistanceKm()))
+          && (f.get('durationMillis', null) == null
+              || (f.durationMillis is int && f.durationMillis >= 0));
       }
 
       // Full schema of an alert document (matches AlertDto on the Android side)
@@ -360,8 +364,9 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/openPetAlerts/$(request.resource.data.petId))
                .data.alertId == alertId;
 
-      // The owner may only close an open alert (with how the pet was found) or move it (last seen
-      // place and time); identity fields are immutable.
+      // The owner may only close an open alert (with how the pet was found), move it (last seen
+      // place and time) or update the pet's photos when they change (#545); identity fields are
+      // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
       allow update: if request.auth != null
@@ -370,7 +375,7 @@ service cloud.firestore {
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
-                         'found'])
+                         'found', 'petPhotoUrls'])
           && lastSeenNotMovedBack();
 
       allow delete: if request.auth != null

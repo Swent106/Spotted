@@ -46,6 +46,8 @@ data class ReportSightingUiState(
     /** Sent while offline: kept on the phone, and sent automatically once the network is back. */
     val savedOffline: Boolean = false,
     val photoCheck: PhotoCheck = PhotoCheck.NONE,
+    /** The camera app could not open: the user is told to pick from the gallery instead. */
+    val cameraUnavailable: Boolean = false,
     val activities: Set<AnimalActivity> = emptySet(),
     val conditions: Set<AnimalCondition> = emptySet(),
     val reactions: Set<AnimalReaction> = emptySet(),
