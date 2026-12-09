@@ -165,29 +165,20 @@ fun FoundFormContent(
           testTag = FoundFormScreenTestTags.CONDITION_CARD,
       ) {
         ChipFlow {
-          FoundCondition.entries
-              .filter { it != FoundCondition.UNKNOWN }
-              .forEach { condition ->
-                FormChip(
-                    text =
-                        when (condition) {
-                          FoundCondition.FINE -> "Fine"
-                          FoundCondition.INJURED -> "Injured"
-                          FoundCondition.UNKNOWN -> "I don't know"
-                        },
-                    selected = state.condition == condition,
-                    role = Role.RadioButton,
-                    testTag = FoundFormScreenTestTags.conditionChip(condition),
-                    onClick = { onConditionChange(condition) },
-                )
-              }
-          FormChip(
-              text = "I don't know",
-              selected = state.condition == FoundCondition.UNKNOWN,
-              role = Role.RadioButton,
-              testTag = FoundFormScreenTestTags.conditionChip(FoundCondition.UNKNOWN),
-              onClick = { onConditionChange(FoundCondition.UNKNOWN) },
-          )
+          FoundCondition.entries.forEach { condition ->
+            FormChip(
+                text =
+                    when (condition) {
+                      FoundCondition.FINE -> "Fine"
+                      FoundCondition.INJURED -> "Injured"
+                      FoundCondition.UNKNOWN -> "I don't know"
+                    },
+                selected = state.condition == condition,
+                role = Role.RadioButton,
+                testTag = FoundFormScreenTestTags.conditionChip(condition),
+                onClick = { onConditionChange(condition) },
+            )
+          }
         }
         Text(
             "Distance and time since $petName got lost are computed for you.",
