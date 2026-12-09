@@ -1,0 +1,19 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- "Update" arrow of Smart location. Exported from the Figma (M3, "Button · Smart location"). Black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M13.3333 8C13.3324 9.23384 12.9036 10.4292 12.1202 11.3824C11.3367 12.3355 10.247 12.9876 9.03667 13.2274C7.82636 13.4672 6.57034 13.28 5.48259 12.6976C4.39485 12.1152 3.54268 11.1737 3.07128 10.0335C2.59987 8.89324 2.53839 7.62483 2.89732 6.44434C3.25624 5.26386 4.01336 4.24434 5.03968 3.55948C6.066 2.87463 7.29803 2.5668 8.52586 2.68846C9.75369 2.81012 10.9014 3.35372 11.7733 4.22667"
+        android:strokeWidth="1.46667"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M13.3333 2.66667V6H10"
+        android:strokeWidth="1.46667"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
