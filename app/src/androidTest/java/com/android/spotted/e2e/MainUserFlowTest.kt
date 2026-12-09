@@ -69,8 +69,7 @@ class MainUserFlowTest : EndToEndTest() {
     completeProfile()
     addPets()
     assertPetsOnHome()
-    val uid = FirebaseAuth.getInstance().currentUser?.uid
-    checkNotNull(uid) { "A user should be signed in after the onboarding" }
+    val uid = currentUid()
     reportFirstPetMissing(uid)
     reportSighting(uid)
     signOut()
