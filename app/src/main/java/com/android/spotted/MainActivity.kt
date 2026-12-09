@@ -57,6 +57,7 @@ import com.android.spotted.resources.C
 import com.android.spotted.ui.MainViewModel
 import com.android.spotted.ui.NearbyAlertsViewModel
 import com.android.spotted.ui.StartDestination
+import com.android.spotted.ui.SyncBanner
 import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
@@ -254,7 +255,8 @@ fun SpottedApp(
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
   // Added here once, so every screen gets it without adding it itself
-  WithAppOfflineBanner(state.isOnline, navController, modifier) { contentModifier ->
+  WithAppOfflineBanner(state.isOnline, navController, modifier, state.syncBanner) { contentModifier
+    ->
     AppNavHost(navController, contentModifier)
   }
 }
@@ -291,13 +293,21 @@ private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Rou
  * alerts with Retry, sighting kept on the phone), without saying it again.
  */
 fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
-    !isOnline && route != null && route !in ROUTES_BEFORE_SIGN_IN
+    showsAppOfflineBanner(SyncBanner.of(isOnline), route)
+
+/**
+ * Whether the app-wide banner shows [banner] on the screen at [route]: when it has something to say
+ * (offline, sending, synced), on the same screens as "You're offline".
+ */
+fun showsAppOfflineBanner(banner: SyncBanner, route: String?): Boolean =
+    banner != SyncBanner.Hidden && route != null && route !in ROUTES_BEFORE_SIGN_IN
 
 /**
  * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],
  * when [showsAppOfflineBanner] says so. The screen is pushed down instead of covered, so the banner
  * never hides anything whatever the screen's top bar.
  *
+ * @param banner what the banner says; by default only whether the phone is [isOnline].
  * @param content the screens, drawn with the modifier it is given.
  */
 @Composable
@@ -305,10 +315,11 @@ fun WithAppOfflineBanner(
     isOnline: Boolean,
     navController: NavController,
     modifier: Modifier = Modifier,
+    banner: SyncBanner = SyncBanner.of(isOnline),
     content: @Composable (Modifier) -> Unit,
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
-  val showsBanner = showsAppOfflineBanner(isOnline, route)
+  val showsBanner = showsAppOfflineBanner(banner, route)
   // The screens' background and paw texture (as on Home) behind the banner, so the strip above
   // the screen looks like part of it in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.homeBackground)) {
@@ -320,7 +331,10 @@ fun WithAppOfflineBanner(
     )
     Column(Modifier.fillMaxSize()) {
       if (showsBanner) {
-        OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+        OfflineBanner(
+            Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp),
+            banner,
+        )
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =

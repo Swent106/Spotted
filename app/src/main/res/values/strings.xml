@@ -158,6 +158,15 @@
     <string name="sighting_saved_offline_text">We\'ll send your sighting as soon as you\'re back online. You don\'t need to keep the app open.</string>
     <string name="sighting_back_home">Back to Home</string>
     <string name="offline_banner_text">You\'re offline · showing saved data</string>
+    <plurals name="offline_banner_pending">
+        <item quantity="one">You\'re offline · %1$d change will be sent later</item>
+        <item quantity="other">You\'re offline · %1$d changes will be sent later</item>
+    </plurals>
+    <plurals name="sync_banner_sending">
+        <item quantity="one">Sending %1$d change…</item>
+        <item quantity="other">Sending %1$d changes…</item>
+    </plurals>
+    <string name="sync_banner_synced">Everything is synced ✓</string>
     <string name="home_greeting">Hey</string>
     <string name="home_greeting_name">Hey %1$s</string>
     <plurals name="home_waiting_banner_title">

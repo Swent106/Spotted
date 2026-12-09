@@ -14,12 +14,20 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.Synced
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
 /**
@@ -72,13 +80,41 @@ class PetRepositoryFirestore(
   override suspend fun getPetsByOwner(ownerId: String): Result<List<Pet>> = firestoreResult {
     withContext(Dispatchers.IO) {
       val snapshots = Tasks.await(pets.whereEqualTo("ownerId", ownerId).get())
-      snapshots.documents.map { snapshot ->
-        val petDocument =
-            snapshot.toObject(PetDocument::class.java)
-                ?: throw IllegalStateException("Pet document ${snapshot.id} could not be decoded")
-        petDocument.toPet(snapshot.id)
-      }
+      snapshots.documents.map { it.toPet() }
     }
+  }
+
+  override fun observePetsByOwner(ownerId: String): Flow<Result<List<Synced<Pet>>>> = callbackFlow {
+    // With metadata changes, Firestore also calls back when a change saved on the phone reaches the
+    // server: only hasPendingWrites changes then, and the pet stops being "waiting to sync"
+    val registration =
+        pets.whereEqualTo("ownerId", ownerId).addSnapshotListener(
+            Dispatchers.Default.asExecutor(),
+            MetadataChanges.INCLUDE,
+        ) { snapshots, error ->
+          if (error != null) {
+            trySend(Result.failure(error))
+            close()
+          } else if (snapshots != null) {
+            trySend(
+                runCatching {
+                  snapshots.documents.map {
+                    Synced(it.toPet(), syncPending = it.metadata.hasPendingWrites())
+                  }
+                }
+            )
+          }
+        }
+    // Runs when the collector is cancelled, so the listener does not leak
+    awaitClose { registration.remove() }
+  }
+      .conflate()
+
+  private fun DocumentSnapshot.toPet(): Pet {
+    val petDocument =
+        toObject(PetDocument::class.java)
+            ?: throw IllegalStateException("Pet document $id could not be decoded")
+    return petDocument.toPet(id)
   }
 
   override suspend fun deletePet(id: String): Result<Unit> = firestoreResult {

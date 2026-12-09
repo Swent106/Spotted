@@ -2,6 +2,10 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.model.Pet
 
+import com.android.spotted.model.sync.Synced
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
 interface PetRepository {
   fun getNewId(): String
 
@@ -20,6 +24,18 @@ interface PetRepository {
   suspend fun getPet(id: String): Result<Pet>
 
   suspend fun getPetsByOwner(ownerId: String): Result<List<Pet>>
+
+  /**
+   * The pets of [ownerId], each with whether a change to it is still waiting for the server, then
+   * again after every change, including when such a change reaches the server. An error is emitted
+   * as a failure and ends the flow.
+   *
+   * By default it is read once, as already on the server: repositories that can follow changes
+   * override it.
+   */
+  fun observePetsByOwner(ownerId: String): Flow<Result<List<Synced<Pet>>>> = flow {
+    emit(getPetsByOwner(ownerId).map { pets -> pets.map { Synced(it) } })
+  }
 
   /** Deletes the pet [id] and its photos. */
   suspend fun deletePet(id: String): Result<Unit>
