@@ -14,6 +14,7 @@ import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
+import com.android.spotted.model.smartlocation.Confidence
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
@@ -71,7 +72,6 @@ fun smartLocationPrompt(
   appendLine("Confirmed sightings, oldest first")
   val confirmed =
       sightings.filter { it.status == SightingStatus.CONFIRMED }.sortedBy { it.seenAtMillis }
-  if (confirmed.isEmpty()) appendLine("None yet")
   confirmed.forEachIndexed { index, sighting ->
     appendLine("${index + 1}. ${sightingLine(sighting, nowMillis)}")
   }
@@ -81,7 +81,8 @@ fun smartLocationPrompt(
   appendLine(
       "The pet is most likely within ${likelyArea.radiusMeters.roundToInt()} m of " +
           "${coordinates(likelyArea.center, PRECISE_DECIMALS)}, from the confirmed sightings. It " +
-          "ignores the terrain: adjust it with the places below, don't move far from it."
+          "ignores the terrain: adjust it with the places below. Only pick a place at most " +
+          "${likelyArea.radiusMeters.roundToInt()} m from that point: any other is refused."
   )
 
   appendLine()
@@ -102,8 +103,9 @@ fun smartLocationPrompt(
   )
   appendLine("Answer with this JSON only, nothing else:")
   append(
-      "{\"placeIndex\": <index from the list>, \"confidence\": \"LOW\" | \"MEDIUM\" | \"HIGH\", " +
-          "\"reason\": \"<one short sentence for the owner>\"}"
+      "{\"placeIndex\": <index from the list>, \"confidence\": " +
+          Confidence.entries.joinToString(" | ") { "\"${it.name}\"" } +
+          ", \"reason\": \"<one short sentence for the owner>\"}"
   )
 }
 

@@ -24,7 +24,7 @@ fun InfoChip(text: String, modifier: Modifier = Modifier) {
       modifier =
           modifier
               .clip(RoundedCornerShape(100.dp))
-              .background(SpottedTheme.colors.inputBackground)
+              .background(SpottedTheme.colors.greyTint)
               .padding(horizontal = 11.dp, vertical = 5.dp),
   )
 }
