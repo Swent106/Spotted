@@ -49,6 +49,7 @@ class TagScanFlowTest : EndToEndTest() {
     scan(UNLINKED_TAG_ID)
     waitFor(ScanTagScreenTestTags.UNKNOWN, "A tag linked to no pet should say so")
     node(ScanTagScreenTestTags.RETRY).scrollToAndClick()
+    waitFor(ScanTagScreenTestTags.WAITING, "Scan another tag should wait for a new tag")
     scan(tagId)
     assertShowsPet()
     assertFalse(
@@ -69,6 +70,8 @@ class TagScanFlowTest : EndToEndTest() {
     waitFor(ScanTagScreenTestTags.REPORT_SIGHTING, "A lost pet should offer to report a sighting")
     node(ScanTagScreenTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"Report a sighting\" should open the form")
+    // The form hides "no match" only when it gets the pet's alert
+    node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
   }
 
   // ---------------------------------------- Steps ----------------------------------------
