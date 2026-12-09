@@ -8,13 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +31,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,19 +57,17 @@ object HelperProfileTestTags {
   const val TRUST_LEVEL = "helperProfile_trustLevel"
   const val TRUST_JUDGED = "helperProfile_trustJudged"
   const val EDIT_PROFILE = "helperProfile_editProfile"
-  const val MY_SIGHTINGS = "helperProfile_mySightings"
   const val ERROR = "helperProfile_error"
 
   fun badge(name: String) = "helperProfile_badge_$name"
 }
 
-/** Where the Helper profile can send the user: the other tabs, the profile form, My sightings. */
+/** Where the Helper profile can send the user: the other tabs and the profile form. */
 data class HelperProfileNavigation(
     val onHomeClick: () -> Unit = {},
     val onMapClick: () -> Unit = {},
     val onCameraClick: () -> Unit = {},
     val onEditProfileClick: () -> Unit = {},
-    val onMySightingsClick: () -> Unit = {},
 )
 
 /**
@@ -124,11 +116,11 @@ fun HelperProfileContent(
         }
         state.trust?.let { TrustLevelCard(it) }
         PetsBroughtHome(state.petsBroughtHome)
-        Shortcuts(state.sightingsCount, navigation)
         SectionLabel("BADGES")
         Badges(state)
         SectionLabel("HELPERS AROUND YOU THIS YEAR")
         Leaderboard(state.petsBroughtHome)
+        EditProfile(state, navigation.onEditProfileClick)
       }
       Box(Modifier.fillMaxWidth().navigationBarsPadding(), Alignment.Center) {
         TabBar(
@@ -349,62 +341,37 @@ private fun Leaderboard(petsBroughtHome: Int) {
   }
 }
 
-/** "5 · My sightings" and "Edit · Your profile", side by side (Figma 13). */
+/** Opens the profile form, to update the name, home area and alert radius. */
 @Composable
-private fun Shortcuts(sightingsCount: Int?, navigation: HelperProfileNavigation) {
+private fun EditProfile(state: HelperProfileUiState, onClick: () -> Unit) {
   Row(
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-  ) {
-    Shortcut(
-        icon = R.drawable.ic_eye,
-        value = sightingsCount?.toString(),
-        label = stringResource(R.string.my_sightings_title),
-        tag = HelperProfileTestTags.MY_SIGHTINGS,
-        onClick = navigation.onMySightingsClick,
-    )
-    Shortcut(
-        icon = R.drawable.ic_edit,
-        value = stringResource(R.string.profile_edit),
-        label = stringResource(R.string.profile_your_profile),
-        tag = HelperProfileTestTags.EDIT_PROFILE,
-        onClick = navigation.onEditProfileClick,
-    )
-  }
-}
-
-/** A white card that opens a screen: an icon, a big [value] when known, and a [label]. */
-@Composable
-private fun RowScope.Shortcut(
-    icon: Int,
-    value: String?,
-    label: String,
-    tag: String,
-    onClick: () -> Unit,
-) {
-  Column(
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
       modifier =
-          Modifier.weight(1f)
-              .fillMaxHeight()
+          Modifier.fillMaxWidth()
               .clip(RoundedCornerShape(18.dp))
               .background(SpottedTheme.colors.surface)
-              .clickable(role = Role.Button, onClick = onClick)
-              .padding(horizontal = 12.dp, vertical = 14.dp)
-              .testTag(tag),
+              .clickable(onClickLabel = "Edit your profile", role = Role.Button, onClick = onClick)
+              .padding(horizontal = 16.dp, vertical = 14.dp)
+              .testTag(HelperProfileTestTags.EDIT_PROFILE),
   ) {
-    Icon(
-        painterResource(icon),
+    Image(
+        painterResource(R.drawable.ic_tab_profile),
         contentDescription = null,
-        tint = SpottedTheme.colors.blue,
         modifier = Modifier.size(22.dp),
     )
-    value?.let { Text(it, style = jakarta(20, 25f, FontWeight.ExtraBold, SpottedTheme.colors.ink)) }
-    Text(
-        label,
-        style = jakarta(13, 16f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+      Text(
+          "Edit your profile",
+          style = jakarta(15, 20f, FontWeight.SemiBold, SpottedTheme.colors.ink),
+      )
+      Text(
+          if (state.homeArea.isBlank()) "Name, home area and alerts"
+          else "${state.homeArea} · alerts within ${state.alertRadiusKm} km",
+          style = jakarta(12, 16f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+          maxLines = 1,
+      )
+    }
+    Text(">", style = jakarta(16, 21f, FontWeight.SemiBold, SpottedTheme.colors.textFaint))
   }
 }

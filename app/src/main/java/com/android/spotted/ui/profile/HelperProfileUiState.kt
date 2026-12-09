@@ -3,6 +3,7 @@ package com.android.spotted.ui.profile
 
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
+import com.android.spotted.ui.personalinfo.PersonalInfoUiState
 
 /**
  * State of the Helper profile screen (Figma "13 · Helper profile").
@@ -20,9 +21,8 @@ data class HelperProfileUiState(
      * none (#546).
      */
     val photoUrl: String? = null,
+    val alertRadiusKm: Int = PersonalInfoUiState.DEFAULT_ALERT_RADIUS_KM,
     val petsBroughtHome: Int = 0,
-    /** How many sightings the user reported; null while loading or if reading them failed. */
-    val sightingsCount: Int? = null,
     /** The user's own trust; null while it isn't loaded or if reading it failed. */
     val trust: TrustScore? = null,
     val isLoading: Boolean = false,

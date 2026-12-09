@@ -1,12 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.profile
 
-import com.android.spotted.model.Location
-import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
-import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
-import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.trust.TrustScore
@@ -174,49 +170,6 @@ class HelperProfileViewModelTest {
     older.complete(Result.success(TrustScore(0.2, 5)))
 
     assertEquals(TrustLevel.VERY_TRUSTED, viewModel.uiState.value.trustLevel)
-  }
-
-  // ===================== Sightings count =====================
-
-  private fun sighting(id: String, reporterId: String = uid) =
-      Sighting(id, reporterId, Location(46.2, 6.1), seenAtMillis = 0L, species = Species.CAT)
-
-  private fun viewModelWithSightings(sightingRepository: FakeSightingRepository) =
-      HelperProfileViewModel(
-              userRepository,
-              authRepository,
-              sightingRepository = sightingRepository,
-          )
-          .apply { load() }
-
-  @Test
-  fun sightingsCount_followsTheUsersSightingsLive() = runTest {
-    val sightings = FakeSightingRepository()
-    sightings.reportSighting(sighting("a"))
-    val viewModel = viewModelWithSightings(sightings)
-    assertEquals(1, viewModel.uiState.value.sightingsCount)
-
-    sightings.reportSighting(sighting("b"))
-
-    assertEquals(2, viewModel.uiState.value.sightingsCount)
-  }
-
-  @Test
-  fun sightingsCount_leavesOutOtherUsersSightings() = runTest {
-    val sightings = FakeSightingRepository()
-    sightings.reportSighting(sighting("mine"))
-    // Two of theirs, so counting their sightings or everyone's gives a different number
-    sightings.reportSighting(sighting("theirs-1", reporterId = "someone-else"))
-    sightings.reportSighting(sighting("theirs-2", reporterId = "someone-else"))
-
-    assertEquals(1, viewModelWithSightings(sightings).uiState.value.sightingsCount)
-  }
-
-  @Test
-  fun sightingsCount_whenReadingFails_staysUnknown() {
-    val sightings = FakeSightingRepository().apply { observeFailure = IllegalStateException("x") }
-
-    assertNull(viewModelWithSightings(sightings).uiState.value.sightingsCount)
   }
 
   /** [TrustRepository] whose reads finish only when the test completes them, in any order. */

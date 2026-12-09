@@ -584,7 +584,6 @@ fun NavGraphBuilder.homeDestinations(
             onMapClick = dropUnlessResumed { navController.navigate(Route.MAP) },
             onCameraClick = dropUnlessResumed { navController.navigate(Route.NEW_SIGHTING) },
             onEditProfileClick = dropUnlessResumed { navController.navigate(Route.EDIT_PROFILE) },
-            onMySightingsClick = dropUnlessResumed { navController.navigate(Route.MY_SIGHTINGS) },
         )
     )
   }

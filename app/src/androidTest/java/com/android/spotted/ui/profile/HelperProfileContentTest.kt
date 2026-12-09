@@ -2,7 +2,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.profile
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,9 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.spotted.R
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.ui.home.HomeScreenTestTags
 import org.junit.Assert.assertEquals
@@ -29,7 +26,6 @@ class HelperProfileContentTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  private val context = ApplicationProvider.getApplicationContext<Context>()
   private val clicks = mutableMapOf<String, Int>()
 
   private fun click(name: String): () -> Unit = { clicks[name] = (clicks[name] ?: 0) + 1 }
@@ -44,7 +40,6 @@ class HelperProfileContentTest {
                   onMapClick = click("map"),
                   onCameraClick = click("camera"),
                   onEditProfileClick = click("edit"),
-                  onMySightingsClick = click("sightings"),
               ),
       )
     }
@@ -140,10 +135,6 @@ class HelperProfileContentTest {
     setContent(HelperProfileUiState(name = "Rayen"))
 
     composeTestRule
-        .onNodeWithTag(HelperProfileTestTags.MY_SIGHTINGS)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
         .onNodeWithTag(HelperProfileTestTags.EDIT_PROFILE)
         .performScrollTo()
         .performClick()
@@ -151,28 +142,7 @@ class HelperProfileContentTest {
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_MAP).performClick()
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_CAMERA).performClick()
 
-    assertEquals(
-        mapOf("sightings" to 1, "edit" to 1, "home" to 1, "map" to 1, "camera" to 1),
-        clicks,
-    )
-  }
-
-  @Test
-  fun mySightingsCard_showsTheCount() {
-    setContent(HelperProfileUiState(name = "Rayen", sightingsCount = 5))
-
-    composeTestRule
-        .onNodeWithTag(HelperProfileTestTags.MY_SIGHTINGS)
-        .assertTextEquals("5", context.getString(R.string.my_sightings_title))
-  }
-
-  @Test
-  fun mySightingsCard_withoutACount_showsNoNumber() {
-    setContent(HelperProfileUiState(name = "Rayen", sightingsCount = null))
-
-    composeTestRule
-        .onNodeWithTag(HelperProfileTestTags.MY_SIGHTINGS)
-        .assertTextEquals(context.getString(R.string.my_sightings_title))
+    assertEquals(mapOf("edit" to 1, "home" to 1, "map" to 1, "camera" to 1), clicks)
   }
 
   @Test
