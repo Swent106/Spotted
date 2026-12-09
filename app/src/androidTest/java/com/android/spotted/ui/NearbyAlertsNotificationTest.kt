@@ -14,8 +14,10 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.distanceKm
+import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.flow.Flow
@@ -64,7 +66,13 @@ class NearbyAlertsNotificationTest {
           UserProfile(uid = uid, name = "Me", email = "me@spotted.test", homeLocation = HOME)
       )
     }
-    NearbyAlertsViewModel(authRepository, userRepository, alertRepository, SystemNotifier(context))
+    NearbyAlertsViewModel(
+        authRepository,
+        userRepository,
+        alertRepository,
+        SystemNotifier(context),
+        FakeNotificationPreferencesRepository(),
+    )
     alertRepository.awaitWatched()
 
     alertRepository.publish(alert("far", FAR))
@@ -139,10 +147,12 @@ class NearbyAlertsNotificationTest {
 
     override suspend fun getMyAlerts(ownerId: String) = error("unused")
 
-    override suspend fun closeAlert(alertId: String) = error("unused")
+    override suspend fun closeAlert(alertId: String, found: FoundDetails) = error("unused")
 
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         error("unused")
+
+    override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>) = error("unused")
 
     override suspend fun getOpenAlertsNear(center: Location, radiusKm: Double) = error("unused")
 

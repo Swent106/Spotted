@@ -44,6 +44,11 @@ class AddPetsViewModel(
   private val _uiState = MutableStateFlow(AddPetsUiState())
   val uiState: StateFlow<AddPetsUiState> = _uiState.asStateFlow()
 
+  // Kept when saving fails, so trying again doesn't upload the photos twice
+  private var pendingPetId: String? = null
+  /** Photos uploaded for the pet not saved yet: URI on this device to stored URL. */
+  private val uploadedPhotos = mutableMapOf<String, String>()
+
   /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
     _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
@@ -64,8 +69,22 @@ class AddPetsViewModel(
     _uiState.update { it.copy(breed = breed, errorMessage = null) }
   }
 
-  fun onPhotoChanged(photoUri: String?) {
-    _uiState.update { it.copy(photoUri = photoUri, errorMessage = null) }
+  /**
+   * Adds a photo after the others. Ignored if already there, past [Pet.MAX_PHOTOS], or while
+   * saving: the save uses the photos it started with.
+   */
+  fun onPhotoAdded(photoUri: String) {
+    _uiState.update {
+      if (it.isSaving || !it.canAddPhoto || photoUri in it.photoUris) it
+      else it.copy(photoUris = it.photoUris + photoUri, errorMessage = null)
+    }
+  }
+
+  /** Removes a photo; if it was the cover, the next one becomes the cover. Ignored while saving. */
+  fun onPhotoRemoved(photoUri: String) {
+    _uiState.update {
+      if (it.isSaving) it else it.copy(photoUris = it.photoUris - photoUri, errorMessage = null)
+    }
   }
 
   fun onPhotoPickerError() {
@@ -79,10 +98,6 @@ class AddPetsViewModel(
     _uiState.update {
       it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
     }
-  }
-
-  fun onAgeChanged(age: String) {
-    _uiState.update { it.copy(age = age, errorMessage = null) }
   }
 
   /** Only the first [Pet.MAX_ALLERGIES] are kept. */
@@ -145,14 +160,32 @@ class AddPetsViewModel(
     if (state.hasFormInput) {
       save(finishAfterSaving = true)
     } else {
-      _uiState.update { it.copy(isDone = true) }
+      deleteUnusedPhotos(forgetPendingPet()) { it.copy(isDone = true) }
     }
   }
 
-  /** Ends the step without saving the current pet. */
+  /**
+   * "Save & continue" on the first page: a started pet goes on to its optional details (it is saved
+   * there), an empty form ends the step as [finish] does. Does nothing while the name or the animal
+   * is missing; a refused birth year doesn't block it, as it is fixed on the details page.
+   */
+  fun continueToDetails() {
+    val state = _uiState.value
+    if (!state.hasFormInput) return finish()
+    if (!state.canContinue) return
+    _uiState.update { it.copy(step = AddPetsStep.DETAILS, errorMessage = null) }
+  }
+
+  /** Back from the details page: the first page shows again, with everything typed kept. */
+  fun backToBasics() {
+    if (_uiState.value.isSaving) return
+    _uiState.update { it.copy(step = AddPetsStep.BASICS) }
+  }
+
+  /** Ends the step without saving the current pet; photos a failed save uploaded are deleted. */
   fun skip() {
     if (_uiState.value.isSaving) return
-    _uiState.update { it.copy(isDone = true) }
+    deleteUnusedPhotos(forgetPendingPet()) { it.copy(isDone = true) }
   }
 
   /**
@@ -173,7 +206,9 @@ class AddPetsViewModel(
           it.name.equals(state.name.trim(), ignoreCase = true) && it.species == species
         }
     ) {
-      _uiState.update { AddPetsUiState(addedPets = it.addedPets, isDone = finishAfterSaving) }
+      deleteUnusedPhotos(forgetPendingPet()) {
+        AddPetsUiState(addedPets = it.addedPets, isDone = finishAfterSaving)
+      }
       return
     }
     val ownerId = user?.uid
@@ -189,12 +224,16 @@ class AddPetsViewModel(
 
     _uiState.update { it.copy(isSaving = true, errorMessage = null) }
     viewModelScope.launch {
-      val petId = petRepository.getNewId()
-      // The photo is optional: if it can't be uploaded (e.g. Storage unavailable), the pet is
-      // still saved, without it, and the user is told
-      val photoUpload = state.photoUri?.let { photoRepository.uploadPetPhoto(ownerId, petId, it) }
-      val photoUrl = photoUpload?.getOrNull()
-      val photoFailed = photoUpload?.isFailure == true
+      val petId = pendingPetId ?: petRepository.getNewId().also { pendingPetId = it }
+      // Photos are optional: if some can't be uploaded, the pet is still saved with the others, and
+      // the user is told
+      for (uri in state.photoUris) {
+        if (uri !in uploadedPhotos) {
+          photoRepository.addPetPhoto(ownerId, petId, uri).onSuccess { uploadedPhotos[uri] = it }
+        }
+      }
+      val photoUrls = state.photoUris.mapNotNull { uploadedPhotos[it] }
+      val photoFailed = photoUrls.size < state.photoUris.size
       val pet =
           Pet(
               id = petId,
@@ -202,7 +241,7 @@ class AddPetsViewModel(
               name = state.name.trim(),
               species = species,
               breed = state.breed.trim(),
-              photoUrl = photoUrl,
+              photoUrls = photoUrls,
               allergies = state.allergies,
               behaviors = state.behaviors,
               note = state.description.trim(),
@@ -218,7 +257,9 @@ class AddPetsViewModel(
           .addPet(pet)
           .fold(
               onSuccess = {
-                _uiState.update {
+                // Uploaded before a failed save, then removed from the form: no pet shows them
+                val unused = forgetPendingPet() - photoUrls.toSet()
+                deleteUnusedPhotos(unused) {
                   AddPetsUiState(
                       addedPets = it.addedPets + pet,
                       isDone = finishAfterSaving,
@@ -233,6 +274,36 @@ class AddPetsViewModel(
               },
               onFailure = { failure -> showError(failure) },
           )
+    }
+  }
+
+  /** Forgets the pet a failed save started, and returns the URLs of the photos it uploaded. */
+  private fun forgetPendingPet(): List<String> {
+    pendingPetId = null
+    return uploadedPhotos.values.toList().also { uploadedPhotos.clear() }
+  }
+
+  /**
+   * Deletes [urls], photos no pet shows, then applies [nextState]. Deleting is best effort: a
+   * failure is ignored. When [nextState] ends the step, the screen closes and this ViewModel's
+   * scope is cancelled, so the photos are deleted first (the form shows it is saving). Otherwise
+   * the form is updated at once and they are deleted in the background. Leaving the screen any
+   * other way (system back) keeps them.
+   */
+  private fun deleteUnusedPhotos(
+      urls: List<String>,
+      nextState: (AddPetsUiState) -> AddPetsUiState,
+  ) {
+    val ownerId = user?.uid
+    if (urls.isEmpty() || ownerId == null) {
+      _uiState.update(nextState)
+      return
+    }
+    val endsStep = nextState(_uiState.value).isDone
+    if (endsStep) _uiState.update { it.copy(isSaving = true) } else _uiState.update(nextState)
+    viewModelScope.launch {
+      urls.forEach { photoRepository.deletePetPhoto(ownerId, it) }
+      if (endsStep) _uiState.update { nextState(it).copy(isSaving = false) }
     }
   }
 

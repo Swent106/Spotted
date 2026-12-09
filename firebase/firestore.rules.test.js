@@ -28,6 +28,25 @@ const {
   writeBatch,
 } = require("firebase/firestore");
 
+const photoUrls = (count) => Array.from({ length: count }, (_, i) => `firestore://photos/pet-1_${i}`);
+
+/** Photo lists refused on pets and alerts; a bad URL is tried at each of the 5 positions. */
+const INVALID_PHOTO_LISTS = [
+  { what: "6 photos", value: photoUrls(6) },
+  { what: "a string instead of a list", value: "firestore://photos/pet-1" },
+  { what: "null", value: null },
+  ...[0, 1, 2, 3, 4].flatMap((position) =>
+    [
+      { what: "a number", url: 42 },
+      { what: "an empty URL", url: "" },
+      { what: "a URL over 2048 characters", url: "x".repeat(2049) },
+    ].map(({ what, url }) => ({
+      what: `${what} at position ${position}`,
+      value: photoUrls(5).with(position, url),
+    })),
+  ),
+];
+
 describe("Firestore security rules", () => {
   let testEnvironment;
 
@@ -120,9 +139,10 @@ describe("Firestore security rules", () => {
     });
   }
 
+  // Another user gets the pet when scanning its tag (#616)
   const readCases = [
     { who: "owner", userId: "owner-1", allowed: true },
-    { who: "another user", userId: "owner-2", allowed: false },
+    { who: "another user", userId: "owner-2", allowed: true },
     { who: "anonymous user", userId: null, allowed: false },
   ];
 
@@ -268,6 +288,34 @@ describe("Firestore security rules", () => {
     for (const breedId of ["", "x".repeat(101), 42]) {
       await assertFails(setDoc(doc(db, "pets", "pet-1"), petWith({ breedId })));
     }
+  });
+
+  it("photos: 0 to 5 photos are accepted on create and update", async () => {
+    const db = firestoreForUser("owner-1");
+    for (const count of [0, 1, 5]) {
+      const pet = doc(db, "pets", `pet-${count}`);
+      await assertSucceeds(setDoc(pet, petWith({ photoUrls: photoUrls(count) })));
+      await assertSucceeds(updateDoc(pet, { photoUrls: photoUrls(count) }));
+    }
+    const longestUrl = petWith({ photoUrls: ["x".repeat(2048)] });
+    await assertSucceeds(setDoc(doc(db, "pets", "pet-long"), longestUrl));
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: ${what} is denied on create and update`, async () => {
+      await seedPet("pet-1", "owner-1");
+      const db = firestoreForUser("owner-1");
+
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ photoUrls: value })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { photoUrls: value }));
+    });
+  }
+
+  it("photos: another user is denied changing them", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-2");
+
+    await assertFails(updateDoc(doc(db, "pets", "pet-1"), { photoUrls: photoUrls(1) }));
   });
 
   // Limits (#533): the same as on the alert that copies the pet, so publishing it can't fail
@@ -860,6 +908,78 @@ describe("Firestore alert access rules", () => {
     await assertSucceeds(batch.commit());
   });
 
+  function publishAlert(overrides) {
+    const db = firestoreForUser("owner-1");
+    const batch = writeBatch(db);
+    batch.set(doc(db, "alerts", "alert-1"), alertData(overrides));
+    batch.set(doc(db, "openPetAlerts", "pet-1"), { alertId: "alert-1", ownerId: "owner-1" });
+    return batch.commit();
+  }
+
+  it("photos: an alert with 5 photos can be published, then closed", async () => {
+    await seedPet("pet-1", "owner-1");
+
+    await assertSucceeds(publishAlert({ petPhotoUrls: photoUrls(5) }));
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+    await assertSucceeds(updateDoc(alert, closing));
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: publishing an alert with ${what} is denied`, async () => {
+      await seedPet("pet-1", "owner-1");
+
+      await assertFails(publishAlert({ petPhotoUrls: value }));
+    });
+  }
+
+  it("photos: the owner can change those of their open alert, up to 5", async () => {
+    await seedAlert();
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    for (const count of [1, 5, 0]) {
+      await assertSucceeds(updateDoc(alert, { petPhotoUrls: photoUrls(count) }));
+    }
+  });
+
+  for (const { what, value } of INVALID_PHOTO_LISTS) {
+    it(`photos: changing those of an open alert to ${what} is denied`, async () => {
+      await seedAlert();
+      const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+      await assertFails(updateDoc(alert, { petPhotoUrls: value }));
+    });
+  }
+
+  it("photos: another user or an anonymous one is denied changing those of an alert", async () => {
+    await seedAlert();
+    const anonymous = testEnvironment.unauthenticatedContext().firestore();
+
+    for (const db of [firestoreForUser("owner-2"), anonymous]) {
+      await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { petPhotoUrls: photoUrls(1) }));
+    }
+  });
+
+  it("photos: those of a closed alert can't be changed", async () => {
+    await seedAlert(closing);
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { petPhotoUrls: photoUrls(1) }));
+  });
+
+  it("photos: the pet's name can't be changed along with them", async () => {
+    await seedAlert();
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { petPhotoUrls: photoUrls(1), petName: "Max" }));
+  });
+
+  it("photos: an alert stored with the old single photo can still be closed", async () => {
+    await seedAlert({ petPhotoUrl: "firestore://photos/pet-1" });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertSucceeds(updateDoc(alert, closing));
+  });
+
   it("create: alert that is already closed is denied", async () => {
     await seedPet("pet-1", "owner-1");
     const db = firestoreForUser("owner-1");
@@ -1229,6 +1349,109 @@ describe("Firestore alert access rules", () => {
     await assertFails(updateDoc(alert, { petSex: "FEMALE" }));
     await assertFails(updateDoc(alert, { petSize: "LARGE" }));
     await assertSucceeds(updateDoc(alert, closing));
+  });
+
+  // Where the pet got lost (#469): sightings move lastKnownLocation, never this
+  const lostPlace = { latitude: 46.5, longitude: 6.6 };
+
+  it("lost place: an alert is published where its pet got lost", async () => {
+    await assertSucceeds(publish("alert-lost", "pet-lost", { lostLocation: lostPlace }));
+    await assertFails(
+      publish("alert-lost-far", "pet-lost-far", { lostLocation: { latitude: 47, longitude: 7 } }),
+    );
+  });
+
+  it("lost place: the owner can't move it after publishing", async () => {
+    await seedAlert({ lostLocation: lostPlace });
+    const alert = doc(firestoreForUser("owner-1"), "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { lostLocation: { latitude: 47, longitude: 7 } }));
+  });
+
+  // How the pet was found (#469): written by the owner in the update that closes the alert
+  // Both lists must match FoundHow and FoundCondition in the app, and validFound in the rules
+  const FOUND_HOWS = [
+    "CAME_HOME_ALONE", "APP_SIGHTING", "TAG_SCAN", "NEIGHBOUR_OR_POSTER", "SHELTER_OR_VET",
+    "OTHER", "UNKNOWN",
+  ];
+  const FOUND_CONDITIONS = ["FINE", "INJURED", "UNKNOWN"];
+  const MAX_FOUND_DISTANCE_KM = 20040;
+  const found = (overrides = {}) => ({
+    location: { latitude: 46.52, longitude: 6.63 },
+    how: "APP_SIGHTING",
+    condition: "FINE",
+    distanceKm: 2.4,
+    ...overrides,
+  });
+
+  /** Seeds a new open alert-1, then its owner closes it with [foundData]. */
+  async function closeWith(foundData) {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    return updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: foundData });
+  }
+
+  it("found: the owner can close with every allowed how and condition", async () => {
+    for (const how of FOUND_HOWS) {
+      await assertSucceeds(closeWith(found({ how })));
+    }
+    for (const condition of FOUND_CONDITIONS) {
+      await assertSucceeds(closeWith(found({ condition })));
+    }
+  });
+
+  it("found: a skipped form (no place, all unknown) still closes the alert", async () => {
+    await assertSucceeds(
+      closeWith({ location: null, how: "UNKNOWN", condition: "UNKNOWN", distanceKm: null }),
+    );
+  });
+
+  it("found: a distance from 0 to 20 040 km (half the Earth) is accepted", async () => {
+    for (const distanceKm of [0, MAX_FOUND_DISTANCE_KM]) {
+      await assertSucceeds(closeWith(found({ distanceKm })));
+    }
+  });
+
+  it("found: durationMillis accepts zero and positive integers", async () => {
+    for (const durationMillis of [0, 3_600_000]) {
+      await assertSucceeds(closeWith(found({ durationMillis })));
+    }
+  });
+
+  it("found: negative, fractional or string durationMillis values are denied", async () => {
+    for (const durationMillis of [-1, 1.5, "1h"]) {
+      await assertFails(closeWith(found({ durationMillis })));
+    }
+  });
+
+  it("found: unknown values, a bad place or an impossible distance are denied", async () => {
+    for (const overrides of [
+      { how: "BY_MAGIC" },
+      { how: "app_sighting" },
+      { how: null },
+      { condition: "SICK" },
+      { location: { latitude: 91, longitude: 6.6 } },
+      { distanceKm: -0.1 },
+      { distanceKm: MAX_FOUND_DISTANCE_KM + 0.1 },
+      { distanceKm: "2.4" },
+      { extra: true },
+    ]) {
+      await assertFails(closeWith(found(overrides)));
+    }
+  });
+
+  it("found: a user who does not own the alert can't close it with found", async () => {
+    await seedAlert();
+    const db = firestoreForUser("other-user");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { ...closing, found: found() }));
+  });
+
+  it("found: an open alert can't say how its pet was found", async () => {
+    // Neither when it is published, nor in an update that doesn't close it
+    await assertFails(publish("alert-found-open", "pet-found-open", { found: found() }));
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
   });
 
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)

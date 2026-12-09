@@ -4,6 +4,7 @@ package com.android.spotted.utils
 import com.android.spotted.model.Location
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.FoundDetails
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -21,10 +22,13 @@ class FakeOpenAlertsRepository(private val openAlerts: List<Alert> = emptyList()
 
   override suspend fun getMyAlerts(ownerId: String) = Result.success(openAlerts)
 
-  override suspend fun closeAlert(alertId: String) = Result.success(Unit)
+  override suspend fun closeAlert(alertId: String, found: FoundDetails) = Result.success(Unit)
 
   override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
       Result.success(false)
+
+  override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>) =
+      Result.success(Unit)
 
   override suspend fun getOpenAlertsNear(center: Location, radiusKm: Double) =
       Result.success(openAlerts)

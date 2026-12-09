@@ -1,21 +1,20 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted.e2e
 
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.addpets.AddPetsScreenTestTags
 import com.android.spotted.ui.alertdetail.AlertDetailTestTags
 import com.android.spotted.ui.authentification.SignInScreenTestTags
-import com.android.spotted.ui.components.MapPickerTestTags
 import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.myalert.MyAlertScreenTestTags
 import com.android.spotted.ui.personalinfo.PersonalInfoScreenTestTags
@@ -93,8 +92,7 @@ class OwnerFlowTest : EndToEndTest() {
     node(PersonalInfoScreenTestTags.HOME_AREA_INPUT).performScrollTo().performTextInput("Lausanne")
     // Home searches alerts around the home pin. Without one it geocodes the home area, which
     // fails on emulators. A tap in the middle of the map pins the home where the alert will be
-    node(MapPickerTestTags.MAP).performScrollTo().performTouchInput { click(center) }
-    waitFor(MapPickerTestTags.RADIUS_LABEL, "Tapping the map should place the home pin")
+    placePinInTheMiddleOfTheMap("Tapping the map should place the home pin")
     node(PersonalInfoScreenTestTags.CREATE_PROFILE_BUTTON).assertIsEnabled().scrollToAndClick()
     waitFor(AddPetsScreenTestTags.SCREEN, "Add pets should open once the profile is saved")
   }
@@ -118,6 +116,8 @@ class OwnerFlowTest : EndToEndTest() {
     node(AddPetsScreenTestTags.NAME_INPUT).performScrollTo().performTextInput(petName)
     node(AddPetsScreenTestTags.speciesChip(Species.DOG)).performScrollTo().performClick()
     node(AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON).assertIsEnabled().scrollToAndClick()
+    // The optional details page: saved without them
+    node(AddPetsScreenTestTags.SAVE_PET_BUTTON).assertIsEnabled().scrollToAndClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should open once the pet is saved")
   }
 
@@ -131,9 +131,8 @@ class OwnerFlowTest : EndToEndTest() {
       composeTestRule.onAllNodes(hasText(petName)).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNode(hasText(petName)).performScrollTo().performClick()
-    // Where the pet was last seen: a tap in the middle of the map places the pin
-    node(MapPickerTestTags.MAP).performScrollTo().performTouchInput { click(center) }
-    waitFor(MapPickerTestTags.RADIUS_LABEL, "Tapping the map should place the last seen pin")
+    // Where the pet was last seen: the map opens in full screen, a tap in its middle places the pin
+    placePinInTheMiddleOfTheMap("Tapping the map should place the last seen pin")
     node(ReportMissingScreenTestTags.NEXT_BUTTON).performScrollTo().assertIsEnabled().performClick()
     // The optional "What happened?" step: skipped here
     waitFor(ReportMissingScreenTestTags.SKIP, "Publishing should ask what happened first")
@@ -176,17 +175,21 @@ class OwnerFlowTest : EndToEndTest() {
     waitFor(AlertDetailTestTags.REPORT_SIGHTING, "Tapping the card should open Alert detail")
     node(AlertDetailTestTags.REPORT_SIGHTING).scrollToAndClick()
     waitFor(ReportSightingScreenTestTags.SCREEN, "\"I have seen this pet\" should open the form")
-    // The alert comes preselected: its pet is listed in the form
-    waitFor(
-        "${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId",
-        "The form should list the pet of the alert",
-    )
     node(ReportSightingScreenTestTags.LOCATION_CARD).performScrollTo().performClick()
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
     }
     // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
+    waitUntil("\"Submit\" should be enabled after the alert loads") {
+      runCatching {
+            node(ReportSightingScreenTestTags.SUBMIT_BUTTON).performScrollTo().assertIsEnabled()
+            true
+          }
+          .getOrDefault(false)
+    }
+    node("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}$alertId").assertDoesNotExist()
+    node(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertDoesNotExist()
     node(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsEnabled()
@@ -217,17 +220,29 @@ class OwnerFlowTest : EndToEndTest() {
 
     val status = MyAlertScreenTestTags.status(sightingId)
     waitFor(MyAlertScreenTestTags.sighting(sightingId), "My alert should list the sighting")
-    // The "Went NE" label is a child of the sighting row; the merged tree exposes its text
+    // The "NE" direction chip is a child of this sighting's row
     waitUntil("My alert should show the sighting went NE") {
-      composeTestRule.onAllNodes(hasText("Went NE")).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule
+          .onAllNodes(
+              hasText("NE") and
+                  hasAnyAncestor(hasTestTag(MyAlertScreenTestTags.sighting(sightingId))),
+              useUnmergedTree = true,
+          )
+          .fetchSemanticsNodes()
+          .isNotEmpty()
     }
-    assertStatus(status, "To review")
+    assertStatus(status, "New")
     node(MyAlertScreenTestTags.confirm(sightingId)).scrollToAndClick()
     waitUntil("The sighting should show as confirmed") { hasStatus(status, "Confirmed") }
 
     node(MyAlertScreenTestTags.PET_HOME_BUTTON).scrollToAndClick()
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
+    waitFor(
+        MyAlertScreenTestTags.FOUND_SCREEN,
+        "The found-next-steps dialog should appear after confirmation",
+    )
+    node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should show again once the alert is closed")
     waitUntil("The pet's card should no longer be missing") { !showsMissing(petId) }
 

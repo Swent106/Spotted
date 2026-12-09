@@ -34,7 +34,7 @@ class SystemNotifier(private val context: Context) : Notifier {
     )
   }
 
-  override fun notifySighting(notification: SightingNotification) {
+  override fun notifySighting(notification: SightingNotification, silent: Boolean) {
     post(
         channelId = CHANNEL_SIGHTINGS,
         id = SIGHTING_NOTIFICATION_ID,
@@ -42,10 +42,11 @@ class SystemNotifier(private val context: Context) : Notifier {
         title = context.getString(R.string.notification_sighting_title, notification.petName),
         text = context.getString(R.string.notification_sighting_text),
         route = Route.myAlert(notification.alertId),
+        silent = silent,
     )
   }
 
-  override fun notifyNearbyAlert(alert: Alert, distanceKm: Double) {
+  override fun notifyNearbyAlert(alert: Alert, distanceKm: Double, silent: Boolean) {
     post(
         channelId = CHANNEL_NEARBY_ALERTS,
         id = NEARBY_ALERT_NOTIFICATION_ID,
@@ -58,6 +59,7 @@ class SystemNotifier(private val context: Context) : Notifier {
             ),
         text = context.getString(R.string.notification_nearby_alert_text),
         route = Route.alertDetail(alert.id),
+        silent = silent,
     )
   }
 
@@ -66,7 +68,10 @@ class SystemNotifier(private val context: Context) : Notifier {
           .setName(context.getString(nameRes))
           .build()
 
-  /** Posts one notification; [tag] and [id] identify it, and tapping it opens [route]. */
+  /**
+   * Posts one notification; [tag] and [id] identify it, and tapping it opens [route]. A [silent]
+   * one makes no sound, vibration or pop-up, but is still listed in the notification shade.
+   */
   // areNotificationsEnabled covers POST_NOTIFICATIONS, but lint only recognises checkSelfPermission
   @SuppressLint("MissingPermission")
   private fun post(
@@ -76,6 +81,7 @@ class SystemNotifier(private val context: Context) : Notifier {
       title: String,
       text: String,
       route: String,
+      silent: Boolean,
   ) {
     if (!manager.areNotificationsEnabled()) return
     val notification =
@@ -85,6 +91,7 @@ class SystemNotifier(private val context: Context) : Notifier {
             .setContentText(text)
             .setContentIntent(openIntent(route))
             .setAutoCancel(true)
+            .setSilent(silent)
             .build()
     manager.notify(tag, id, notification)
   }

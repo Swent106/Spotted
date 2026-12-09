@@ -2,6 +2,8 @@
 package com.android.spotted.ui.myalert
 
 import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -19,6 +21,7 @@ import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +37,7 @@ class MyAlertScreenTest {
   private val alertRepository = FakeAlertRepository()
   private val authRepository = FakeAuthRepository()
   private lateinit var viewModel: MyAlertViewModel
+  private lateinit var viewModelState: androidx.compose.runtime.MutableState<MyAlertViewModel>
   private var backs = 0
 
   @Before
@@ -49,7 +53,10 @@ class MyAlertScreenTest {
             authRepository = authRepository,
             addressRepository = FakeAddressRepository(name = "Ouchy, Lausanne"),
         )
-    composeTestRule.setContent { MyAlertScreen(viewModel = viewModel, onBack = { backs++ }) }
+    viewModelState = mutableStateOf(viewModel)
+    composeTestRule.setContent {
+      MyAlertScreen(viewModel = viewModelState.value, onBack = { backs++ })
+    }
     composeTestRule.waitForIdle()
   }
 
@@ -60,11 +67,41 @@ class MyAlertScreenTest {
   }
 
   @Test
-  fun petHome_closesTheAlert_andGoesBack() {
+  fun alreadyClosedAlert_goesBackWithoutShowingNextSteps() = runBlocking {
+    alertRepository.closeAlert(ALERT.id).getOrThrow()
+    viewModel =
+        MyAlertViewModel(
+            alertId = ALERT.id,
+            alertRepository = alertRepository,
+            sightingRepository = FakeSightingRepository(),
+            trustRepository = FakeTrustRepository(),
+            authRepository = authRepository,
+            addressRepository = FakeAddressRepository(name = "Ouchy, Lausanne"),
+        )
+    viewModelState.value = viewModel
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, backs)
+    assertFalse(viewModel.uiState.value.showFoundNextSteps)
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SCREEN, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun petHome_closesTheAlert_andShowsNextSteps() {
     viewModel.markFound()
     composeTestRule.waitForIdle()
 
     assertEquals(true, viewModel.uiState.value.isClosed)
+    assertEquals(0, backs)
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SCREEN, useUnmergedTree = true)
+        .assertIsDisplayed()
+
+    composeTestRule
+        .onNodeWithTag(MyAlertScreenTestTags.FOUND_SKIP, useUnmergedTree = true)
+        .performClick()
     assertEquals(1, backs)
   }
 

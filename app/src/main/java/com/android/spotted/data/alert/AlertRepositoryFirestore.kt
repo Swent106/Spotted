@@ -8,6 +8,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertAlreadyOpenException
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.distanceKm
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
@@ -118,10 +119,11 @@ class AlertRepositoryFirestore(
     }
   }
 
-  override suspend fun closeAlert(alertId: String): Result<Unit> {
+  override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
     return try {
       val ref = db.collection(collectionPath).document(alertId)
       // Read and write in one transaction so two concurrent closes keep the first closing time
+      // and the first found details
       // Transactions allow you to run a series of operations that do not change any data until the
       // transaction is committed.
       db.runTransaction { transaction ->
@@ -131,7 +133,11 @@ class AlertRepositoryFirestore(
             if (snapshot.getString("status") != AlertStatus.CLOSED.name) {
               transaction.update(
                   ref,
-                  mapOf("status" to AlertStatus.CLOSED.name, "closedAtMillis" to now()),
+                  mapOf(
+                      "status" to AlertStatus.CLOSED.name,
+                      "closedAtMillis" to now(),
+                      "found" to found.toDto(),
+                  ),
               )
             }
           }
@@ -183,6 +189,30 @@ class AlertRepositoryFirestore(
               }
               .await()
       Result.success(moved)
+    } catch (e: Exception) {
+      if (e is kotlinx.coroutines.CancellationException) {
+        throw e
+      }
+      // Firestore may wrap what the transaction throws: give back the missing alert as it is
+      val missing =
+          generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is NoSuchElementException }
+      Result.failure(missing ?: e)
+    }
+  }
+
+  override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit> {
+    return try {
+      val ref = db.collection(collectionPath).document(alertId)
+      // Read and write in one transaction, so an alert closed at the same time is left as it is
+      db.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
+            if (!snapshot.exists()) throw NoSuchElementException("No alert with id $alertId")
+            if (snapshot.getString("status") != AlertStatus.CLOSED.name) {
+              transaction.update(ref, mapOf("petPhotoUrls" to photoUrls))
+            }
+          }
+          .await()
+      Result.success(Unit)
     } catch (e: Exception) {
       if (e is kotlinx.coroutines.CancellationException) {
         throw e

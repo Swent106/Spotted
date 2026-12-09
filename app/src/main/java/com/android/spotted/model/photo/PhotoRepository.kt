@@ -4,13 +4,22 @@ package com.android.spotted.model.photo
 
 interface PhotoRepository {
   /**
-   * Uploads the image at [localUri] as the photo of pet [petId], owned by [ownerId], and returns
-   * the URL where the uploaded photo can be downloaded.
+   * Uploads the image at [localUri] as the only photo of [petId] (a pet or a sighting), owned by
+   * [ownerId], and returns its URL. Uploading again replaces it, so a retry leaves one photo.
    */
   suspend fun uploadPetPhoto(ownerId: String, petId: String, localUri: String): Result<String>
 
-  /** Deletes the photo of pet [petId], owned by [ownerId]; a missing photo succeeds. */
-  suspend fun deletePetPhoto(ownerId: String, petId: String): Result<Unit>
+  /**
+   * Uploads the image at [localUri] as one more photo of pet [petId], owned by [ownerId], and
+   * returns its URL. The photos already uploaded are kept: each one gets its own URL.
+   */
+  suspend fun addPetPhoto(ownerId: String, petId: String, localUri: String): Result<String>
+
+  /**
+   * Deletes the pet photo at [photoUrl], owned by [ownerId]. A missing photo, or a URL that this
+   * repository doesn't store, succeeds.
+   */
+  suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit>
 
   /** Uploads the image at [localUri] as the profile photo of user [userId] and returns its URL. */
   suspend fun uploadProfilePhoto(userId: String, localUri: String): Result<String>

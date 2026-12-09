@@ -201,7 +201,7 @@ class ReportMissingViewModel(
               status = AlertStatus.OPEN,
               petName = pet.name,
               petSpecies = pet.species,
-              petPhotoUrl = pet.photoUrl,
+              petPhotoUrls = pet.photoUrls,
               petAllergies = pet.allergies,
               petBehaviors = pet.behaviors,
               petBirthYear = pet.birthYear,

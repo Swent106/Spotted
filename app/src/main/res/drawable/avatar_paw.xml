@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Default photo of a pet of another species without one (#546): a paw. One colour, tinted
+     with the theme where it is shown. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M12,11.8 C14.8,11.8 17.6,15.1 17.6,17.6 C17.6,19.4 16.1,20.3 14.6,19.9 C13.6,19.6 12.8,19.3 12,19.3 C11.2,19.3 10.4,19.6 9.4,19.9 C7.9,20.3 6.4,19.4 6.4,17.6 C6.4,15.1 9.2,11.8 12,11.8 Z M5.3,10.4 a1.65,2.05 0 1,0 3.3,0 a1.65,2.05 0 1,0 -3.3,0 Z M8.4,6.8 a1.7,2.25 0 1,0 3.4,0 a1.7,2.25 0 1,0 -3.4,0 Z M12.2,6.8 a1.7,2.25 0 1,0 3.4,0 a1.7,2.25 0 1,0 -3.4,0 Z M15.4,10.4 a1.65,2.05 0 1,0 3.3,0 a1.65,2.05 0 1,0 -3.3,0 Z" />
+</vector>

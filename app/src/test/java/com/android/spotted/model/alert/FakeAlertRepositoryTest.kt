@@ -247,16 +247,29 @@ class FakeAlertRepositoryTest {
   }
 
   @Test
-  fun closeAlert_onClosedAlert_keepsOriginalClosingTime() = runTest {
+  fun closeAlert_savesHowThePetWasFound() = runTest {
+    val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
+    repository.publishAlert(alert)
+    val found = FoundDetails(Location(0.01, 0.0), FoundHow.TAG_SCAN, FoundCondition.INJURED, 1.1)
+
+    assertTrue(repository.closeAlert(alert.id, found).isSuccess)
+
+    assertEquals(found, repository.getAlertById(alert.id).getOrThrow()?.found)
+  }
+
+  @Test
+  fun closeAlert_onClosedAlert_keepsOriginalClosingTimeAndFoundDetails() = runTest {
     val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
     repository.publishAlert(alert)
     nowMillis = 42L
-    repository.closeAlert(alert.id)
+    repository.closeAlert(alert.id, FoundDetails(how = FoundHow.TAG_SCAN))
     nowMillis = 99L
 
-    assertTrue(repository.closeAlert(alert.id).isSuccess)
+    assertTrue(repository.closeAlert(alert.id, FoundDetails(how = FoundHow.OTHER)).isSuccess)
 
-    assertEquals(42L, repository.getAlertById(alert.id).getOrThrow()?.closedAtMillis)
+    val stored = repository.getAlertById(alert.id).getOrThrow()
+    assertEquals(42L, stored?.closedAtMillis)
+    assertEquals(FoundHow.TAG_SCAN, stored?.found?.how)
   }
 
   @Test
@@ -323,6 +336,37 @@ class FakeAlertRepositoryTest {
   @Test
   fun updateLastSeen_onMissingAlert_failsWithNoSuchElement() = runTest {
     val result = repository.updateLastSeen("missing", Location(0.01, 0.02), 20L)
+
+    assertTrue(result.exceptionOrNull() is NoSuchElementException)
+  }
+
+  @Test
+  fun updatePetPhotos_onOpenAlert_replacesOnlyThePhotos() = runTest {
+    val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
+    repository.publishAlert(alert.copy(petPhotoUrls = listOf("fake://old")))
+
+    repository.updatePetPhotos("alert-1", listOf("fake://1", "fake://2")).getOrThrow()
+
+    assertEquals(
+        alert.copy(petPhotoUrls = listOf("fake://1", "fake://2")),
+        repository.getAlertById("alert-1").getOrThrow(),
+    )
+  }
+
+  @Test
+  fun updatePetPhotos_onClosedAlert_leavesTheAlert() = runTest {
+    repository.publishAlert(alert(id = "alert-1", latitude = 0.0, longitude = 0.0))
+    repository.closeAlert("alert-1")
+    val closed = repository.getAlertById("alert-1").getOrThrow()
+
+    assertTrue(repository.updatePetPhotos("alert-1", listOf("fake://1")).isSuccess)
+
+    assertEquals(closed, repository.getAlertById("alert-1").getOrThrow())
+  }
+
+  @Test
+  fun updatePetPhotos_onMissingAlert_failsWithNoSuchElement() = runTest {
+    val result = repository.updatePetPhotos("missing", listOf("fake://1"))
 
     assertTrue(result.exceptionOrNull() is NoSuchElementException)
   }

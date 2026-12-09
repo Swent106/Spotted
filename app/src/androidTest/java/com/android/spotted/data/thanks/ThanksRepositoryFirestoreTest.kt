@@ -57,15 +57,19 @@ class ThanksRepositoryFirestoreTest {
 
   /**
    * Seeds a closed alert of mine and a sighting [helperId] sent on it; returns their thanks. Pass
-   * [alertId] to control the document id, and so the order Firestore returns the thanks in.
+   * [alertId] to control the document id, and so the order Firestore returns the thanks in. Pass
+   * [seedAlert] false to add a second helper to an alert seeded by an earlier call.
    */
   private suspend fun closedAlertWithHelper(
       thankedAtMillis: Long = 1_000L,
       alertId: String = "alert-${UUID.randomUUID()}",
       helperId: String = helper,
+      seedAlert: Boolean = true,
   ): Thanks {
     val sightingId = "sighting-${UUID.randomUUID()}"
-    seed("alerts/$alertId", mapOf("ownerId" to me, "status" to "CLOSED", "petName" to "Milo"))
+    if (seedAlert) {
+      seed("alerts/$alertId", mapOf("ownerId" to me, "status" to "CLOSED", "petName" to "Milo"))
+    }
     seed("sightings/$sightingId", mapOf("reporterId" to helperId, "alertId" to alertId))
     val thanks =
         Thanks(
@@ -231,6 +235,52 @@ class ThanksRepositoryFirestoreTest {
     val received = firstThanksList { it.isNotEmpty() }
 
     assertEquals(listOf(valid), received)
+  }
+
+  @Test
+  fun getThanksForAlert_listsOnlyThatAlertsThanks_byId() = runBlocking {
+    // The helper ids are chosen so that the id order is the reverse of the order they are thanked
+    // in
+    val alertId = "alert-list-$RUN"
+    val second = closedAlertWithHelper(alertId = alertId, helperId = "helper-b-$RUN")
+    val first =
+        closedAlertWithHelper(alertId = alertId, helperId = "helper-a-$RUN", seedAlert = false)
+    val otherAlert = closedAlertWithHelper()
+    repository.thank(second).getOrThrow()
+    repository.thank(first).getOrThrow()
+    repository.thank(otherAlert).getOrThrow()
+
+    assertEquals(listOf(first, second), repository.getThanksForAlert(alertId).getOrThrow())
+  }
+
+  @Test
+  fun getThanksForAlert_nobodyThanked_returnsEmpty() = runBlocking {
+    assertEquals(
+        emptyList<Thanks>(),
+        repository.getThanksForAlert("alert-${UUID.randomUUID()}").getOrThrow(),
+    )
+  }
+
+  @Test
+  fun getThanksForAlert_malformedDocument_isSkipped() = runBlocking {
+    val alertId = "alert-broken-$RUN"
+    val valid = closedAlertWithHelper(alertId = alertId)
+    repository.thank(valid).getOrThrow()
+    // Written past the rules: no pet name
+    seed(
+        "thanks/broken-$RUN",
+        mapOf("alertId" to alertId, "ownerId" to me, "helperId" to "h", "sightingId" to "s"),
+        longs = mapOf("thankedAtMillis" to 1_000L),
+    )
+
+    assertEquals(listOf(valid), repository.getThanksForAlert(alertId).getOrThrow())
+  }
+
+  @Test
+  fun getThanksForAlert_signedOut_isRefusedByTheRules() = runBlocking {
+    auth.signOut()
+
+    assertPermissionDenied(repository.getThanksForAlert("alert-$RUN"))
   }
 
   @Test
