@@ -135,6 +135,6 @@ class DefaultAvatarTest {
           lostAtMillis = 1_700_000_000_000L,
           petName = "Luna",
           petSpecies = species,
-          petPhotoUrl = photoUrl,
+          petPhotoUrls = listOfNotNull(photoUrl),
       )
 }

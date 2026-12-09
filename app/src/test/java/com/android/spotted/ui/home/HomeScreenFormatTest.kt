@@ -1,3 +1,4 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
 import org.junit.Assert.assertEquals
@@ -44,5 +45,28 @@ class HomeScreenFormatTest {
   @Test
   fun areaLabel_withoutHomeArea_isOnlyTheRadius() {
     assertEquals("3 KM AROUND YOU", areaLabel(""))
+  }
+
+  @Test
+  fun firstName_ofAFullName_isTheFirstWord() {
+    assertEquals("Rayen", firstName("Rayen ELAFRIT"))
+    assertEquals("Rayen", firstName("Rayen Ben Elafrit"))
+  }
+
+  @Test
+  fun firstName_ofOneWord_isTheWholeName() {
+    assertEquals("Rayen", firstName("Rayen"))
+  }
+
+  @Test
+  fun firstName_withoutAName_isEmpty() {
+    assertEquals("", firstName(""))
+    assertEquals("", firstName("   "))
+  }
+
+  @Test
+  fun firstName_ignoresExtraSpaces() {
+    assertEquals("Rayen", firstName("  Rayen   Elafrit "))
+    assertEquals("Rayen", firstName("Rayen\tElafrit"))
   }
 }

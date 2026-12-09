@@ -7,9 +7,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.FakeUserRepository
@@ -49,12 +51,21 @@ class SettingsScreenTest {
             FakeOpenAlertsRepository(),
             settingsRepository,
         )
-    composeTestRule.setContent { SettingsScreen(viewModel = viewModel) }
+    // Fakes for the Notifications section too, so the test never reaches Firebase
+    val notificationsViewModel =
+        NotificationPreferencesViewModel(authRepository, FakeNotificationPreferencesRepository())
+    composeTestRule.setContent {
+      SettingsScreen(viewModel = viewModel, notificationsViewModel = notificationsViewModel)
+    }
     composeTestRule.waitForIdle()
   }
 
   private fun askToDelete() {
-    composeTestRule.onNodeWithTag(SettingsScreenTestTags.DELETE_ACCOUNT).performClick()
+    // The Notifications section can push Delete below the fold on a small screen
+    composeTestRule
+        .onNodeWithTag(SettingsScreenTestTags.DELETE_ACCOUNT)
+        .performScrollTo()
+        .performClick()
     composeTestRule.waitForIdle()
   }
 

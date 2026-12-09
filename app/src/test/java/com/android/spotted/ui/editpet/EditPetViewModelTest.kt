@@ -72,7 +72,7 @@ class EditPetViewModelTest {
                     name = "Milo",
                     species = Species.CAT,
                     breed = "Tabby",
-                    photoUrl = "firestore://photos/pet-1",
+                    photoUrls = listOf("firestore://photos/pet-1"),
                     allergies = listOf("Pollen"),
                     behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
                     note = "Quiet home",
@@ -172,7 +172,7 @@ class EditPetViewModelTest {
   @Test
   fun save_updatesFieldsWithoutReuploadingUnchangedPhoto() =
       runTest(testDispatcher) {
-        val pet = pet().copy(photoUrl = "firestore://photos/pet-1")
+        val pet = pet().copy(photoUrls = listOf("firestore://photos/pet-1"))
         val viewModel = loadedViewModel(pet)
         viewModel.onNameChanged("  Updated name  ")
         viewModel.onSpeciesChanged(Species.CAT)
@@ -398,7 +398,7 @@ class EditPetViewModelTest {
   @Test
   fun save_whenPhotoChangesUploadsThenUpdatesThePet() =
       runTest(testDispatcher) {
-        val pet = pet().copy(photoUrl = "firestore://photos/pet-1")
+        val pet = pet().copy(photoUrls = listOf("firestore://photos/pet-1"))
         val viewModel = loadedViewModel(pet)
         viewModel.onPhotoChanged("content://photos/new")
 
@@ -415,7 +415,7 @@ class EditPetViewModelTest {
   @Test
   fun save_whenPhotoIsRemovedClearsTheUrlAndDeletesThePhoto() =
       runTest(testDispatcher) {
-        val pet = pet().copy(photoUrl = "firestore://photos/pet-1")
+        val pet = pet().copy(photoUrls = listOf("firestore://photos/pet-1"))
         val viewModel = loadedViewModel(pet)
         viewModel.onPhotoChanged(null)
 
@@ -423,7 +423,7 @@ class EditPetViewModelTest {
         advanceUntilIdle()
 
         assertNull(localPetRepository.getPet(pet.id).getOrThrow().photoUrl)
-        assertEquals(listOf(pet.ownerId to pet.id), photos.deletedPhotos)
+        assertEquals(listOf(pet.ownerId to pet.photoUrl), photos.deletedPhotos)
         assertTrue(viewModel.uiState.value.saved)
         assertNull(viewModel.uiState.value.errorMessage)
       }
@@ -431,7 +431,7 @@ class EditPetViewModelTest {
   @Test
   fun save_whenPhotoDeletionFailsShowsErrorAndRetriesOnTheNextSave() =
       runTest(testDispatcher) {
-        val pet = pet().copy(photoUrl = "firestore://photos/pet-1")
+        val pet = pet().copy(photoUrls = listOf("firestore://photos/pet-1"))
         val viewModel = loadedViewModel(pet)
         photos.deleteFailure = IllegalStateException("delete failed")
         viewModel.onPhotoChanged(null)
@@ -453,6 +453,39 @@ class EditPetViewModelTest {
       }
 
   @Test
+  fun save_coverReplaced_keepsTheOtherPhotosInOrder() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://cover", "fake://2", "fake://3"))
+        val viewModel = loadedViewModel(pet)
+        viewModel.onPhotoChanged("content://photos/new")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = localPetRepository.getPet(pet.id).getOrThrow().photoUrls
+        assertEquals("content://photos/new", photoRepository.uploadedPhotos[saved.first()])
+        assertEquals(listOf("fake://2", "fake://3"), saved.drop(1))
+      }
+
+  @Test
+  fun save_coverRemoved_deletesOnlyItAndTheNextPhotoBecomesTheCover() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://cover", "fake://2", "fake://3"))
+        val viewModel = loadedViewModel(pet)
+        viewModel.onPhotoChanged(null)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("fake://2", "fake://3"),
+            localPetRepository.getPet(pet.id).getOrThrow().photoUrls,
+        )
+        assertEquals(listOf(pet.ownerId to "fake://cover"), photos.deletedPhotos)
+        assertEquals("fake://2", viewModel.uiState.value.photoUri)
+      }
+
+  @Test
   fun save_withoutAPhotoNeverDeletesOne() =
       runTest(testDispatcher) {
         val viewModel = loadedViewModel(pet())
@@ -468,7 +501,7 @@ class EditPetViewModelTest {
   @Test
   fun save_whenPhotoRemovalUpdateFailsKeepsTheOriginalPet() =
       runTest(testDispatcher) {
-        val pet = pet().copy(photoUrl = "firestore://photos/pet-1")
+        val pet = pet().copy(photoUrls = listOf("firestore://photos/pet-1"))
         val viewModel = loadedViewModel(pet)
         petRepository.updateFailure = IllegalStateException("update failed")
         viewModel.onPhotoChanged(null)
@@ -642,13 +675,13 @@ class EditPetViewModelTest {
     val deletedPhotos = mutableListOf<Pair<String, String>>()
     var deleteCalls = 0
 
-    override suspend fun deletePetPhoto(ownerId: String, petId: String): Result<Unit> {
+    override suspend fun deletePetPhoto(ownerId: String, photoUrl: String): Result<Unit> {
       deleteCalls++
       deleteFailure?.let {
         return Result.failure(it)
       }
-      deletedPhotos += ownerId to petId
-      return delegate.deletePetPhoto(ownerId, petId)
+      deletedPhotos += ownerId to photoUrl
+      return delegate.deletePetPhoto(ownerId, photoUrl)
     }
   }
 

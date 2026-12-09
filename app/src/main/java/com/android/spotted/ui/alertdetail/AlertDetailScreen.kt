@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +78,7 @@ import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.createMapView
 import com.android.spotted.ui.components.shareText
+import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import com.android.spotted.ui.vote.VoteUiState
@@ -89,7 +93,12 @@ object AlertDetailTestTags {
   const val LOADING = "alertDetail_loading"
   const val ERROR = "alertDetail_error"
   const val NOT_FOUND = "alertDetail_notFound"
+  /** The photo slider, also with a single photo. */
   const val PHOTO = "alertDetail_photo"
+  /** Prefix of each photo in the slider: `alertDetail_photo_0`, `_1`... */
+  const val PHOTO_PREFIX = "alertDetail_photo_"
+  /** The page dots, only with several photos. */
+  const val PHOTO_DOTS = "alertDetail_photoDots"
   const val PHOTO_PLACEHOLDER = "alertDetail_photoPlaceholder"
   const val NAME = "alertDetail_name"
   const val SPECIES = "alertDetail_species"
@@ -316,34 +325,21 @@ private fun AlertDetails(
 @Composable
 private fun PetPhotoHeader(alert: Alert, onBack: () -> Unit) {
   Box(modifier = Modifier.fillMaxWidth().height(255.dp)) {
-    // The species' illustration, under the photo while it loads, and alone without one (#546)
+    // The species' illustration, under the photos while they load, and alone without one (#546)
     DefaultAvatar(
         kind = alert.petSpecies.avatarKind(),
         illustrationFraction = 0.42f,
         modifier =
             Modifier.fillMaxSize()
                 .then(
-                    if (alert.petPhotoUrl == null)
+                    if (alert.petPhotoUrls.isEmpty())
                         Modifier.testTag(AlertDetailTestTags.PHOTO_PLACEHOLDER)
                     else Modifier
                 ),
     )
-    if (alert.petPhotoUrl != null) {
-      // A UI toggle only, kept across a rotation
-      var showPhoto by rememberSaveable { mutableStateOf(false) }
-      AsyncImage(
-          model = alert.petPhotoUrl,
-          contentDescription = "Photo of ${alert.petName}",
-          contentScale = ContentScale.Crop,
-          modifier =
-              Modifier.fillMaxSize()
-                  .clickable(onClickLabel = "Open photo") { showPhoto = true }
-                  .testTag(AlertDetailTestTags.PHOTO),
-      )
-      // #564: the photo opens full screen; without a photo, the default avatar above stays
-      if (showPhoto) {
-        FullScreenPhoto(alert.petPhotoUrl, "Photo of ${alert.petName}") { showPhoto = false }
-      }
+    if (alert.petPhotoUrls.isNotEmpty()) {
+      // #564: each photo opens full screen; without a photo, the default avatar above stays
+      PhotoSlider(alert.petPhotoUrls, alert.petName)
     }
     SpottedBackButton(
         onClick = onBack,
@@ -365,6 +361,64 @@ private fun PetPhotoHeader(alert: Alert, onBack: () -> Unit) {
         Text(
             "Missing · ${timeSinceLost(alert.lostAtMillis).removeSuffix(" ago")}",
             style = jakarta(11, 14f, 700, SpottedTheme.colors.onAccent),
+        )
+      }
+    }
+  }
+}
+
+/**
+ * The pet's photos, one per page. With several, dots show which one is on screen: at the bottom
+ * right, because the "Missing" badge is at the bottom left.
+ */
+@Composable
+private fun BoxScope.PhotoSlider(photoUrls: List<String>, petName: String) {
+  val pagerState = rememberPagerState { photoUrls.size }
+  // The photo open full screen, if any: a UI toggle only, kept across a rotation
+  var openPage by rememberSaveable { mutableStateOf<Int?>(null) }
+  val descriptions =
+      photoUrls.indices.map { page ->
+        if (photoUrls.size == 1) stringResource(R.string.alert_detail_photo, petName)
+        else stringResource(R.string.alert_detail_photo_position, petName, page + 1, photoUrls.size)
+      }
+  HorizontalPager(
+      state = pagerState,
+      modifier = Modifier.fillMaxSize().testTag(AlertDetailTestTags.PHOTO),
+  ) { page ->
+    AsyncImage(
+        model = photoUrls[page],
+        contentDescription = descriptions[page],
+        contentScale = ContentScale.Crop,
+        modifier =
+            Modifier.fillMaxSize()
+                .clickable(onClickLabel = "Open photo") { openPage = page }
+                .testTag("${AlertDetailTestTags.PHOTO_PREFIX}$page"),
+    )
+  }
+  // The photos can change while one is open: show it only if it is still there
+  openPage?.let { page ->
+    photoUrls.getOrNull(page)?.let { url ->
+      FullScreenPhoto(url, descriptions[page]) { openPage = null }
+    }
+  }
+  if (photoUrls.size > 1) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier =
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 30.dp)
+                .clip(RoundedCornerShape(50.dp))
+                // Dark behind the dots, so they stay visible on a light photo
+                .background(SpottedIllustration.cameraBackground.copy(alpha = 0.5f))
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .testTag(AlertDetailTestTags.PHOTO_DOTS),
+    ) {
+      photoUrls.indices.forEach { page ->
+        val alpha = if (page == pagerState.currentPage) 1f else 0.4f
+        Box(
+            Modifier.size(7.dp)
+                .clip(CircleShape)
+                .background(SpottedTheme.colors.onAccent.copy(alpha = alpha))
         )
       }
     }
