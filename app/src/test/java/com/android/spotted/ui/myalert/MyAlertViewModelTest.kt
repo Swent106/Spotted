@@ -734,6 +734,41 @@ class MyAlertViewModelTest {
         assertFalse(viewModel.uiState.value.canMarkFound)
       }
 
+  @Test
+  fun reloadAfterFound_closedAlert_showsFoundNextSteps() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        alertRepository.publishAlert(alert)
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+        // The found form closed it
+        alertRepository.closeAlert(alert.id, FoundDetails()).getOrThrow()
+
+        viewModel.reloadAfterFound()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isClosed)
+        assertTrue(viewModel.uiState.value.showFoundNextSteps)
+        assertEquals(AlertStatus.CLOSED, viewModel.uiState.value.alert?.status)
+      }
+
+  @Test
+  fun reloadAfterFound_openAlert_doesNotShowFoundNextSteps() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        alertRepository.publishAlert(alert)
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        viewModel.reloadAfterFound()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
+      }
+
   /** Delegates to [delegate], but [closeAlert] waits for [gate], so a close stays in flight. */
   private class GatedCloseRepository(private val delegate: AlertRepository) :
       AlertRepository by delegate {

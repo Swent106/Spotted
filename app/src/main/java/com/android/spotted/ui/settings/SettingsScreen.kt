@@ -1,7 +1,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,12 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -145,16 +141,9 @@ fun SettingsContent(
 ) {
   Box(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.homeBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .testTag(SettingsScreenTestTags.SCREEN)
   ) {
-    // Same paw texture as Home
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
     Column(
         modifier =
             Modifier.fillMaxSize()
@@ -317,7 +306,7 @@ private fun AccountButton(text: String, enabled: Boolean, onClick: () -> Unit, t
                 16,
                 22f,
                 FontWeight.SemiBold,
-                if (enabled) colors.logoutRed else colors.textSecondary,
+                if (enabled) colors.error else colors.textSecondary,
             ),
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
@@ -366,7 +355,7 @@ internal fun DeleteAccountConfirmDialog(onConfirm: () -> Unit, onCancel: () -> U
         ) {
           Text(
               stringResource(R.string.delete_account_confirm_cancel),
-              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blue),
+              style = jakarta(15, 20f, FontWeight.SemiBold, colors.blueText),
           )
         }
       },

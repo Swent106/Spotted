@@ -1,8 +1,11 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.ColorMatrixColorFilter
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +110,7 @@ fun MapPicker(
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
   val openLabel = stringResource(R.string.map_picker_open_full_screen)
-  val label = if (location == null) null else radiusLabel(radiusKm)
+  val label = if (location == null || radiusKm == 0) null else radiusLabel(radiusKm)
   Box(
       modifier
           .clip(RoundedCornerShape(16.dp))
@@ -226,19 +229,7 @@ private fun PinMap(
     onTap: ((Location) -> Unit)?,
     modifier: Modifier,
 ) {
-  val context = LocalContext.current
-  val currentOnTap by rememberUpdatedState(onTap)
-  val mapView = remember {
-    if (onTap == null) createPreviewMapView(context)
-    else createMapView(context) { tapped -> currentOnTap?.invoke(tapped) }
-  }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  val mapView = rememberMapView(onTap)
   // The preview follows the location and the radius, so the pin and the whole circle stay in
   // view. The full-screen map is placed once when it opens: re-centring it on each tap would undo
   // the user's zoom and panning.
@@ -250,16 +241,15 @@ private fun PinMap(
   // Read here: the circle is drawn by osmdroid, outside of Compose
   val circleColor = SpottedTheme.colors.blue
   AndroidView(
-      factory = { mapView },
+      factory = { if (onTap == null) mapView.apply { ignoreTouches() } else mapView },
       modifier = modifier,
       update = { map -> map.showPin(location?.toGeoPoint(), radiusKm, circleColor) },
   )
 }
 
-/** A map that ignores touches: the preview's tap is handled by the Compose box above it. */
+/** For the preview: its tap is handled by the Compose box above the map. */
 @SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
-private fun createPreviewMapView(context: Context): MapView =
-    createMapView(context).apply { setOnTouchListener { _, _ -> true } }
+private fun MapView.ignoreTouches() = setOnTouchListener { _, _ -> true }
 
 /** The hint or the radius in a small pill over the map. */
 @Composable
@@ -319,8 +309,52 @@ internal fun fullScreenZoomFor(radiusKm: Int): Float = round(zoomFor(radiusKm) +
 
 private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
 
-/** An OpenStreetMap view set up for the app; [onTap] receives each tapped point, when given. */
-internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null): MapView {
+/**
+ * Turns the light OpenStreetMap tiles into a night map: grey and inverted, so the land is dark and
+ * the names are light, and a bit softened (from 230 down to 26, not pure white and black).
+ */
+private fun nightMapFilter(): ColorMatrixColorFilter {
+  // Each output channel is 230 - 0.8 x the tile's luminance
+  val row = floatArrayOf(-0.8f * 0.213f, -0.8f * 0.715f, -0.8f * 0.072f, 0f, 230f)
+  return ColorMatrixColorFilter(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f))
+}
+
+/**
+ * The map of every screen: an OpenStreetMap view that is dark when the app is
+ * ([SpottedTheme.isDark], which can differ from the phone's theme), and that is paused and released
+ * with the screen. [onTap] receives each tapped point; whether it is given is read once, when the
+ * map is created.
+ */
+@Composable
+internal fun rememberMapView(onTap: ((Location) -> Unit)? = null): MapView {
+  val context = LocalContext.current
+  val darkTheme = SpottedTheme.isDark
+  val currentOnTap by rememberUpdatedState(onTap)
+  val mapView = remember {
+    val tapListener: ((Location) -> Unit)? =
+        if (onTap == null) null else { tapped -> currentOnTap?.invoke(tapped) }
+    createMapView(context, darkTheme, tapListener)
+  }
+  DisposableEffect(mapView) {
+    mapView.onResume()
+    onDispose {
+      mapView.onPause()
+      mapView.onDetach()
+    }
+  }
+  return mapView
+}
+
+/**
+ * Creates the view of [rememberMapView], with dark tiles in [darkTheme]. Screens use
+ * [rememberMapView], so that no map stays bright in dark theme; only tests call this directly.
+ */
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun createMapView(
+    context: Context,
+    darkTheme: Boolean = false,
+    onTap: ((Location) -> Unit)? = null,
+): MapView {
   Configuration.getInstance().apply {
     // OpenStreetMap's tile servers require an identifying user agent.
     userAgentValue = context.packageName
@@ -331,6 +365,7 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
     setTileSource(TileSourceFactory.MAPNIK)
     setMultiTouchControls(true)
     isTilesScaledToDpi = true
+    if (darkTheme) overlayManager.tilesOverlay.setColorFilter(nightMapFilter())
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     // A single world: when zoomed out, repeated copies drew each pin on another copy as the map
     // moved, so pins appeared more than once and jumped between them
@@ -365,13 +400,6 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
 private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Color) {
   overlays.removeAll { it is Marker || it is Polygon }
   if (position != null) {
-    val circle =
-        Polygon(this).apply {
-          points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
-          fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
-          outlinePaint.color = circleColor.toArgb()
-          outlinePaint.strokeWidth = 4f
-        }
     val pin =
         Marker(this).apply {
           this.position = position
@@ -379,8 +407,19 @@ private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Col
           setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
           infoWindow = null
         }
-    overlays.add(0, circle)
-    overlays.add(1, pin)
+    if (radiusKm > 0) {
+      val circle =
+          Polygon(this).apply {
+            points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
+            fillPaint.color = circleColor.copy(alpha = 0.15f).toArgb()
+            outlinePaint.color = circleColor.toArgb()
+            outlinePaint.strokeWidth = 4f
+          }
+      overlays.add(0, circle)
+      overlays.add(1, pin)
+    } else {
+      overlays.add(pin)
+    }
   }
   invalidate()
 }

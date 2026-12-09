@@ -3,6 +3,7 @@ package com.android.spotted.data.smartlocation
 
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.places.Place
+import com.android.spotted.model.places.PlaceKind
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.smartlocation.Confidence
 import com.android.spotted.model.smartlocation.SmartLocationSuggestion
@@ -16,11 +17,13 @@ class InvalidSmartLocationAnswerException(message: String) : IllegalArgumentExce
  * Reads Gemini's answer to [smartLocationPrompt] and checks it, so a bad answer never puts a wrong
  * pin on the map.
  *
- * The answer must be the JSON object the prompt asks for, and is refused if:
+ * The answer must be the JSON object the prompt asks for, alone or in one Markdown code fence
+ * (Gemini often adds one when it isn't in JSON mode). It is refused if:
  * - it isn't JSON, or a field is missing;
  * - `placeIndex` isn't a whole number pointing into [places];
  * - `confidence` isn't LOW, MEDIUM or HIGH (any case);
- * - `reason` is blank (a long one is cut to [MAX_REASON_LENGTH] characters);
+ * - `reason` isn't text or is blank (a long one is cut to [MAX_REASON_LENGTH] characters);
+ * - the place is water: no pet can be in it;
  * - the place is outside [likelyArea]: Smart location adjusts our estimate, it doesn't replace it.
  *
  * @param places the places offered in the prompt, in the same order.
@@ -33,17 +36,15 @@ fun parseSmartLocationAnswer(
 ): Result<SmartLocationSuggestion> {
   val json =
       try {
-        JSONObject(answer.trim())
+        JSONObject(withoutCodeFence(answer))
       } catch (exception: JSONException) {
         return invalid("The answer isn't JSON")
       }
 
+  // Android's org.json gives an Int for any whole number that fits one
   val index =
-      when (val rawIndex = json.opt("placeIndex")) {
-        is Int -> rawIndex
-        is Long -> rawIndex.toInt().takeIf { it.toLong() == rawIndex }
-        else -> null
-      } ?: return invalid("placeIndex is missing or not a whole number")
+      json.opt("placeIndex") as? Int
+          ?: return invalid("placeIndex is missing or not a whole number")
   val place = places.getOrNull(index) ?: return invalid("placeIndex $index isn't on the list")
 
   val confidenceName = json.optString("confidence").uppercase()
@@ -51,8 +52,11 @@ fun parseSmartLocationAnswer(
       Confidence.entries.firstOrNull { it.name == confidenceName }
           ?: return invalid("Unknown confidence \"$confidenceName\"")
 
-  val reason = json.optString("reason").trim()
+  // Not optString: it turns a JSON null (or a number) into text the owner would read
+  val reason = (json.opt("reason") as? String)?.trim().orEmpty()
   if (reason.isEmpty()) return invalid("The reason is missing")
+
+  if (place.kind == PlaceKind.WATER) return invalid("A pet can't be in water")
 
   val metersFromCenter = likelyArea.center.distanceKm(place.location) * METERS_PER_KILOMETER
   if (metersFromCenter > likelyArea.radiusMeters) {
@@ -67,6 +71,10 @@ fun parseSmartLocationAnswer(
       )
   )
 }
+
+/** The answer without one Markdown code fence around it (```json ... ``` or ``` ... ```). */
+private fun withoutCodeFence(answer: String): String =
+    answer.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
 
 private fun invalid(message: String): Result<SmartLocationSuggestion> =
     Result.failure(InvalidSmartLocationAnswerException(message))

@@ -3,7 +3,6 @@
 package com.android.spotted.ui.petprofile
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +53,7 @@ import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
 import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.InfoChip
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.editpet.EditPetViewModel
@@ -179,7 +178,6 @@ fun PetProfileContent(
   LaunchedEffect(state.pet?.id, state.pet?.photoUrl) { isPhotoViewerOpen = false }
 
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
-    TexturedBackground()
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, top = 52.dp, end = 20.dp, bottom = 34.dp)
     ) {
@@ -265,7 +263,7 @@ fun PetProfileContent(
     ) {
       DialogButton(
           text = stringResource(R.string.pet_profile_delete, name),
-          containerColor = SpottedTheme.colors.error,
+          containerColor = SpottedTheme.colors.lostRed,
           contentColor = SpottedTheme.colors.onAccent,
           testTag = PetProfileScreenTestTags.DELETE_CONFIRM,
           onClick = onConfirmDelete,
@@ -295,18 +293,6 @@ fun PetProfileContent(
       )
     }
   }
-}
-
-/** The app's paw-print texture, faded over the screen background. */
-@Composable
-internal fun TexturedBackground() {
-  Image(
-      painterResource(R.drawable.background_textures),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      alpha = 0.4f,
-      modifier = Modifier.fillMaxSize(),
-  )
 }
 
 @Composable
@@ -358,7 +344,7 @@ private fun PetDetails(pet: Pet, ageYears: Int?, onPhotoClick: () -> Unit) {
             style = jakarta(13, 16f, 600, SpottedTheme.colors.inkSoft),
             modifier =
                 Modifier.clip(RoundedCornerShape(100.dp))
-                    .background(SpottedTheme.colors.inputBackground)
+                    .background(SpottedTheme.colors.greyTint)
                     .padding(horizontal = 12.dp, vertical = 7.dp)
                     .testTag(PetProfileScreenTestTags.SPECIES),
         )
@@ -379,18 +365,7 @@ private fun PetDetails(pet: Pet, ageYears: Int?, onPhotoClick: () -> Unit) {
       if (pet.behaviors.isNotEmpty()) {
         SectionLabel(R.string.add_pets_characteristics_section)
         ChipFlow {
-          pet.behaviors.forEach { behavior ->
-            val shape = RoundedCornerShape(100.dp)
-            Text(
-                stringResource(behavior.labelRes()),
-                style = jakarta(13, 16f, 700, SpottedTheme.colors.blue),
-                modifier =
-                    Modifier.clip(shape)
-                        .background(SpottedTheme.colors.blueTint)
-                        .border(1.5.dp, SpottedTheme.colors.blue, shape)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-            )
-          }
+          pet.behaviors.forEach { behavior -> InfoChip(stringResource(behavior.labelRes())) }
         }
       }
       if (pet.allergies.isNotEmpty()) {
@@ -440,7 +415,7 @@ private fun PetProfileFooter(
   ) {
     Text(
         stringResource(R.string.pet_profile_link_tag),
-        style = jakarta(15, 20f, 700, SpottedTheme.colors.blue),
+        style = jakarta(15, 20f, 700, SpottedTheme.colors.blueText),
     )
   }
   Spacer(Modifier.height(10.dp))
@@ -469,7 +444,7 @@ private fun PetProfileFooter(
               .height(51.dp)
               .clip(shape)
               .background(SpottedTheme.colors.surface)
-              .border(1.dp, SpottedTheme.colors.error, shape)
+              .border(1.dp, SpottedTheme.colors.lostRed, shape)
               .clickable(enabled = canDelete && !isDeleting, role = Role.Button, onClick = onDelete)
               .testTag(PetProfileScreenTestTags.DELETE_BUTTON),
   ) {
