@@ -2,8 +2,6 @@
 package com.android.spotted.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,13 +112,4 @@ class CommunityFlowTest : EndToEndTest() {
   /** The badge is drawn inside the bell button, so it is looked up in the unmerged tree. */
   private fun badgeShows(count: String): Boolean =
       hasUnmergedNode(HomeScreenTestTags.NOTIFICATIONS_BADGE, count)
-
-  /** Whether a node tagged [tag] exists in the unmerged tree, showing [text] when one is given. */
-  private fun hasUnmergedNode(tag: String, text: String? = null): Boolean {
-    val matcher = if (text == null) hasTestTag(tag) else hasTestTag(tag) and hasText(text)
-    return composeTestRule
-        .onAllNodes(matcher, useUnmergedTree = true)
-        .fetchSemanticsNodes()
-        .isNotEmpty()
-  }
 }

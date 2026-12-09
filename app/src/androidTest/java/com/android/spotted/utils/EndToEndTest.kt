@@ -215,10 +215,19 @@ abstract class EndToEndTest {
    * card, so it is looked up in the unmerged tree.
    */
   protected fun showsMissing(petId: String): Boolean =
-      composeTestRule
-          .onAllNodes(hasTestTag(HomeScreenTestTags.missingBadge(petId)), useUnmergedTree = true)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
+      hasUnmergedNode(HomeScreenTestTags.missingBadge(petId))
+
+  /**
+   * Whether a node tagged [tag] exists in the unmerged tree, showing [text] when one is given: for
+   * nodes inside a clickable one, whose semantics are merged into it.
+   */
+  protected fun hasUnmergedNode(tag: String, text: String? = null): Boolean {
+    val matcher = if (text == null) hasTestTag(tag) else hasTestTag(tag) and hasText(text)
+    return composeTestRule
+        .onAllNodes(matcher, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+  }
 
   /**
    * The passerby finds the alert in the Home carousel, opens it, and reports seeing the pet from
