@@ -16,6 +16,7 @@ import com.android.spotted.model.trust.TrustLevel
  *
  * @property alert The owner's alert, or null while it loads or if it couldn't be loaded.
  * @property sightings Sightings linked to the alert, newest first, with the owner's decision.
+ *   Sightings by users the owner blocked are left out, everywhere (the likely area too).
  * @property likelyArea Where the pet most likely is; null until a sighting is confirmed.
  * @property isLoading True while the alert is being loaded; the screen starts loading.
  * @property errorMessage Message to show, or null. Set with an [alert] when an action on it failed.
@@ -28,6 +29,9 @@ import com.android.spotted.model.trust.TrustLevel
  * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
  *   full-screen "pet is home" celebration with its optional next steps is shown.
+ * @property moderationMessage Confirmation of a block or a report ("Reported. Thank you."), shown
+ *   once: the screen calls [MyAlertViewModel.clearModerationMessage] after showing it.
+ * @property reportedSightingIds Sightings reported from this screen, which can't be reported again.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -52,6 +56,8 @@ data class MyAlertUiState(
     val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
+    val moderationMessage: String? = null,
+    val reportedSightingIds: Set<String> = emptySet(),
 ) {
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>

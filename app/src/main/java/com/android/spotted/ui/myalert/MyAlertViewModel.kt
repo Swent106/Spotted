@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
+import com.android.spotted.data.moderation.BlockRepositoryFirestore
+import com.android.spotted.data.moderation.ReportRepositoryFirestore
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
 import com.android.spotted.data.vote.VoteRepositoryFirestore
@@ -19,15 +21,23 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.location.AddressRepository
+import com.android.spotted.model.moderation.BlockRepository
+import com.android.spotted.model.moderation.ReportReason
+import com.android.spotted.model.moderation.ReportRepository
+import com.android.spotted.model.moderation.UserReport
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.vote.VoteRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -42,6 +52,10 @@ class MyAlertViewModel(
     private val addressRepository: AddressRepository? = null,
     /** Counts the votes on hidden sightings, for "Flagged as false by 4 people"; null: no count. */
     private val voteRepository: VoteRepository? = null,
+    /** The owner's block list: sightings of blocked users are left out; null: nobody is blocked. */
+    private val blockRepository: BlockRepository? = null,
+    /** Sends reports of a sighting's reporter; null: reporting fails. */
+    private val reportRepository: ReportRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MyAlertUiState())
@@ -102,38 +116,119 @@ class MyAlertViewModel(
 
   private fun observeSightings(alert: Alert) {
     viewModelScope.launch {
-      sightingRepository.observeSightingsForAlert(alert.id).collect { result ->
-        result.fold(
-            onSuccess = { sightings ->
-              val reporterIds = sightings.mapTo(mutableSetOf()) { it.reporterId }
-              val hiddenIds =
-                  sightings.filter { it.status == SightingStatus.VOTED_FALSE }.map { it.id }
-              _uiState.update {
-                it.copy(
-                    sightings = sightings,
-                    hiddenVoteCounts = it.hiddenVoteCounts.filterKeys { id -> id in hiddenIds },
-                    reporterTrustLevels =
-                        it.reporterTrustLevels.filterKeys { reporterId ->
-                          reporterId in reporterIds
-                        },
-                    likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
-                    nowMillis = now(),
-                    errorMessage = if (it.errorMessage == sightingsError) null else it.errorMessage,
-                )
-              }
-              sightingsError = null
-              loadTrustLevels(sightings)
-              loadHiddenVoteCounts(hiddenIds)
-              loadStreetNames(sightings)
-            },
-            onFailure = { failure ->
-              val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
-              sightingsError = message
-              _uiState.update { it.copy(errorMessage = message) }
-            },
-        )
-      }
+      combine(sightingRepository.observeSightingsForAlert(alert.id), blockedUsers(alert.ownerId)) {
+              result,
+              blocked ->
+            result.map { sightings -> sightings.filterNot { it.reporterId in blocked } }
+          }
+          .collect { result ->
+            result.fold(
+                onSuccess = { sightings ->
+                  val reporterIds = sightings.mapTo(mutableSetOf()) { it.reporterId }
+                  val hiddenIds =
+                      sightings.filter { it.status == SightingStatus.VOTED_FALSE }.map { it.id }
+                  _uiState.update {
+                    it.copy(
+                        sightings = sightings,
+                        hiddenVoteCounts = it.hiddenVoteCounts.filterKeys { id -> id in hiddenIds },
+                        reporterTrustLevels =
+                            it.reporterTrustLevels.filterKeys { reporterId ->
+                              reporterId in reporterIds
+                            },
+                        likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
+                        nowMillis = now(),
+                        errorMessage =
+                            if (it.errorMessage == sightingsError) null else it.errorMessage,
+                    )
+                  }
+                  sightingsError = null
+                  loadTrustLevels(sightings)
+                  loadHiddenVoteCounts(hiddenIds)
+                  loadStreetNames(sightings)
+                },
+                onFailure = { failure ->
+                  val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
+                  sightingsError = message
+                  _uiState.update { it.copy(errorMessage = message) }
+                },
+            )
+          }
     }
+  }
+
+  /**
+   * The users [ownerId] blocked, live. If the list can't be read, the last one read is kept (none
+   * at first): a failed read never hides sightings, nor shows again the ones already hidden.
+   */
+  private fun blockedUsers(ownerId: String): Flow<Set<String>> {
+    val repository = blockRepository ?: return flowOf(emptySet())
+    var lastRead = emptySet<String>()
+    return repository.observeBlocked(ownerId).map { result ->
+      result.getOrNull()?.also { lastRead = it } ?: lastRead
+    }
+  }
+
+  /**
+   * Blocks the reporter of the sighting [sightingId]: their sightings disappear from this alert
+   * (and from the likely area) as soon as the block list changes.
+   */
+  fun blockReporter(sightingId: String) {
+    val (ownerId, reporterId) = ownerAndReporter(sightingId) ?: return
+    val repository = blockRepository ?: return
+    _uiState.update { it.copy(errorMessage = null) }
+    viewModelScope.launch {
+      repository
+          .block(ownerId, reporterId)
+          .fold(
+              onSuccess = { _uiState.update { it.copy(moderationMessage = BLOCKED) } },
+              onFailure = { _uiState.update { it.copy(errorMessage = BLOCK_FAILED) } },
+          )
+    }
+  }
+
+  /**
+   * Reports the reporter of the sighting [sightingId] for [reason]; a sighting is reported once.
+   */
+  fun reportReporter(sightingId: String, reason: ReportReason) {
+    val (ownerId, reporterId) = ownerAndReporter(sightingId) ?: return
+    if (sightingId in _uiState.value.reportedSightingIds) {
+      _uiState.update { it.copy(errorMessage = ALREADY_REPORTED) }
+      return
+    }
+    val repository = reportRepository ?: return
+    _uiState.update { it.copy(errorMessage = null) }
+    viewModelScope.launch {
+      repository
+          .report(UserReport(ownerId, reporterId, sightingId, reason, now()))
+          .fold(
+              onSuccess = {
+                _uiState.update {
+                  it.copy(
+                      moderationMessage = REPORTED,
+                      reportedSightingIds = it.reportedSightingIds + sightingId,
+                  )
+                }
+              },
+              onFailure = { _uiState.update { it.copy(errorMessage = REPORT_FAILED) } },
+          )
+    }
+  }
+
+  /** Called by the screen once it has shown [MyAlertUiState.moderationMessage]. */
+  fun clearModerationMessage() {
+    _uiState.update { it.copy(moderationMessage = null) }
+  }
+
+  /**
+   * The signed-in owner and the reporter of [sightingId], or null when it can't be moderated: not
+   * the owner, or a sighting that isn't shown (or the owner's own, which can't be blocked).
+   */
+  private fun ownerAndReporter(sightingId: String): Pair<String, String>? {
+    val state = _uiState.value
+    val ownerId = state.alert?.ownerId ?: return null
+    if (authRepository.currentUser.value?.uid != ownerId) return null
+    val reporterId = state.sightings.firstOrNull { it.id == sightingId }?.reporterId ?: return null
+    return if (reporterId == ownerId) null else ownerId to reporterId
   }
 
   /**
@@ -343,6 +438,12 @@ class MyAlertViewModel(
     const val RESTORE_FAILED = "Couldn't restore the sighting. Please try again."
     const val LAST_SEEN_UPDATE_FAILED = "Couldn't update the last seen place. Please try again."
     const val CLOSE_FAILED = "Couldn't mark the alert as found. Please try again."
+    const val BLOCKED = "Blocked. You won't see their sightings any more."
+    const val BLOCK_FAILED = "Couldn't block this user. Please try again."
+    const val REPORTED = "Reported. Thank you."
+    /** Also when it was already reported before: the server refuses a second report. */
+    const val REPORT_FAILED = "Couldn't send the report. You may have reported it already."
+    const val ALREADY_REPORTED = "You already reported this sighting."
 
     val Factory: (String) -> ViewModelProvider.Factory = { alertId ->
       viewModelFactory {
@@ -358,6 +459,8 @@ class MyAlertViewModel(
                     AddressRepositoryGeocoder(it)
                   },
               voteRepository = VoteRepositoryFirestore(),
+              blockRepository = BlockRepositoryFirestore(),
+              reportRepository = ReportRepositoryFirestore(),
           )
         }
       }

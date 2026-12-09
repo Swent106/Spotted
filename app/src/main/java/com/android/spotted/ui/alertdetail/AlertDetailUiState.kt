@@ -19,6 +19,12 @@ import com.android.spotted.model.sighting.Sighting
  * @property sightings the alert's sightings that anyone can see, newest first: not the ones the
  *   owner dismissed nor the ones hidden by the votes.
  * @property sightingsErrorMessage failure while loading [sightings]; null otherwise.
+ * @property ownerBlocked true once the signed-in user blocked the alert's owner: the screen then
+ *   goes back, since their alert is hidden from now on.
+ * @property isReported true once the alert was reported from this screen; it can't be again.
+ * @property moderationMessage confirmation of a report ("Reported. Thank you."), shown once: the
+ *   screen calls [AlertDetailViewModel.clearModerationMessage] after showing it.
+ * @property moderationErrorMessage failure of a block or a report; null otherwise.
  */
 data class AlertDetailUiState(
     val alert: Alert? = null,
@@ -32,7 +38,15 @@ data class AlertDetailUiState(
     val shareErrorMessage: String? = null,
     val sightings: List<Sighting> = emptyList(),
     val sightingsErrorMessage: String? = null,
+    val ownerBlocked: Boolean = false,
+    val isReported: Boolean = false,
+    val moderationMessage: String? = null,
+    val moderationErrorMessage: String? = null,
 ) {
+  /** Someone else's alert can be reported, and its owner blocked. */
+  val canModerate: Boolean
+    get() = alert != null && !isOwnAlert
+
   /** Only an open alert of someone else: the rules refuse a sighting on your own alert. */
   val canReportSighting: Boolean
     get() = alert?.status == AlertStatus.OPEN && !isOwnAlert

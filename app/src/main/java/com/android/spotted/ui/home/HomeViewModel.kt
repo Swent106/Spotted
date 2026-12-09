@@ -235,38 +235,35 @@ class HomeViewModel(
         }
     val usingCache = !cachedAlerts.isNullOrEmpty()
     val displayedResult = if (usingCache) Result.success(cachedAlerts.orEmpty()) else result
+    // Alerts of blocked owners are hidden from "Lost near you", the carousel and the map. If the
+    // block list can't be read, the list and the map still show every alert, but not the carousel
+    val blockedResult =
+        if (displayedResult.isSuccess) blockRepository?.observeBlocked(uid)?.first() else null
+    val blocked = blockedResult?.getOrNull().orEmpty()
+    val visibleResult = displayedResult.map { alerts -> alerts.filterNot { it.ownerId in blocked } }
     var lostPetsCount = 0
     val carouselResult =
-        if (displayedResult.isFailure) displayedResult
-        else {
-          val blockedResult = blockRepository?.observeBlocked(uid)?.first()
-          if (blockedResult?.isFailure == true) {
-            Result.failure(blockedResult.exceptionOrNull()!!)
-          } else {
-            val blocked = blockedResult?.getOrNull().orEmpty()
-            Result.success(
-                displayedResult
-                    .getOrThrow()
-                    .filterNot { it.ownerId in blocked }
-                    .also { lostPetsCount = it.size }
-                    .let { alerts ->
-                      if (distanceOrigin == null) alerts
-                      else alerts.sortedBy { distanceOrigin.distanceKm(it.lastKnownLocation) }
-                    }
-                    .take(CAROUSEL_ALERTS_LIMIT)
-            )
-          }
-        }
+        if (blockedResult?.isFailure == true) Result.failure(blockedResult.exceptionOrNull()!!)
+        else
+            visibleResult.map { alerts ->
+              alerts
+                  .also { lostPetsCount = it.size }
+                  .let { visible ->
+                    if (distanceOrigin == null) visible
+                    else visible.sortedBy { distanceOrigin.distanceKm(it.lastKnownLocation) }
+                  }
+                  .take(CAROUSEL_ALERTS_LIMIT)
+            }
     updateFor(uid) {
       it.copy(
-          lostPetsNearby = it.lostPetsNearby.after(displayedResult, LOST_PETS_LOAD_FAILED),
+          lostPetsNearby = it.lostPetsNearby.after(visibleResult, LOST_PETS_LOAD_FAILED),
           carouselAlerts = it.carouselAlerts.after(carouselResult, LOST_PETS_LOAD_FAILED),
           lostPetsCount = if (carouselResult.isSuccess) lostPetsCount else it.lostPetsCount,
           nowMillis = if (displayedResult.isSuccess) now() else it.nowMillis,
           isOffline = usingCache,
       )
     }
-    return displayedResult.getOrNull()
+    return visibleResult.getOrNull()
   }
 
   private fun sortNearbyAlerts(alerts: List<Alert>, uid: String): List<Alert> =
