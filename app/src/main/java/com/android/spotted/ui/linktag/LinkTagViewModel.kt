@@ -23,7 +23,6 @@ import com.android.spotted.model.tag.TagAlreadyLinkedException
 import com.android.spotted.model.tag.TagLinker
 import com.android.spotted.model.tag.TagWriteError
 import com.android.spotted.model.tag.TagWriteException
-import com.android.spotted.model.tag.TagWriteOutcome
 import com.android.spotted.model.tag.TagWriter
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
@@ -38,14 +37,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The tag is linked, but neither its contacts could be saved nor the link undone. */
-private class TagLeftLinkedException(cause: Throwable?) :
-    IllegalStateException("The tag stayed linked without its contacts", cause)
-
 /**
- * Links an NFC tag to pet [petId]: waits for a tap, writes the pet's Spotted URL on the tag, links
- * it, and saves which of the owner's contacts finders can see (phone and email only, never the
- * address).
+ * Links an NFC tag to pet [petId]: waits for a tap, writes the pet's Spotted URL on the tag, then
+ * links it together with which of the owner's contacts finders can see (phone and email only, never
+ * the address), in one write.
  *
  * The [TagWriter] is passed to [start] rather than to the constructor: it is tied to the screen's
  * Activity, which a rotation replaces while this ViewModel lives on. Taking it per call means a
@@ -97,7 +92,9 @@ class LinkTagViewModel(
       val result =
           try {
             link(tagWriter, showPhone = state.isPhoneShown, showEmail = state.showEmail)
-          } catch (exception: CancellationException) {
+          } catch (exception: Exception) {
+            // Repositories should return failures, but one that throws must still end in Error,
+            // not leave the screen on Writing. CancellationException is handled just below.
             Result.failure(exception)
           }
       // Rethrows only if this job was really cancelled (cancel(), or the ViewModel cleared). A
@@ -131,64 +128,28 @@ class LinkTagViewModel(
       showPhone: Boolean,
       showEmail: Boolean,
   ): Result<Unit> {
-    // Loaded before the tap, so a missing profile fails with nothing written or linked.
+    // Loaded before the tap, so a missing profile fails with nothing written on the tag. The
+    // repository reads the phone and email itself when it links.
     val owner =
         loadOwner().getOrElse {
           return Result.failure(it)
         }
+    // The owner's current number: if it was removed since the screen opened, the tag doesn't show
+    // an empty one (a "Call" that dials nothing).
 
     val write = tagWriter.writeOnNextTap(linker.newTagId())
-    // Once a tag is tapped, finish even if the screen closes: stopping between linking it and
-    // saving its contacts would leave it linked with contacts the owner did not choose.
+    // Once a tag is tapped, finish even if the screen closes: the tag already holds the pet's URL,
+    // and the owner should find it linked when they come back.
     return withContext(NonCancellable) {
       _uiState.update { it.copy(step = LinkTagStep.Writing) }
-      saveLink(write, owner, showPhone = showPhone, showEmail = showEmail)
-    }
-  }
-
-  private suspend fun saveLink(
-      write: Result<TagWriteOutcome>,
-      owner: UserProfile,
-      showPhone: Boolean,
-      showEmail: Boolean,
-  ): Result<Unit> {
-    linker.link(write, petId).onFailure {
-      return Result.failure(it)
-    }
-    val tagId = write.getOrThrow().tagId // The link succeeded, so the write did too.
-    // The owner's current number, read just before the tap: if it was removed since the screen
-    // opened, the tag doesn't show an empty one (a "Call" that dials nothing).
-    val saved = attempt {
-      petTagRepository.setVisibleContacts(
-          tagId = tagId,
+      linker.link(
+          write,
+          petId,
           showPhone = showPhone && owner.phone.isNotBlank(),
           showEmail = showEmail,
-          phone = owner.phone,
-          email = owner.email,
       )
     }
-    if (saved.isSuccess) return saved
-    // Unlink, so nothing stays linked with contacts the owner did not choose.
-    return if (attempt { petTagRepository.unlinkTag(tagId) }.isSuccess) {
-      saved
-    } else {
-      // Known gap: the tag stays linked with the default contacts, and TagLinker refuses it on a
-      // retry. Fixing it needs linkTag to save the contacts in the same write.
-      Result.failure(TagLeftLinkedException(saved.exceptionOrNull()))
-    }
   }
-
-  /**
-   * Runs [call] and returns what it throws as a failure, so the rollback in [saveLink] also runs
-   * when a repository throws. Only called in [NonCancellable] after the tap, where even a
-   * [CancellationException] comes from the repository, not from this job.
-   */
-  private suspend fun <T> attempt(call: suspend () -> Result<T>): Result<T> =
-      try {
-        call()
-      } catch (exception: Exception) {
-        Result.failure(exception)
-      }
 
   private suspend fun loadOwner(): Result<UserProfile> {
     val uid =
@@ -231,7 +192,6 @@ class LinkTagViewModel(
   @StringRes
   private fun messageFor(error: Throwable): Int =
       when (error) {
-        is TagLeftLinkedException -> R.string.link_tag_contacts_not_saved_error
         is TagAlreadyLinkedException -> R.string.link_tag_already_linked_error
         is TagWriteException ->
             when (error.error) {

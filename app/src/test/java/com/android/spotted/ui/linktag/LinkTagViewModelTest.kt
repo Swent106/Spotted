@@ -12,6 +12,7 @@ import com.android.spotted.model.fakes.FakePetTagRepository
 import com.android.spotted.model.fakes.FakeTagWriter
 import com.android.spotted.model.tag.PetTag
 import com.android.spotted.model.tag.PetTagRepository
+import com.android.spotted.model.tag.TagAlreadyLinkedException
 import com.android.spotted.model.tag.TagWriteError
 import com.android.spotted.model.tag.TagWriteOutcome
 import com.android.spotted.model.tag.TagWriter
@@ -66,7 +67,7 @@ class LinkTagViewModelTest {
     ownerId = auth.signInWithGoogle("token").getOrThrow().uid
     users.saveUser(owner)
     pets.addPet(Pet(id = PET_ID, ownerId = ownerId, name = "Rex", species = Species.DOG))
-    tags = FakePetTagRepository(ownerId = ownerId)
+    tags = FakePetTagRepository(ownerId = ownerId, ownerProfile = owner)
   }
 
   @After
@@ -88,6 +89,10 @@ class LinkTagViewModelTest {
     viewModel.start(tagWriter)
     advanceUntilIdle()
   }
+
+  /** How [FakePetTagRepository.writes] records a call to `linkTag` for [PET_ID]. */
+  private fun linkCall(tagId: String, showPhone: Boolean = true, showEmail: Boolean = true) =
+      "linkTag($tagId, $PET_ID, showPhone=$showPhone, showEmail=$showEmail)"
 
   private fun LinkTagViewModel.assertErrorWith(message: Int) {
     assertEquals(LinkTagStep.Error, uiState.value.step)
@@ -177,6 +182,8 @@ class LinkTagViewModelTest {
         assertEquals(LinkTagStep.Error, viewModel.uiState.value.step)
         assertEquals(R.string.link_tag_offline_error, viewModel.uiState.value.errorMessage)
         assertTrue(tags.linkedTags.isEmpty())
+        // One try, no second write or undo waiting for the server
+        assertEquals(listOf(linkCall(writer.writtenIds.single())), tags.writes)
         assertFalse(viewModel.uiState.value.canStart)
         assertEquals(R.string.link_tag_offline, viewModel.uiState.value.offlineReason)
       }
@@ -222,6 +229,28 @@ class LinkTagViewModelTest {
         assertFalse(tag.showEmail)
         assertEquals(owner.phone, tag.contactPhone)
         assertNull(tag.contactEmail)
+        // Link and contacts in one write: a second write could hang offline after the first
+        assertEquals(listOf(linkCall(tag.tagId, showEmail = false)), tags.writes)
+      }
+
+  @Test
+  fun eachContactChoiceIsSavedWithTheLinkInOneWrite() =
+      runTest(testDispatcher) {
+        listOf(true to true, true to false, false to true).forEach { (showPhone, showEmail) ->
+          tags = FakePetTagRepository(ownerId = ownerId, ownerProfile = owner)
+          val viewModel = loadedViewModel()
+          viewModel.onShowPhoneChanged(showPhone)
+          viewModel.onShowEmailChanged(showEmail)
+
+          linkWith(viewModel)
+
+          val choice = "showPhone=$showPhone, showEmail=$showEmail"
+          assertEquals(choice, LinkTagStep.Success, viewModel.uiState.value.step)
+          val tag = tags.linkedTags.single()
+          assertEquals(choice, listOf(linkCall(tag.tagId, showPhone, showEmail)), tags.writes)
+          assertEquals(choice, owner.phone.takeIf { showPhone }, tag.contactPhone)
+          assertEquals(choice, owner.email.takeIf { showEmail }, tag.contactEmail)
+        }
       }
 
   @Test
@@ -270,7 +299,12 @@ class LinkTagViewModelTest {
                 ownerId = ownerId,
                 linkedAtMillis = 0L,
             )
-        tags = FakePetTagRepository(ownerId = ownerId, initialTags = listOf(existing))
+        tags =
+            FakePetTagRepository(
+                ownerId = ownerId,
+                initialTags = listOf(existing),
+                ownerProfile = owner,
+            )
         writer.existingTagId = existing.tagId
         val viewModel = loadedViewModel()
 
@@ -278,6 +312,21 @@ class LinkTagViewModelTest {
 
         viewModel.assertErrorWith(R.string.link_tag_already_linked_error)
         assertEquals(listOf(existing), tags.linkedTags)
+        assertTrue(tags.writes.isEmpty())
+      }
+
+  @Test
+  fun linkRefusedByTheServerLinksNothingAndIsNotRolledBack() =
+      runTest(testDispatcher) {
+        // Another owner linked the tag between the tap and the transaction.
+        tags.failure = TagAlreadyLinkedException("taken")
+        val viewModel = loadedViewModel()
+
+        linkWith(viewModel)
+
+        viewModel.assertErrorWith(R.string.link_tag_already_linked_error)
+        assertTrue(tags.linkedTags.isEmpty())
+        assertEquals(listOf(linkCall(writer.writtenIds.single())), tags.writes)
       }
 
   @Test
@@ -290,17 +339,28 @@ class LinkTagViewModelTest {
 
         viewModel.assertErrorWith(R.string.link_tag_save_error)
         assertTrue(tags.linkedTags.isEmpty())
+        // No undo attempted: the failed write changed nothing
+        assertEquals(listOf(linkCall(writer.writtenIds.single())), tags.writes)
       }
 
   @Test
-  fun contactsFailureEndsInErrorAndUnlinksTheTag() =
+  fun retryAfterAFailedSaveLinksWithOneMoreWrite() =
       runTest(testDispatcher) {
-        val viewModel = loadedViewModel(tagRepository = FailingContactsRepository(tags))
-
+        tags.failure = IllegalStateException("refused")
+        val viewModel = loadedViewModel()
+        viewModel.onShowPhoneChanged(false)
         linkWith(viewModel)
 
-        viewModel.assertErrorWith(R.string.link_tag_save_error)
-        assertTrue(tags.linkedTags.isEmpty())
+        tags.failure = null
+        linkWith(viewModel)
+
+        assertEquals(LinkTagStep.Success, viewModel.uiState.value.step)
+        val (first, second) = writer.writtenIds
+        assertEquals(
+            listOf(linkCall(first, showPhone = false), linkCall(second, showPhone = false)),
+            tags.writes,
+        )
+        assertEquals(second, tags.linkedTags.single().tagId)
       }
 
   @Test
@@ -313,7 +373,7 @@ class LinkTagViewModelTest {
 
         viewModel.assertErrorWith(R.string.link_tag_save_error)
         assertTrue(writer.writtenIds.isEmpty())
-        assertTrue(tags.linkedTags.isEmpty())
+        assertTrue(tags.writes.isEmpty())
       }
 
   @Test
@@ -469,8 +529,12 @@ class LinkTagViewModelTest {
       runTest(testDispatcher) {
         val cancelling =
             object : PetTagRepository by tags {
-              override suspend fun linkTag(tagId: String, petId: String): Result<Unit> =
-                  Result.failure(CancellationException("task cancelled"))
+              override suspend fun linkTag(
+                  tagId: String,
+                  petId: String,
+                  showPhone: Boolean,
+                  showEmail: Boolean,
+              ): Result<Unit> = Result.failure(CancellationException("task cancelled"))
             }
         val viewModel = loadedViewModel(tagRepository = cancelling)
 
@@ -486,8 +550,12 @@ class LinkTagViewModelTest {
         // Like PetTagRepositoryFirestore when Tasks.await throws for a task Firebase cancelled.
         val cancelling =
             object : PetTagRepository by tags {
-              override suspend fun linkTag(tagId: String, petId: String): Result<Unit> =
-                  throw CancellationException("task cancelled")
+              override suspend fun linkTag(
+                  tagId: String,
+                  petId: String,
+                  showPhone: Boolean,
+                  showEmail: Boolean,
+              ): Result<Unit> = throw CancellationException("task cancelled")
             }
         val viewModel = loadedViewModel(tagRepository = cancelling)
 
@@ -498,33 +566,47 @@ class LinkTagViewModelTest {
       }
 
   @Test
-  fun failedUndoAfterAContactsFailureSaysTheTagStayedLinked() =
+  fun closingTheScreenAfterTheTapStillLinksWithTheChosenContacts() =
       runTest(testDispatcher) {
-        val stuck =
-            object : PetTagRepository by FailingContactsRepository(tags) {
-              override suspend fun unlinkTag(tagId: String): Result<Unit> =
-                  Result.failure(IllegalStateException("offline"))
+        val saveGate = CompletableDeferred<Unit>()
+        val slowLink =
+            object : PetTagRepository by tags {
+              override suspend fun linkTag(
+                  tagId: String,
+                  petId: String,
+                  showPhone: Boolean,
+                  showEmail: Boolean,
+              ): Result<Unit> {
+                saveGate.await()
+                return tags.linkTag(tagId, petId, showPhone, showEmail)
+              }
             }
-        val viewModel = loadedViewModel(tagRepository = stuck)
-
+        val viewModel = loadedViewModel(tagRepository = slowLink)
+        viewModel.onShowEmailChanged(false)
         linkWith(viewModel)
+        assertEquals(LinkTagStep.Writing, viewModel.uiState.value.step)
 
-        viewModel.assertErrorWith(R.string.link_tag_contacts_not_saved_error)
-        // Known gap: the tag stays linked with the default contacts.
-        assertEquals(PET_ID, tags.linkedTags.single().petId)
+        viewModel.viewModelScope.cancel() // The screen closes while the link is saved.
+        saveGate.complete(Unit)
+        advanceUntilIdle()
+
+        val tag = tags.linkedTags.single()
+        assertFalse(tag.showEmail)
+        assertNull(tag.contactEmail)
+        assertEquals(listOf(linkCall(tag.tagId, showEmail = false)), tags.writes)
       }
 
   @Test
-  fun contactsThatThrowAreRolledBackLikeAFailure() =
+  fun linkThatThrowsEndsInErrorInsteadOfStayingInWriting() =
       runTest(testDispatcher) {
+        // Repositories should return failures, but a throw must not leave the screen stuck.
         val throwing =
             object : PetTagRepository by tags {
-              override suspend fun setVisibleContacts(
+              override suspend fun linkTag(
                   tagId: String,
+                  petId: String,
                   showPhone: Boolean,
                   showEmail: Boolean,
-                  phone: String?,
-                  email: String?,
               ): Result<Unit> = throw IllegalStateException("offline")
             }
         val viewModel = loadedViewModel(tagRepository = throwing)
@@ -533,53 +615,6 @@ class LinkTagViewModelTest {
 
         viewModel.assertErrorWith(R.string.link_tag_save_error)
         assertTrue(tags.linkedTags.isEmpty())
-      }
-
-  @Test
-  fun undoThatThrowsSaysTheTagStayedLinked() =
-      runTest(testDispatcher) {
-        val stuck =
-            object : PetTagRepository by FailingContactsRepository(tags) {
-              override suspend fun unlinkTag(tagId: String): Result<Unit> =
-                  throw IllegalStateException("offline")
-            }
-        val viewModel = loadedViewModel(tagRepository = stuck)
-
-        linkWith(viewModel)
-
-        viewModel.assertErrorWith(R.string.link_tag_contacts_not_saved_error)
-        assertEquals(PET_ID, tags.linkedTags.single().petId)
-      }
-
-  @Test
-  fun closingTheScreenAfterTheTapStillSavesTheChosenContacts() =
-      runTest(testDispatcher) {
-        val contactsGate = CompletableDeferred<Unit>()
-        val slowContacts =
-            object : PetTagRepository by tags {
-              override suspend fun setVisibleContacts(
-                  tagId: String,
-                  showPhone: Boolean,
-                  showEmail: Boolean,
-                  phone: String?,
-                  email: String?,
-              ): Result<Unit> {
-                contactsGate.await()
-                return tags.setVisibleContacts(tagId, showPhone, showEmail, phone, email)
-              }
-            }
-        val viewModel = loadedViewModel(tagRepository = slowContacts)
-        viewModel.onShowEmailChanged(false)
-        linkWith(viewModel)
-        assertEquals(LinkTagStep.Writing, viewModel.uiState.value.step)
-
-        viewModel.viewModelScope.cancel() // The screen closes while the contacts are saved.
-        contactsGate.complete(Unit)
-        advanceUntilIdle()
-
-        val tag = tags.linkedTags.single()
-        assertFalse(tag.showEmail)
-        assertNull(tag.contactEmail)
       }
 
   @Test
@@ -605,18 +640,6 @@ class LinkTagViewModelTest {
       this.newTagId = newTagId
       return outcome.await()
     }
-  }
-
-  /** Links tags normally, but cannot save which contacts are shown. */
-  private class FailingContactsRepository(private val delegate: PetTagRepository) :
-      PetTagRepository by delegate {
-    override suspend fun setVisibleContacts(
-        tagId: String,
-        showPhone: Boolean,
-        showEmail: Boolean,
-        phone: String?,
-        email: String?,
-    ): Result<Unit> = Result.failure(IllegalStateException("offline"))
   }
 
   private companion object {
