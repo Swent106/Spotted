@@ -19,6 +19,7 @@ import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.network.NetworkMonitor
+import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
@@ -49,10 +50,8 @@ class EditPetViewModel(
 
   init {
     loadPet()
-    networkMonitor?.let { monitor ->
-      viewModelScope.launch {
-        monitor.onlineChanges.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
-      }
+    networkMonitor.observeOnline(viewModelScope) { online ->
+      _uiState.update { it.copy(isOffline = !online) }
     }
   }
 

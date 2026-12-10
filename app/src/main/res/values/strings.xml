@@ -209,6 +209,9 @@
     <string name="link_tag_chip_writing">Writing to the tag</string>
     <string name="link_tag_chip_linked">✓ Tag linked</string>
     <string name="link_tag_start">Link tag</string>
+    <string name="vote_offline">Needs a connection: votes are counted on the server</string>
+    <string name="my_alert_offline">Needs a connection: confirming a sighting updates the trust score</string>
+    <string name="thanks_offline">Needs a connection: thanks are sent to the server right away</string>
     <string name="link_tag_offline">Needs a connection: the server checks that the tag is free</string>
     <string name="link_tag_offline_error">You went offline before the tag was saved. Nothing was linked: try again once you\'re back online.</string>
     <string name="link_tag_retry">Try again</string>

@@ -14,6 +14,7 @@ import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.network.NetworkMonitor
+import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.trust.TrustLevel
@@ -45,9 +46,7 @@ class VoteViewModel(
 
   init {
     load()
-    networkMonitor?.let { monitor ->
-      viewModelScope.launch { monitor.onlineChanges.collect { online -> onOnlineChanged(online) } }
-    }
+    networkMonitor.observeOnline(viewModelScope, ::onOnlineChanged)
   }
 
   /**
@@ -197,9 +196,11 @@ class VoteViewModel(
               trustRepository = TrustRepositoryFirestore(),
               authRepository = AuthRepositoryProvider.authRepository,
               networkMonitor =
-                  this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {
-                    NetworkMonitorAndroid(it)
-                  },
+                  NetworkMonitorAndroid(
+                      requireNotNull(
+                          this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                      )
+                  ),
           )
         }
       }

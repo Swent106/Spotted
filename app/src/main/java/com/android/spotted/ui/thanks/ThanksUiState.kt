@@ -1,6 +1,9 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.thanks
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
+
 /**
  * A helper the owner can thank: someone who sent at least one confirmed sighting on the alert.
  * Names are not shown (a user's profile is readable only by that user), so a helper is shown by
@@ -45,8 +48,9 @@ data class ThanksUiState(
     val isOffline: Boolean = false,
 ) {
   /** Why sending thanks is disabled; null online. */
-  val offlineReason: String?
-    get() = if (isOffline) OFFLINE_REASON else null
+  @get:StringRes
+  val offlineReason: Int?
+    get() = if (isOffline) R.string.thanks_offline else null
 
   /** Loaded without error, but nobody sent a confirmed sighting. */
   val isEmpty: Boolean
@@ -55,8 +59,4 @@ data class ThanksUiState(
   /** At least one picked helper still has to be thanked, and nothing is in progress. */
   val canSubmit: Boolean
     get() = !isLoading && !isSubmitting && !isOffline && helpers.any { it.selected && !it.thanked }
-
-  companion object {
-    const val OFFLINE_REASON = "Needs a connection: thanks are sent to the server right away."
-  }
 }

@@ -759,7 +759,7 @@ private fun LatestSightings(
     voteStates.values
         .firstOrNull { it.isBlockedOffline }
         ?.offlineReason
-        ?.let { OfflineReason(it, AlertDetailTestTags.OFFLINE_REASON) }
+        ?.let { OfflineReason(stringResource(it), AlertDetailTestTags.OFFLINE_REASON) }
     sightings.forEachIndexed { index, sighting ->
       val vote = voteStates[sighting.id]
       SightingVoteRow(index + 1, sighting, vote) { onVote(sighting.id) }

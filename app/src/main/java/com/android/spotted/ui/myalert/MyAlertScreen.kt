@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -301,7 +302,9 @@ fun MyAlertContent(
         // An error with a loaded alert comes from a failed action (confirm, dismiss, pet is home):
         // it is shown above the list, so the owner keeps what they were looking at and can retry
         state.errorMessage?.let { ErrorMessage(it) }
-        state.offlineReason?.let { OfflineReason(it, MyAlertScreenTestTags.OFFLINE_REASON) }
+        state.offlineReason?.let {
+          OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
+        }
 
         Text("LATEST SIGHTINGS", style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel))
         if (state.sightings.isEmpty()) {
@@ -340,7 +343,6 @@ fun MyAlertContent(
                   title = state.sightingTitle(sighting),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
-                  isOffline = state.isOffline,
                   canRestore = state.canConfirmOrRestore,
                   onRestore = { onRestore(sighting.id) },
               )
@@ -505,12 +507,9 @@ private fun HiddenSightingRow(
     title: String,
     trustLevel: TrustLevel?,
     voteCount: Int?,
-    isOffline: Boolean,
     canRestore: Boolean,
     onRestore: () -> Unit,
 ) {
-  // Offline, an unknown count is shown as "—": it is counted on the server
-  val count = voteCount?.toString() ?: if (isOffline) "—" else null
   Row(
       modifier =
           Modifier.fillMaxWidth()
@@ -531,7 +530,8 @@ private fun HiddenSightingRow(
         trustLevel?.let { TrustBadge(it) }
         Text(
             "Flagged as false" +
-                (count?.let { " by $it ${if (voteCount == 1) "person" else "people"}" } ?: ""),
+                // Unknown offline: the offline reason above says why the count is missing
+                (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
             style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
         )
       }

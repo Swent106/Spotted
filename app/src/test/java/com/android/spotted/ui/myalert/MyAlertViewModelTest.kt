@@ -3,6 +3,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -875,7 +876,7 @@ class MyAlertViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.canConfirmOrRestore)
-        assertEquals(MyAlertUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+        assertEquals(R.string.my_alert_offline, viewModel.uiState.value.offlineReason)
 
         viewModel.confirm(pending.id)
         viewModel.restore(hidden.id)
@@ -937,11 +938,11 @@ class MyAlertViewModelTest {
     assertNull(MyAlertUiState(isOffline = true, sightings = listOf(dismissed)).offlineReason)
     assertNull(MyAlertUiState(isOffline = false, sightings = listOf(pending)).offlineReason)
     assertEquals(
-        MyAlertUiState.OFFLINE_REASON,
+        R.string.my_alert_offline,
         MyAlertUiState(isOffline = true, sightings = listOf(pending)).offlineReason,
     )
     assertEquals(
-        MyAlertUiState.OFFLINE_REASON,
+        R.string.my_alert_offline,
         MyAlertUiState(
                 isOffline = true,
                 sightings = listOf(sighting(status = SightingStatus.VOTED_FALSE)),
