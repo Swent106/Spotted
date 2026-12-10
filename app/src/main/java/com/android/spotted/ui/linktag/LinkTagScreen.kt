@@ -346,6 +346,8 @@ private fun ContactsCard(
         LinkTagScreenTestTags.PHONE_SWITCH,
         onShowPhoneChange,
         detail = phoneDetail(state),
+        // Greyed out only without a number (Figma 15f), not while a tag is being linked
+        muted = !state.hasPhone,
     )
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
@@ -371,7 +373,10 @@ private fun phoneDetail(state: LinkTagUiState): String? =
       else -> state.ownerPhone
     }
 
-/** One contact and its switch. The whole row toggles, so its touch target is large enough. */
+/**
+ * One contact and its switch. The whole row toggles, so its touch target is large enough. [muted]
+ * greys out the label, for a contact the owner doesn't have.
+ */
 @Composable
 private fun ContactRow(
     @StringRes label: Int,
@@ -380,6 +385,7 @@ private fun ContactRow(
     testTag: String,
     onChange: (Boolean) -> Unit,
     detail: String? = null,
+    muted: Boolean = false,
 ) {
   val colors = SpottedTheme.colors
   val status = stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden)
@@ -398,7 +404,7 @@ private fun ContactRow(
     Column(Modifier.weight(1f)) {
       Text(
           stringResource(label),
-          style = jakarta(14, 18f, 700, if (enabled) colors.ink else colors.textMuted),
+          style = jakarta(14, 18f, 700, if (muted) colors.textMuted else colors.ink),
       )
       Text(
           detail ?: status,
