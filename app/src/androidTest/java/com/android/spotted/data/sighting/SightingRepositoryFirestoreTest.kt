@@ -201,6 +201,23 @@ class SightingRepositoryFirestoreTest {
   }
 
   @Test
+  fun reportSighting_online_onAnAlreadyClosedAlert_isAcceptedByTheServer() = runTest {
+    // #624: online, reportSighting waits for the server's answer: here an acceptance, not a
+    // refusal that the reporter would see as a failed send
+    val alertId = seedAlertBypassingRules(ownerId = ALERT_OWNER)
+    closeAlertBypassingRules(alertId, closedAtMillis = 2_000L)
+    val sighting = sighting(id = repository.getNewId(), alertId = alertId, seenAtMillis = 5_000L)
+    insertedSightingIds += sighting.id
+
+    assertTrue(repository.reportSighting(sighting).isSuccess)
+
+    rejections.assertReported(emptyList(), firestore)
+    val stored = onServer(sightingDocument(sighting.id))
+    assertTrue(stored.exists())
+    assertEquals(alertId, stored.getString("alertId"))
+  }
+
+  @Test
   fun setSightingStatus_offline_returnsAtOnce_andIsAcceptedOnReconnect() = runTest {
     val alertId = seedAlertBypassingRules(ownerId = currentUserId())
     val sighting =

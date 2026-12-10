@@ -310,16 +310,7 @@ class PetRepositoryFirestoreTest {
     insertedPetIds += pet.id
     repository.addPet(pet).getOrThrow()
     val alerts = AlertRepositoryFirestore(firestore)
-    val alert =
-        Alert(
-            id = alerts.getNewId(),
-            petId = pet.id,
-            ownerId = pet.ownerId,
-            lastKnownLocation = Location(latitude = 46.0, longitude = 6.0),
-            lostAtMillis = 1_000L,
-            petName = pet.name,
-            petSpecies = pet.species,
-        )
+    val alert = alertFor(pet, alerts.getNewId())
     alerts.publishAlert(alert).getOrThrow()
     firestore.awaitServerAnswers()
     try {
@@ -327,6 +318,29 @@ class PetRepositoryFirestoreTest {
       assertTrue(onServer(firestore.collection("pets").document(pet.id)).exists())
     } finally {
       // The alert first, then its lock, so cleanUp can delete the pet
+      withContext(Dispatchers.IO) {
+        Tasks.await(firestore.collection("alerts").document(alert.id).delete())
+        Tasks.await(firestore.collection("openPetAlerts").document(pet.id).delete())
+      }
+    }
+  }
+
+  @Test
+  fun deletePet_onceItsAlertIsClosed_deletesIt() = runTest {
+    // #624: the pet is home, so it can be deleted; its alert stays in the owner's history
+    val pet = pet(id = repository.getNewId(), ownerId = currentUserId())
+    insertedPetIds += pet.id
+    repository.addPet(pet).getOrThrow()
+    val alerts = AlertRepositoryFirestore(firestore, now = { 5_000L })
+    val alert = alertFor(pet, alerts.getNewId())
+    alerts.publishAlert(alert).getOrThrow()
+    alerts.closeAlert(alert.id).getOrThrow()
+    firestore.awaitServerAnswers()
+    try {
+      assertTrue(repository.deletePet(pet.id).isSuccess)
+      assertFalse(onServer(firestore.collection("pets").document(pet.id)).exists())
+      insertedPetIds -= pet.id
+    } finally {
       withContext(Dispatchers.IO) {
         Tasks.await(firestore.collection("alerts").document(alert.id).delete())
         Tasks.await(firestore.collection("openPetAlerts").document(pet.id).delete())
@@ -477,6 +491,18 @@ class PetRepositoryFirestoreTest {
 
   private fun currentUserId(): String =
       requireNotNull(auth.currentUser) { "Test user was not authenticated" }.uid
+
+  /** An open alert for [pet], as Report missing publishes it. */
+  private fun alertFor(pet: Pet, id: String) =
+      Alert(
+          id = id,
+          petId = pet.id,
+          ownerId = pet.ownerId,
+          lastKnownLocation = Location(latitude = 46.0, longitude = 6.0),
+          lostAtMillis = 1_000L,
+          petName = pet.name,
+          petSpecies = pet.species,
+      )
 
   private fun pet(
       id: String,

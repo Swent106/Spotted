@@ -149,6 +149,23 @@ class MySightingsContentTest {
   }
 
   @Test
+  fun aSightingSeenAfterThePetWasFound_saysSo_andCannotBeOpened() {
+    // #624: sent offline, it reached the server once the pet was home
+    val late = pepper.copy(id = "late", status = SightingStatus.PENDING, seenAfterFound = true)
+    setContent(loaded(milo, late))
+
+    assertRowShows("late", context.getString(R.string.my_sightings_after_found, "Pepper"))
+    composeTestRule
+        .onNode(
+            hasAnyAncestor(hasTestTag(MySightingsTestTags.row("late"))) and
+                hasText(context.getString(R.string.my_sightings_not_checked, "Pepper")),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MySightingsTestTags.row("late")).assertHasNoClickAction()
+  }
+
+  @Test
   fun tappingARowWhoseAlertIsOpen_opensIt() {
     setContent(loaded(milo, pepper, stray))
 

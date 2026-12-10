@@ -300,6 +300,45 @@ class MySightingsViewModelTest {
       }
 
   @Test
+  fun aClosedAlertWithoutClosingTime_marksNothingAfterFound() =
+      runTest(dispatcher) {
+        // Alerts closed before closedAtMillis existed: no time to compare with, so not marked
+        val uid = signIn()
+        sightings.signedInUserId = uid
+        alerts.publishAlert(alert("legacy", "Milo", AlertStatus.CLOSED))
+        sightings.reportSighting(sighting("late", uid, "legacy", 10_000L))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val row = vm.uiState.value.sightings.single()
+        assertFalse(row.seenAfterFound)
+        assertEquals(SightingOutcome.NOT_CHECKED, row.outcome)
+      }
+
+  @Test
+  fun anAlertClosedWhileTheListIsShown_marksTheLateSightingOnTheNextLoad() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.signedInUserId = uid
+        // The owner's clock: the pet is found at 100, before this sighting says it was seen
+        val ownerAlerts = FakeAlertRepository(now = { 100L })
+        ownerAlerts.publishAlert(alert("a", "Milo", AlertStatus.OPEN))
+        sightings.reportSighting(sighting("late", uid, "a", 500L))
+        val vm = viewModel(alertRepository = ownerAlerts)
+        advanceUntilIdle()
+        assertEquals(SightingOutcome.WAITING, vm.uiState.value.sightings.single().outcome)
+
+        ownerAlerts.closeAlert("a").getOrThrow()
+        // Any change to the list reads the alerts again
+        sightings.reportSighting(sighting("other", uid, null, 600L))
+        advanceUntilIdle()
+
+        val late = vm.uiState.value.sightings.single { it.id == "late" }
+        assertEquals(SightingOutcome.AFTER_FOUND, late.outcome)
+      }
+
+  @Test
   fun openUnknownSighting_isIgnored() =
       runTest(dispatcher) {
         val uid = signIn()

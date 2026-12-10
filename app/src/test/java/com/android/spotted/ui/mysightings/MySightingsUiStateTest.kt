@@ -57,4 +57,24 @@ class MySightingsUiStateTest {
     assertEquals(SightingOutcome.NOT_YOUR_PET, closed(SightingStatus.DISMISSED))
     assertEquals(SightingOutcome.HIDDEN, closed(SightingStatus.VOTED_FALSE))
   }
+
+  @Test
+  fun outcome_ofAnOpenAlert_isNeverAfterFound() {
+    // The flag comes from a closing time: should an alert be open again, it is still waiting
+    val row = row(isAlertOpen = true, seenAfterFound = true)
+
+    assertEquals(SightingOutcome.WAITING, row.outcome)
+  }
+
+  @Test
+  fun outcome_ofAStrayOrUnavailableSighting_isNeverAfterFound() {
+    assertEquals(
+        SightingOutcome.STRAY,
+        row(alertId = null, petName = null, isAlertOpen = false, seenAfterFound = true).outcome,
+    )
+    assertEquals(
+        SightingOutcome.UNAVAILABLE,
+        row(petName = null, isAlertOpen = false, seenAfterFound = true).outcome,
+    )
+  }
 }
