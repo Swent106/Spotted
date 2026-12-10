@@ -14,6 +14,7 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FieldValue
@@ -42,7 +43,7 @@ class PetRepositoryFirestore(
   }
 
   override suspend fun addPet(pet: Pet): Result<Unit> =
-      startWrite(rejections, pets.document(pet.id)) { it.set(PetDocument.from(pet)) }
+      startWrite(rejections, pets.document(pet.id), WriteKind.PET) { it.set(PetDocument.from(pet)) }
 
   override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> {
     if (original.id != updated.id) {
@@ -52,7 +53,7 @@ class PetRepositoryFirestore(
         changedPetFields(original, updated).mapValues { (_, value) -> value ?: FieldValue.delete() }
     // update() refuses an empty map, and there is nothing to send
     if (changes.isEmpty()) return Result.success(Unit)
-    return startWrite(rejections, pets.document(updated.id)) { it.update(changes) }
+    return startWrite(rejections, pets.document(updated.id), WriteKind.PET) { it.update(changes) }
   }
 
   override suspend fun getPet(id: String): Result<Pet> = firestoreResult {

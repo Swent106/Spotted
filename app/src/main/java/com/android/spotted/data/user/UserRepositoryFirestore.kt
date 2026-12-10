@@ -5,6 +5,7 @@ import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.data.sync.writeAndWaitBriefly
 import com.android.spotted.model.Location
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
@@ -94,7 +95,9 @@ class UserRepositoryFirestore(
           val fields =
               if (stored.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
               else EDITABLE_FIELDS + CREATED_AT_FIELD
-          startWrite(rejections, profile) { it.set(document, SetOptions.mergeFields(fields)) }
+          startWrite(rejections, profile, WriteKind.PROFILE) {
+            it.set(document, SetOptions.mergeFields(fields))
+          }
         } else {
           document.createdAt =
               withContext(Dispatchers.IO) {
@@ -102,7 +105,9 @@ class UserRepositoryFirestore(
               }
           // On IO, so the time limit is real time whatever the caller's dispatcher
           withContext(Dispatchers.IO) {
-            writeAndWaitBriefly(rejections, profile) { it.set(document, SetOptions.merge()) }
+            writeAndWaitBriefly(rejections, profile, WriteKind.PROFILE) {
+              it.set(document, SetOptions.merge())
+            }
           }
         }
     write.getOrThrow()

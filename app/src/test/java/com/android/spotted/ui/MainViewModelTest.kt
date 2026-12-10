@@ -6,21 +6,28 @@ import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
+import com.android.spotted.model.sync.FakeSyncStatusRepository
+import com.android.spotted.model.sync.WriteKind
+import com.android.spotted.model.sync.WriteRejection
+import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -273,4 +280,113 @@ class MainViewModelTest {
     assertEquals(StartDestination.SIGNIN, viewModel.uiState.value.destination)
     assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
   }
+
+  @Test
+  fun pendingChanges_waitingOffline_sendingOnline_thenNothing() =
+      runTest(testDispatcher) {
+        authRepository.signInWithGoogle("fake_token")
+        val pending = MutableStateFlow(2)
+        val viewModel =
+            MainViewModel(
+                authRepository,
+                userRepository,
+                network,
+                settingsRepository,
+                FakeSyncStatusRepository(pending),
+            )
+        network.online = false
+        viewModel.startWatchingNetwork()
+        assertEquals(SyncBanner.Waiting(2), viewModel.uiState.value.syncBanner)
+
+        network.online = true
+        assertEquals(SyncBanner.Sending(2), viewModel.uiState.value.syncBanner)
+
+        pending.value = 1
+        assertEquals(SyncBanner.Sending(1), viewModel.uiState.value.syncBanner)
+
+        pending.value = 0
+        assertNull(viewModel.uiState.value.syncBanner)
+        viewModel.stopWatchingNetwork()
+      }
+
+  @Test
+  fun aSaveMadeOnline_showsNoBanner() =
+      runTest(testDispatcher) {
+        authRepository.signInWithGoogle("fake_token")
+        val pending = MutableStateFlow(0)
+        val viewModel =
+            MainViewModel(
+                authRepository,
+                userRepository,
+                network,
+                settingsRepository,
+                FakeSyncStatusRepository(pending),
+            )
+        viewModel.startWatchingNetwork()
+
+        // Pending for a moment, until the server answers: no banner flashing over the screen
+        pending.value = 1
+        assertNull(viewModel.uiState.value.syncBanner)
+
+        pending.value = 0
+        assertNull(viewModel.uiState.value.syncBanner)
+        viewModel.stopWatchingNetwork()
+      }
+
+  @Test
+  fun aSecondRefusal_restartsTheTime_itShows() =
+      runTest(testDispatcher) {
+        val rejections = MutableSharedFlow<WriteRejection>()
+        val viewModel =
+            MainViewModel(
+                authRepository,
+                userRepository,
+                network,
+                settingsRepository,
+                FakeSyncStatusRepository(rejections = rejections),
+            )
+        rejections.emit(
+            WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/p1", WriteKind.PET)
+        )
+        advanceTimeBy(MainViewModel.REFUSAL_MILLIS - 1_000)
+        rejections.emit(
+            WriteRejection(
+                WriteRejectionReason.PERMISSION_DENIED,
+                "users/u1/blocks/b1",
+                WriteKind.BLOCK,
+            )
+        )
+
+        // Past the first refusal's time, the second one still shows
+        advanceTimeBy(2_000)
+        assertEquals(SyncBanner.Refused(WriteKind.BLOCK), viewModel.uiState.value.syncBanner)
+
+        advanceTimeBy(MainViewModel.REFUSAL_MILLIS)
+        assertNull(viewModel.uiState.value.syncBanner)
+      }
+
+  @Test
+  fun aRefusedWrite_shows_thenHidesAfterRefusalMillis() =
+      runTest(testDispatcher) {
+        val rejections = MutableSharedFlow<WriteRejection>()
+        val viewModel =
+            MainViewModel(
+                authRepository,
+                userRepository,
+                network,
+                settingsRepository,
+                FakeSyncStatusRepository(rejections = rejections),
+            )
+        rejections.emit(
+            WriteRejection(
+                WriteRejectionReason.PERMISSION_DENIED,
+                "sightings/s1",
+                WriteKind.SIGHTING,
+            )
+        )
+        assertEquals(SyncBanner.Refused(WriteKind.SIGHTING), viewModel.uiState.value.syncBanner)
+
+        advanceTimeBy(MainViewModel.REFUSAL_MILLIS + 1)
+        assertNull(viewModel.uiState.value.syncBanner)
+      }
 }
