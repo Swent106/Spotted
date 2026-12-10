@@ -27,13 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.R
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -62,6 +65,7 @@ fun AlertCarousel(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
+  val resources = LocalResources.current
   LazyRow(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       contentPadding = contentPadding,
@@ -71,7 +75,7 @@ fun AlertCarousel(
       AlertCarouselCard(
           alert,
           nowMillis,
-          whereText(distanceTexts[alert.id], sightingCounts[alert.id]),
+          whereText(distanceTexts[alert.id], sightingCounts[alert.id], resources),
           onAlertClick,
           onSeenPetClick,
       )
@@ -131,7 +135,7 @@ private fun AlertCarouselCard(
         )
       }
       Text(
-          petSummary(alert, nowMillis),
+          petSummary(alert, nowMillis, LocalResources.current),
           style = jakarta(13, 17f, FontWeight.Normal, colors.textSecondary),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -209,7 +213,7 @@ internal fun AlertTitle(alert: Alert, lostText: String) {
         overflow = TextOverflow.Ellipsis,
     )
     Text(
-        alert.petSpecies.name.lowercase().replaceFirstChar { it.uppercase() },
+        stringResource(alert.petSpecies.labelRes()),
         style = jakarta(14, 18f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
     )
     Text(lostText, style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error))

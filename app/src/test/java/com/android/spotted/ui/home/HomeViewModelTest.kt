@@ -777,6 +777,25 @@ class HomeViewModelTest {
         assertEquals(listOf("milo"), viewModel.uiState.value.carouselAlerts.items.map { it.id })
       }
 
+  @Test
+  fun sightingCounts_oneAlertFails_theOthersKeepTheirCount() =
+      runTest(testDispatcher) {
+        signIn(ALICE)
+        publish(alert("milo"), alert("nala"))
+        val sightings = FakeSightingRepository().apply { queryFailureFor = setOf("milo") }
+        sightings.reportSighting(sighting("s1", "nala", SightingStatus.PENDING))
+
+        val viewModel = viewModelWithSightings(sightings)
+        advanceUntilIdle()
+
+        // Milo's count failed, so his card shows none; Nala's still shows hers
+        assertEquals(mapOf("nala" to 1), viewModel.uiState.value.sightingCounts)
+        assertEquals(
+            setOf("milo", "nala"),
+            viewModel.uiState.value.carouselAlerts.items.map { it.id }.toSet(),
+        )
+      }
+
   // ===================== Bell badge =====================
 
   private fun viewModelWithNotifications(notifications: FakeNotificationRepository) =

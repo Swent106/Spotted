@@ -174,6 +174,22 @@
     <string name="home_waiting_keep">Keep it</string>
     <string name="home_sighting_sent_pet">Your sighting of %1$s was sent</string>
     <string name="home_sighting_sent">Your sighting was sent</string>
+    <!-- Home: the "Your pets" row and the lost pet cards -->
+    <string name="home_pet_missing">Missing</string>
+    <string name="home_pet_safe">Safe</string>
+    <string name="home_pet_add">Add</string>
+    <!-- Short age on a lost pet card: "Cat · 3 yrs · Male" -->
+    <string name="pet_age_under_one_year_short">&lt; 1 yr</string>
+    <plurals name="pet_age_years_short">
+        <item quantity="one">%d yr</item>
+        <item quantity="other">%d yrs</item>
+    </plurals>
+    <plurals name="home_alert_sightings">
+        <item quantity="one">%d sighting</item>
+        <item quantity="other">%d sightings</item>
+    </plurals>
+    <!-- Shown when an alert has at least as many sightings as can be read at once -->
+    <string name="home_alert_sightings_at_least">%d+ sightings</string>
     <string name="notification_channel_sightings">Sightings</string>
     <string name="notification_channel_nearby_alerts">Nearby alerts</string>
     <string name="notification_sighting_title">Someone saw %1$s</string>

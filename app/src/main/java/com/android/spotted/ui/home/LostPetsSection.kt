@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import android.content.res.Resources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.R
-import com.android.spotted.model.Pet.Sex
+import com.android.spotted.model.Pet.ageInYears
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.ui.addpets.labelRes
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
-import java.time.Instant
-import java.time.ZoneOffset
 
 /** "12 min ago", "2 h ago", "yesterday", "3 days ago". A time in the future counts as now. */
 internal fun timeAgo(pastMillis: Long, nowMillis: Long): String {
@@ -46,34 +48,30 @@ internal fun timeAgo(pastMillis: Long, nowMillis: Long): String {
 
 /**
  * "Cat · 3 yrs · Male" under a lost pet's name: its species, then its age and its sex when known.
- * The age is counted in years from its birth year, in UTC; a pet born this year is "< 1 yr".
+ * The age is the shared [ageInYears], so it matches Pet profile and Alert detail.
  */
-internal fun petSummary(alert: Alert, nowMillis: Long): String {
-  val species = alert.petSpecies.name.lowercase().replaceFirstChar { it.uppercase() }
+internal fun petSummary(alert: Alert, nowMillis: Long, resources: Resources): String {
+  val species = resources.getString(alert.petSpecies.labelRes())
   val age =
-      alert.petBirthYear?.let { birthYear ->
-        val years = Instant.ofEpochMilli(nowMillis).atZone(ZoneOffset.UTC).year - birthYear
-        when {
-          years < 1 -> "< 1 yr"
-          years == 1 -> "1 yr"
-          else -> "$years yrs"
-        }
+      ageInYears(alert.petBirthYear, nowMillis)?.let { years ->
+        if (years == 0) resources.getString(R.string.pet_age_under_one_year_short)
+        else resources.getQuantityString(R.plurals.pet_age_years_short, years, years)
       }
-  val sex =
-      when (alert.petSex) {
-        Sex.MALE -> "Male"
-        Sex.FEMALE -> "Female"
-        Sex.UNKNOWN -> null
-      }
+  val sex = alert.petSex.labelRes()?.let(resources::getString)
   return listOfNotNull(species, age, sex).joinToString(" · ")
 }
 
 /**
  * "600 m away · 3 sightings" on an alert card: the distance and the count when known, or null when
- * neither is.
+ * neither is. No more than [SightingRepository.MAX_RESULTS] sightings can be read, so a count at
+ * that cap shows as "100+ sightings".
  */
-internal fun whereText(distanceText: String?, sightingCount: Int?): String? {
-  val sightings = sightingCount?.let { if (it == 1) "1 sighting" else "$it sightings" }
+internal fun whereText(distanceText: String?, sightingCount: Int?, resources: Resources): String? {
+  val sightings = sightingCount?.let {
+    if (it >= SightingRepository.MAX_RESULTS)
+        resources.getString(R.string.home_alert_sightings_at_least, SightingRepository.MAX_RESULTS)
+    else resources.getQuantityString(R.plurals.home_alert_sightings, it, it)
+  }
   return listOfNotNull(distanceText, sightings).joinToString(" · ").ifEmpty { null }
 }
 

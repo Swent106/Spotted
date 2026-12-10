@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,6 +93,7 @@ import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
+import java.text.BreakIterator
 
 /** Test tags of the Home screen (`<feature>_<element>`). */
 object HomeScreenTestTags {
@@ -401,79 +404,110 @@ private fun HomeHeader(
     modifier: Modifier = Modifier,
 ) {
   val headerColor = SpottedTheme.colors.blueTint
-  Column(
-      modifier
-          .fillMaxWidth()
-          // Drawn before the clip, so the drips hang below the header
-          .drawBehind { drawDrips(headerColor) }
-          .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-          .background(headerColor)
-          .padding(start = LIST_SIDE_PADDING, end = LIST_SIDE_PADDING, top = 12.dp, bottom = 20.dp)
-  ) {
-    Header(
-        state.userName,
-        state.userPhotoUrl,
-        state.pendingSightings,
-        onScanTagClick,
-        onSettingsClick,
-        onNotificationsClick,
-    )
-    state.errorMessage?.let { message ->
-      Spacer(Modifier.height(8.dp))
-      Text(
-          message,
-          style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
-          modifier = Modifier.testTag(HomeScreenTestTags.ERROR_MESSAGE),
+  Column(modifier.fillMaxWidth()) {
+    HeaderBlock(headerColor) {
+      Header(
+          state.userName,
+          state.userPhotoUrl,
+          state.pendingSightings,
+          onScanTagClick,
+          onSettingsClick,
+          onNotificationsClick,
       )
+      state.errorMessage?.let { message ->
+        Spacer(Modifier.height(8.dp))
+        Text(
+            message,
+            style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
+            modifier = Modifier.testTag(HomeScreenTestTags.ERROR_MESSAGE),
+        )
+      }
+      PetsSection(state, onRetryClick, onAddPetClick, onPetClick, onMissingPetClick)
+      Spacer(Modifier.height(16.dp))
+      ReportMissingButton(onReportMissingClick)
     }
-    PetsSection(state, onRetryClick, onAddPetClick, onPetClick, onMissingPetClick)
-    Spacer(Modifier.height(16.dp))
-    ReportMissingButton(onReportMissingClick)
+    // The drips hang in their own space under the block, inside the header item: they scroll
+    // with it and never cover what comes next
+    Canvas(Modifier.fillMaxWidth().height(Drips.SPACE)) { drawDrips(headerColor) }
   }
 }
 
+/** The light blue block with rounded bottom corners that holds the header's [content]. */
+@Composable
+private fun HeaderBlock(color: Color, content: @Composable ColumnScope.() -> Unit) {
+  Column(
+      Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+          .background(color)
+          .padding(start = LIST_SIDE_PADDING, end = LIST_SIDE_PADDING, top = 12.dp, bottom = 20.dp),
+      content = content,
+  )
+}
+
+/** Shape of the two drips under the header, measured on the Figma. */
+private object Drips {
+  /** Height kept under the header for the drips: the long one and its drop end above it. */
+  val SPACE = 60.dp
+
+  /** The short drip, a rounded tail: its centre, as a fraction of the width, and its size. */
+  const val SHORT_X_FRACTION = 0.38f
+  val SHORT_WIDTH = 26.dp
+  val SHORT_LENGTH = 14.dp
+  /** How far from the centre the tail's curves bend, so its tip is round. */
+  val SHORT_TIP_BEND = 6.dp
+
+  /** The long drip, a rounded bar that starts inside the header, then a drop under it. */
+  const val LONG_X_FRACTION = 0.845f
+  val LONG_WIDTH = 16.dp
+  val LONG_OVERLAP = 16.dp
+  val LONG_LENGTH = 56.dp
+  val DROP_OFFSET = 54.dp
+  val DROP_RADIUS = 5.dp
+
+  /** Starts the drips one pixel inside the header, so no seam shows between the two. */
+  const val SEAM_PX = 1f
+}
+
 /**
- * The two decorative drips under the header, from the Figma: a short one at a third of the width,
- * and a long one near the right edge with a drop under it.
+ * The two decorative drips under the header, from the Figma, drawn from the top of their own space:
+ * a short one at about 38 % of the width, and a long one near the right edge with a drop under it.
  */
 private fun DrawScope.drawDrips(color: Color) {
-  val bottom = size.height
   // Short drip: a rounded tail
-  val shortX = size.width * 0.38f
-  val shortWidth = 26.dp.toPx()
+  val shortX = size.width * Drips.SHORT_X_FRACTION
+  val shortWidth = Drips.SHORT_WIDTH.toPx()
+  val tipY = Drips.SHORT_LENGTH.toPx()
+  val bend = Drips.SHORT_TIP_BEND.toPx()
   drawPath(
       Path().apply {
-        moveTo(shortX - shortWidth / 2, bottom - 1f)
+        moveTo(shortX - shortWidth / 2, -Drips.SEAM_PX)
+        cubicTo(shortX - shortWidth / 4, 0f, shortX - bend, tipY, shortX, tipY)
         cubicTo(
-            shortX - shortWidth / 4,
-            bottom,
-            shortX - 6.dp.toPx(),
-            bottom + 14.dp.toPx(),
-            shortX,
-            bottom + 14.dp.toPx(),
-        )
-        cubicTo(
-            shortX + 6.dp.toPx(),
-            bottom + 14.dp.toPx(),
+            shortX + bend,
+            tipY,
             shortX + shortWidth / 4,
-            bottom,
+            0f,
             shortX + shortWidth / 2,
-            bottom - 1f,
+            -Drips.SEAM_PX,
         )
         close()
       },
       color,
   )
   // Long drip and its drop
-  val longX = size.width * 0.845f
-  val longWidth = 16.dp.toPx()
+  val longX = size.width * Drips.LONG_X_FRACTION
+  val longWidth = Drips.LONG_WIDTH.toPx()
   drawRoundRect(
       color,
-      topLeft = Offset(longX - longWidth / 2, bottom - 16.dp.toPx()),
-      size = Size(longWidth, 56.dp.toPx()),
+      topLeft = Offset(longX - longWidth / 2, -Drips.LONG_OVERLAP.toPx()),
+      size = Size(longWidth, Drips.LONG_LENGTH.toPx()),
       cornerRadius = CornerRadius(longWidth / 2),
   )
-  drawCircle(color, radius = 5.dp.toPx(), center = Offset(longX, bottom + 54.dp.toPx()))
+  drawCircle(
+      color,
+      radius = Drips.DROP_RADIUS.toPx(),
+      center = Offset(longX, Drips.DROP_OFFSET.toPx()),
+  )
 }
 
 /** "Report my pet missing": the only filled red button of Home, its most important action. */
@@ -512,6 +546,17 @@ private fun ReportMissingButton(onClick: () -> Unit) {
 internal fun firstName(userName: String): String = userName.trim().split(Regex("\\s+")).first()
 
 /**
+ * The first character of [name] as the user sees it, in upper case: a whole emoji or accented
+ * letter, never half of one. Empty for an empty name.
+ */
+internal fun avatarInitial(name: String): String {
+  if (name.isEmpty()) return ""
+  val iterator = BreakIterator.getCharacterInstance()
+  iterator.setText(name)
+  return name.substring(0, iterator.next()).uppercase()
+}
+
+/**
  * "Hey Rayen" (just "Hey" while there is no name), then the scan a tag, settings and notifications
  * buttons.
  */
@@ -534,7 +579,7 @@ private fun Header(
           modifier = avatarModifier.background(SpottedTheme.colors.blue),
       ) {
         Text(
-            firstName.take(1).uppercase(),
+            avatarInitial(firstName),
             style = jakarta(18, 22f, FontWeight.Bold, SpottedTheme.colors.onAccent),
         )
       }
@@ -614,6 +659,8 @@ private fun HeaderButton(
       }
     }
     if (badgeCount > 0) {
+      // Fully rounded: the corners are half its height
+      val badgeShape = RoundedCornerShape(BADGE_SIZE / 2)
       Text(
           if (badgeCount > 9) "9+" else "$badgeCount",
           style = jakarta(10, 12f, FontWeight.Bold, SpottedTheme.colors.onAccent),
@@ -622,10 +669,10 @@ private fun HeaderButton(
               // An 18 dp pill with a white ring, overlapping the top right of the circle (Figma)
               Modifier.align(Alignment.TopEnd)
                   .padding(end = 2.dp)
-                  .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
-                  .clip(RoundedCornerShape(9.dp))
+                  .defaultMinSize(minWidth = BADGE_SIZE, minHeight = BADGE_SIZE)
+                  .clip(badgeShape)
                   .background(SpottedTheme.colors.lostRed)
-                  .border(2.dp, SpottedTheme.colors.surface, RoundedCornerShape(9.dp))
+                  .border(2.dp, SpottedTheme.colors.surface, badgeShape)
                   .padding(horizontal = 5.dp, vertical = 3.dp)
                   .testTag(HomeScreenTestTags.NOTIFICATIONS_BADGE),
       )
@@ -774,7 +821,9 @@ private fun PetBubble(
     ) {
       PetPhoto(
           photoUrl,
-          Modifier.size(66.dp).clip(CircleShape).background(colors.avatarBackground),
+          Modifier.size(PET_BUBBLE_SIZE - PET_BUBBLE_RING * 2)
+              .clip(CircleShape)
+              .background(colors.avatarBackground),
           kind = species.avatarKind(),
       )
     }
@@ -790,13 +839,17 @@ private fun PetBubble(
     Spacer(Modifier.height(3.dp))
     if (alert != null) {
       StatusPill(
-          "Missing",
+          stringResource(R.string.home_pet_missing),
           colors.missingChipBackground,
           colors.missingChipText,
           Modifier.testTag(HomeScreenTestTags.missingBadge(petId)),
       )
     } else {
-      StatusPill("Safe", colors.safeChipBackground, colors.safeChipText)
+      StatusPill(
+          stringResource(R.string.home_pet_safe),
+          colors.safeChipBackground,
+          colors.safeChipText,
+      )
     }
   }
 }
@@ -866,12 +919,21 @@ private fun AddPetBubble(onClick: () -> Unit) {
       )
     }
     Spacer(Modifier.height(6.dp))
-    Text("Add", style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.ink))
+    Text(
+        stringResource(R.string.home_pet_add),
+        style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.ink),
+    )
   }
 }
 
 /** Size of a pet's round photo, with its white ring, in "Your pets". */
 private val PET_BUBBLE_SIZE = 72.dp
+
+/** Width of the white ring around a pet's photo, inside [PET_BUBBLE_SIZE]. */
+private val PET_BUBBLE_RING = 3.dp
+
+/** Height of the notification badge, and its minimum width. */
+private val BADGE_SIZE = 18.dp
 
 /** Shadow of the pets' photos: the Figma's rgba(20, 22, 26, 0.12). */
 private val BUBBLE_SHADOW = Color(0x1F14161A)

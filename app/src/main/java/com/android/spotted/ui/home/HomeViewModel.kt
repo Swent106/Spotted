@@ -34,7 +34,7 @@ import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sighting.PendingSighting
 import com.android.spotted.model.sighting.PendingSightingRepository
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
 import java.util.Locale
@@ -167,10 +167,12 @@ class HomeViewModel(
         val radius = profile?.alertRadiusKm?.toDouble() ?: radiusKm
         val home = homePositionOf(profile)
         val distanceOrigin = locationRepository?.getCurrentLocation()?.getOrNull() ?: home
-        val alerts = loadLostPetsNearby(uid, home ?: searchCenter, radius, distanceOrigin)
-        if (alerts != null) {
-          loadDistances(uid, alerts, distanceOrigin)
-          loadSightingCounts(uid)
+        val nearby = loadLostPetsNearby(uid, home ?: searchCenter, radius, distanceOrigin)
+        if (nearby != null) {
+          loadDistances(uid, nearby.alerts, distanceOrigin)
+          // Counted for the cards just loaded: when the carousel fails, the old cards keep their
+          // old counts
+          nearby.carousel?.let { loadSightingCounts(uid, it) }
         }
       }
     }
@@ -213,18 +215,18 @@ class HomeViewModel(
   }
 
   /**
-   * Counts the sightings of each alert card, in parallel. Sightings the owner dismissed or that
-   * votes marked false don't count. An alert whose count fails shows none.
+   * Counts the sightings of each card of [carousel], in parallel. Only public sightings count (see
+   * [isPublic]), and at most [SightingRepository.MAX_RESULTS] of them can be read, so the card says
+   * "100+" at that cap. An alert whose count fails shows none; the others keep theirs.
    */
-  private suspend fun loadSightingCounts(uid: String) {
+  private suspend fun loadSightingCounts(uid: String, carousel: List<Alert>) {
     val repository = sightingRepository ?: return
-    val alerts = _uiState.value.carouselAlerts.items
     val counts = coroutineScope {
-      alerts
+      carousel
           .map { alert ->
             async {
               repository.getSightingsForAlert(alert.id).getOrNull()?.let { sightings ->
-                alert.id to sightings.count { it.status in COUNTED_STATUSES }
+                alert.id to sightings.count { it.status.isPublic() }
               }
             }
           }
@@ -240,13 +242,19 @@ class HomeViewModel(
     updateFor(uid) { it.copy(pets = it.pets.after(result, PETS_LOAD_FAILED)) }
   }
 
-  /** Loads "Lost near you" and returns the alerts, or null if they can't be loaded. */
+  /**
+   * The alerts of "Lost near you" ([alerts]) and the cards of its carousel ([carousel]), null when
+   * the carousel failed and kept its old cards.
+   */
+  private data class NearbyAlerts(val alerts: List<Alert>, val carousel: List<Alert>?)
+
+  /** Loads "Lost near you" and returns its alerts, or null if they can't be loaded. */
   private suspend fun loadLostPetsNearby(
       uid: String,
       center: Location,
       radiusKm: Double,
       distanceOrigin: Location?,
-  ): List<Alert>? {
+  ): NearbyAlerts? {
     // The user's own lost pets are not "near you" for them: they are loaded apart, for the map.
     // Sorted here, not in the screen, so the newest alert is featured whatever the repository
     // returns
@@ -300,7 +308,7 @@ class HomeViewModel(
           isOffline = usingCache,
       )
     }
-    return displayedResult.getOrNull()
+    return displayedResult.getOrNull()?.let { NearbyAlerts(it, carouselResult.getOrNull()) }
   }
 
   private fun sortNearbyAlerts(alerts: List<Alert>, uid: String): List<Alert> =
@@ -443,9 +451,6 @@ class HomeViewModel(
     const val WAITING_DELETE_FAILED = "Couldn't delete this sighting. Please try again."
     private const val OFFLINE_ALERTS_LIMIT = 5
     private const val CAROUSEL_ALERTS_LIMIT = 10
-
-    /** Sightings counted on an alert card: not those dismissed by the owner or voted false. */
-    private val COUNTED_STATUSES = setOf(SightingStatus.PENDING, SightingStatus.CONFIRMED)
 
     /** Geneva city centre: used when the home area can't be found. */
     val DEFAULT_SEARCH_CENTER = Location(latitude = 46.2044, longitude = 6.1432)
