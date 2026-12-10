@@ -3,6 +3,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -728,6 +729,41 @@ class MyAlertViewModelTest {
         assertFalse(viewModel.uiState.value.canMarkFound)
       }
 
+  @Test
+  fun reloadAfterFound_closedAlert_showsFoundNextSteps() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        alertRepository.publishAlert(alert)
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+        // The found form closed it
+        alertRepository.closeAlert(alert.id, FoundDetails()).getOrThrow()
+
+        viewModel.reloadAfterFound()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isClosed)
+        assertTrue(viewModel.uiState.value.showFoundNextSteps)
+        assertEquals(AlertStatus.CLOSED, viewModel.uiState.value.alert?.status)
+      }
+
+  @Test
+  fun reloadAfterFound_openAlert_doesNotShowFoundNextSteps() =
+      runTest(testDispatcher) {
+        signIn()
+        val alert = alert()
+        alertRepository.publishAlert(alert)
+        val viewModel = viewModel(alert.id)
+        advanceUntilIdle()
+
+        viewModel.reloadAfterFound()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.showFoundNextSteps)
+      }
+
   /** Delegates to [delegate], but [closeAlert] waits for [gate], so a close stays in flight. */
   private class GatedCloseRepository(private val delegate: AlertRepository) :
       AlertRepository by delegate {
@@ -875,7 +911,7 @@ class MyAlertViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.canConfirmOrRestore)
-        assertEquals(MyAlertUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+        assertEquals(R.string.my_alert_offline, viewModel.uiState.value.offlineReason)
 
         viewModel.confirm(pending.id)
         viewModel.restore(hidden.id)
@@ -937,11 +973,11 @@ class MyAlertViewModelTest {
     assertNull(MyAlertUiState(isOffline = true, sightings = listOf(dismissed)).offlineReason)
     assertNull(MyAlertUiState(isOffline = false, sightings = listOf(pending)).offlineReason)
     assertEquals(
-        MyAlertUiState.OFFLINE_REASON,
+        R.string.my_alert_offline,
         MyAlertUiState(isOffline = true, sightings = listOf(pending)).offlineReason,
     )
     assertEquals(
-        MyAlertUiState.OFFLINE_REASON,
+        R.string.my_alert_offline,
         MyAlertUiState(
                 isOffline = true,
                 sightings = listOf(sighting(status = SightingStatus.VOTED_FALSE)),

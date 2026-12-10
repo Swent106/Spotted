@@ -3,11 +3,14 @@ package com.android.spotted.data.trust
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.trust.SightingNotFoundException
 import com.android.spotted.model.trust.SightingNotHiddenException
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.model.trust.Verdict
+import com.android.spotted.utils.assertReported
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,6 +38,7 @@ class TrustRepositoryFirestoreTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: TrustRepositoryFirestore
+  private val rejections = FakeWriteRejectionReporter()
   // The app's path for dismissing (and re-confirming) a sighting: a status-only write
   private lateinit var sightingRepository: SightingRepositoryFirestore
   private val seededUids = mutableListOf<String>()
@@ -46,7 +50,7 @@ class TrustRepositoryFirestoreTest {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
       repository = TrustRepositoryFirestore(firestore)
-      sightingRepository = SightingRepositoryFirestore(firestore)
+      sightingRepository = SightingRepositoryFirestore(firestore, rejections)
       Tasks.await(auth.signInAnonymously())
     }
   }
@@ -404,9 +408,11 @@ class TrustRepositoryFirestoreTest {
     val sightingId = seedHiddenSighting(helperId, seedAlert(ownerId = currentUid()))
 
     // Leaving VOTED_FALSE without restoring would keep the reporter's penalty
+    // It doesn't wait for the server (#621): the refusal comes later, to the reporter
     val result = sightingRepository.setSightingStatus(sightingId, SightingStatus.PENDING)
 
-    assertTrue(result.isFailure)
+    assertTrue(result.isSuccess)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertEquals("VOTED_FALSE", sightingField(sightingId, "status"))
     assertNull(sightingField(sightingId, "penaltyCancelled"))
   }

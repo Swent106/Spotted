@@ -112,7 +112,7 @@ class AlertDetailSightingsTest {
 
     node(AlertDetailTestTags.OFFLINE_REASON)
         .assertIsDisplayed()
-        .assertTextEquals(VoteUiState.OFFLINE_REASON)
+        .assertTextEquals("Needs a connection: votes are counted on the server")
     // Shown once for the list, not under every sighting
     composeTestRule
         .onAllNodesWithTag(AlertDetailTestTags.OFFLINE_REASON, useUnmergedTree = true)

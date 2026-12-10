@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.vote
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
@@ -184,7 +185,7 @@ class VoteViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.canVote)
         assertTrue(state.isBlockedOffline)
-        assertEquals(VoteUiState.OFFLINE_REASON, state.offlineReason)
+        assertEquals(R.string.vote_offline, state.offlineReason)
         assertNull(state.errorMessage)
         assertNull(state.notEligibleReason)
 
@@ -291,6 +292,43 @@ class VoteViewModelTest {
         advanceUntilIdle()
         assertEquals(VoteViewModel.NOT_TRUSTED, lowTrust.uiState.value.notEligibleReason)
         assertFalse(lowTrust.uiState.value.isBlockedOffline)
+      }
+
+  @Test
+  fun goingOffline_afterLoad_keepsTheLastKnownEligibility() =
+      runTest(dispatcher) {
+        signIn()
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = eligibleViewModel(TrustScore(score = 0.39, judged = 3), network = network)
+        advanceUntilIdle()
+
+        network.online = false
+        advanceUntilIdle()
+
+        // Not trusted enough: the offline button and reason are not for this user
+        assertEquals(VoteViewModel.NOT_TRUSTED, viewModel.uiState.value.notEligibleReason)
+        assertFalse(viewModel.uiState.value.isBlockedOffline)
+      }
+
+  @Test
+  fun openedOffline_unknownTrust_isBlockedOffline_thenNotEligibleBackOnline() =
+      runTest(dispatcher) {
+        signIn()
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = eligibleViewModel(TrustScore(score = 0.39, judged = 3), network = network)
+        // Offline, the trust score can't be read: eligibility is unknown
+        trustRepository.failure = IOException("offline")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.notEligibleReason)
+        assertTrue(viewModel.uiState.value.isBlockedOffline)
+
+        trustRepository.failure = null
+        network.online = true
+        advanceUntilIdle()
+
+        assertEquals(VoteViewModel.NOT_TRUSTED, viewModel.uiState.value.notEligibleReason)
+        assertFalse(viewModel.uiState.value.isBlockedOffline)
+        assertFalse(viewModel.uiState.value.canVote)
       }
 
   private suspend fun signIn() {

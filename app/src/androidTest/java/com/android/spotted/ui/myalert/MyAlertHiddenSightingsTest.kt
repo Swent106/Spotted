@@ -84,13 +84,14 @@ class MyAlertHiddenSightingsTest {
     node(MyAlertScreenTestTags.OFFLINE_REASON)
         .performScrollTo()
         .assertIsDisplayed()
-        .assertTextEquals(MyAlertUiState.OFFLINE_REASON)
+        .assertTextEquals("Needs a connection: confirming a sighting updates the trust score")
     node(MyAlertScreenTestTags.confirm(PENDING.id)).performScrollTo().assertIsNotEnabled()
     node(MyAlertScreenTestTags.restore(HIDDEN.id)).performScrollTo().assertIsNotEnabled()
     node(MyAlertScreenTestTags.restore(HIDDEN.id)).performClick()
     assertNull(restored)
-    // The count is read on the server: unknown offline
-    composeTestRule.onNodeWithText("Flagged as false by — people").assertExists()
+    // The count is read on the server: unknown offline, so no count is shown
+    composeTestRule.onNodeWithText("Flagged as false").assertExists()
+    composeTestRule.onNodeWithText("Flagged as false by", substring = true).assertDoesNotExist()
     // Dismissing is sent later: it stays enabled
     node(MyAlertScreenTestTags.dismiss(PENDING.id))
         .performScrollTo()

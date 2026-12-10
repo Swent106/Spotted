@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.thanks
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -423,7 +424,7 @@ class ThanksViewModelTest {
         viewModel.toggle("alice")
         assertTrue(viewModel.uiState.value.helpers.single().selected)
         assertFalse(viewModel.uiState.value.canSubmit)
-        assertEquals(ThanksUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+        assertEquals(R.string.thanks_offline, viewModel.uiState.value.offlineReason)
 
         viewModel.submit()
         advanceUntilIdle()
@@ -470,7 +471,7 @@ class ThanksViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.canSubmit)
-        assertEquals(ThanksUiState.OFFLINE_REASON, viewModel.uiState.value.offlineReason)
+        assertEquals(R.string.thanks_offline, viewModel.uiState.value.offlineReason)
       }
 
   private suspend fun signIn() {

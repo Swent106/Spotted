@@ -2,6 +2,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
@@ -62,14 +64,15 @@ data class MyAlertUiState(
     get() = !isOffline
 
   /** Why "It's my pet" and "Restore" are disabled; null online or when neither is shown. */
-  val offlineReason: String?
+  @get:StringRes
+  val offlineReason: Int?
     get() =
         if (
             isOffline &&
                 (hiddenSightings.isNotEmpty() ||
                     sightings.any { it.status == SightingStatus.PENDING })
         )
-            OFFLINE_REASON
+            R.string.my_alert_offline
         else null
 
   /** Hidden sightings that the owner can restore. */
@@ -101,8 +104,7 @@ data class MyAlertUiState(
   val mapSightings: List<Sighting>
     get() = sightings.filter { it.status !in HIDDEN_FROM_MAP }
 
-  companion object {
-    const val OFFLINE_REASON = "Needs a connection: confirming a sighting updates the trust score."
-    private val HIDDEN_FROM_MAP = setOf(SightingStatus.DISMISSED, SightingStatus.VOTED_FALSE)
+  private companion object {
+    val HIDDEN_FROM_MAP = setOf(SightingStatus.DISMISSED, SightingStatus.VOTED_FALSE)
   }
 }

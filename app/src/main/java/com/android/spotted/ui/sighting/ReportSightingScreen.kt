@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,9 +53,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.sighting.AnimalActivity
+import com.android.spotted.model.sighting.AnimalCondition
+import com.android.spotted.model.sighting.AnimalReaction
+import com.android.spotted.model.sighting.CollarStatus
+import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.rememberDeviceHasCamera
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
@@ -68,9 +74,13 @@ object ReportSightingScreenTestTags {
   const val SCREEN = "sightingScreen"
   const val BACK_BUTTON = "sightingBackButton"
   const val PHOTO_AREA = "sightingPhotoArea"
+  /** Opens the gallery. */
   const val PHOTO_BUTTON = "sightingPhotoButton"
+  const val TAKE_PHOTO_BUTTON = "sighting_takePhotoButton"
+  const val CAMERA_UNAVAILABLE = "sighting_cameraUnavailable"
   const val LOCATION_CARD = "sightingLocationCard"
   const val PET_OPTION_PREFIX = "sightingPetOption_"
+  const val PRESELECTED_ALERT = "sightingPreselectedAlert"
   const val NO_MATCH_OPTION = "sightingNoMatchOption"
   const val NO_NEARBY_MATCHES = "sightingNoNearbyMatches"
   const val SUBMIT_BUTTON = "sightingSubmitButton"
@@ -89,24 +99,31 @@ fun ReportSightingContent(
     state: ReportSightingUiState,
     onPhotoSelected: (Uri?) -> Unit = {},
     onLocationClick: () -> Unit = {},
+    onLocationSelected: (com.android.spotted.model.Location) -> Unit = {},
     onAlertSelected: (String) -> Unit = {},
     onNoMatchSelected: () -> Unit = {},
     onDirectionSelected: (Double?) -> Unit = {},
     onSubmitClick: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onSavedOfflineDone: () -> Unit = {},
+    onCameraUnavailable: () -> Unit = {},
+    canTakePhoto: Boolean = rememberDeviceHasCamera(),
+    onActivityToggled: (AnimalActivity) -> Unit = {},
+    onConditionToggled: (AnimalCondition) -> Unit = {},
+    onReactionToggled: (AnimalReaction) -> Unit = {},
+    onPlaceTypeSelected: (PlaceType) -> Unit = {},
+    onCollarSelected: (CollarStatus) -> Unit = {},
 ) {
   val photoPickerActions =
-      rememberPhotoPickerActions(onPhotoSelected = onPhotoSelected, onCameraUnavailable = {})
+      rememberPhotoPickerActions(
+          onPhotoSelected = onPhotoSelected,
+          onCameraUnavailable = onCameraUnavailable,
+      )
 
   Column(
       modifier =
           Modifier.fillMaxSize()
               .background(SpottedTheme.colors.screenBackground)
-              .paint(
-                  painterResource(R.drawable.background_textures),
-                  contentScale = ContentScale.Crop,
-              )
               .verticalScroll(rememberScrollState())
               .testTag(ReportSightingScreenTestTags.SCREEN)
   ) {
@@ -127,15 +144,25 @@ fun ReportSightingContent(
             modifier = Modifier.fillMaxSize(),
         )
       } else {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-          Text(
-              "[ PHOTO OF THE ANIMAL ]",
-              style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
-          )
-        }
+        Text(
+            "[ PHOTO OF THE ANIMAL ]",
+            style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
+        )
+      }
+
+      // Under the camera button, with or without a photo: a failed retake must be seen too. The
+      // bottom of the area is left to the species tag and the photo warnings.
+      if (state.cameraUnavailable) {
+        Text(
+            stringResource(R.string.photo_camera_unavailable),
+            style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft, TextAlign.Center),
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .padding(start = 16.dp, top = 72.dp, end = 16.dp)
+                    .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag(ReportSightingScreenTestTags.CAMERA_UNAVAILABLE),
+        )
       }
 
       // Back to the previous screen, over the photo as in Alert detail
@@ -147,24 +174,25 @@ fun ReportSightingContent(
         )
       }
 
-      // Retake / Add Photo Button in top right
-      Button(
-          onClick = { photoPickerActions.pickFromGallery() },
-          colors =
-              ButtonDefaults.buttonColors(containerColor = SpottedIllustration.cameraBackground),
-          shape = RoundedCornerShape(20.dp),
-          modifier =
-              Modifier.align(Alignment.TopEnd)
-                  .padding(16.dp)
-                  .testTag(ReportSightingScreenTestTags.PHOTO_BUTTON),
-          enabled = !state.isSubmitting && !photoPickerActions.isPicking,
+      // Camera and gallery buttons in the top right
+      val canPick = !state.isSubmitting && !photoPickerActions.isPicking
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
       ) {
-        Text(
-            stringResource(
-                if (state.photoUri != null) R.string.sighting_photo_retake
-                else R.string.sighting_photo_add
-            ),
-            style = jakarta(13, 16f, 600, SpottedTheme.colors.onAccent),
+        if (canTakePhoto) {
+          PhotoAreaButton(
+              text = stringResource(R.string.photo_take),
+              onClick = photoPickerActions.takePhoto,
+              enabled = canPick,
+              testTag = ReportSightingScreenTestTags.TAKE_PHOTO_BUTTON,
+          )
+        }
+        PhotoAreaButton(
+            text = stringResource(R.string.sighting_photo_gallery),
+            onClick = photoPickerActions.pickFromGallery,
+            enabled = canPick,
+            testTag = ReportSightingScreenTestTags.PHOTO_BUTTON,
         )
       }
 
@@ -261,6 +289,61 @@ fun ReportSightingContent(
         }
       }
 
+      MapPicker(
+          location = state.location,
+          radiusKm = 0,
+          onLocationChange = onLocationSelected,
+          title = stringResource(R.string.sighting_map_title),
+          modifier = Modifier.fillMaxWidth().height(200.dp),
+          hint = "Tap the map to place or adjust the pin",
+          pinOnly = true,
+      )
+
+      if (state.isAlertPreselected) {
+        state.nearbyAlerts
+            .firstOrNull { it.alertId == state.selectedAlertId }
+            ?.let { alert ->
+              Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+                          .padding(16.dp)
+                          .testTag(ReportSightingScreenTestTags.PRESELECTED_ALERT),
+              ) {
+                Box(
+                    modifier =
+                        Modifier.size(44.dp)
+                            .clip(CircleShape)
+                            .background(SpottedTheme.colors.featuredPhotoBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                  if (alert.photoUrl != null) {
+                    AsyncImage(
+                        model = alert.photoUrl,
+                        contentDescription = alert.petName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                  } else {
+                    Text(
+                        alert.petName.take(1),
+                        style = jakarta(18, 22f, 700, SpottedTheme.colors.ink),
+                    )
+                  }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+                  Text(
+                      alert.description,
+                      style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+                  )
+                }
+              }
+            }
+      }
+
       if (!state.isAlertPreselected) {
         Text(
             "WHICH PET DID YOU SEE?",
@@ -268,7 +351,6 @@ fun ReportSightingContent(
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        // Nearby Alerts list
         if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty()) {
           Text(
               stringResource(R.string.sighting_no_missing_pet_matches_nearby),
@@ -380,6 +462,15 @@ fun ReportSightingContent(
           onDirectionSelected = onDirectionSelected,
       )
 
+      SightingDetailsSection(
+          state = state,
+          onActivityToggled = onActivityToggled,
+          onConditionToggled = onConditionToggled,
+          onReactionToggled = onReactionToggled,
+          onPlaceTypeSelected = onPlaceTypeSelected,
+          onCollarSelected = onCollarSelected,
+      )
+
       // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
       // app-wide banner says the phone is offline; this says what happens to the sighting
       if (state.isOffline) {
@@ -440,6 +531,20 @@ fun ReportSightingContent(
             ?.petName
             .takeIf { !state.isNoMatchingAlertSelected }
     SavedOfflineDialog(petName = petName, onDone = onSavedOfflineDone)
+  }
+}
+
+/** A camera or gallery button over the photo area. */
+@Composable
+private fun PhotoAreaButton(text: String, onClick: () -> Unit, enabled: Boolean, testTag: String) {
+  Button(
+      onClick = onClick,
+      colors = ButtonDefaults.buttonColors(containerColor = SpottedIllustration.cameraBackground),
+      shape = RoundedCornerShape(20.dp),
+      modifier = Modifier.testTag(testTag),
+      enabled = enabled,
+  ) {
+    Text(text, style = jakarta(13, 16f, 600, SpottedTheme.colors.onAccent))
   }
 }
 
@@ -642,6 +747,7 @@ fun ReportSightingScreen(
       onLocationClick = {
         permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
       },
+      onLocationSelected = viewModel::setLocation,
       onAlertSelected = viewModel::selectAlert,
       onNoMatchSelected = viewModel::selectNoMatchingAlert,
       onDirectionSelected = { degrees -> viewModel.setDirection(degrees?.roundToInt()) },
@@ -649,5 +755,11 @@ fun ReportSightingScreen(
       onBack = onBack,
       // The sighting is queued: the form is done, as after an online send
       onSavedOfflineDone = onSubmitted,
+      onCameraUnavailable = viewModel::onCameraUnavailable,
+      onActivityToggled = viewModel::toggleActivity,
+      onConditionToggled = viewModel::toggleCondition,
+      onReactionToggled = viewModel::toggleReaction,
+      onPlaceTypeSelected = viewModel::selectPlaceType,
+      onCollarSelected = viewModel::selectCollar,
   )
 }
