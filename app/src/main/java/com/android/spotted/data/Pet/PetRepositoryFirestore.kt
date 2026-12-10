@@ -115,6 +115,8 @@ class PetRepositoryFirestore(
     var species: String = Species.OTHER.name
     var breed: String = ""
     var photoUrls: List<String> = emptyList()
+    /** The one photo of pets saved before several photos (#563); read when [photoUrls] is empty. */
+    var photoUrl: String? = null
     var allergies: List<String> = emptyList()
     var behaviors: List<String> = emptyList()
     var note: String = ""
@@ -136,7 +138,7 @@ class PetRepositoryFirestore(
             name = name,
             species = Species.entries.firstOrNull { it.name == species } ?: Species.OTHER,
             breed = breed,
-            photoUrls = photoUrls,
+            photoUrls = photoUrls.ifEmpty { listOfNotNull(photoUrl) },
             allergies = allergies,
             behaviors =
                 behaviors.mapNotNullTo(mutableSetOf()) { name ->
