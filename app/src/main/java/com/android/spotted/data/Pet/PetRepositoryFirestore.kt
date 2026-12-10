@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.data.Pet
 
+import android.util.Log
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.Pet.Behavior
@@ -90,12 +91,16 @@ class PetRepositoryFirestore(
         val petDocument =
             snapshot.toObject(PetDocument::class.java)
                 ?: throw IllegalStateException("Pet document $id could not be decoded")
-        // The cover (the first photo) goes last: if another photo can't be deleted, the pet is kept
-        // and its card still shows the cover
-        petDocument.photoUrls.asReversed().forEach { url ->
-          photoRepository.deletePetPhoto(petDocument.ownerId, url).getOrThrow()
-        }
+        // The pet first: the rules refuse it while its alert is open (#624), and that alert shows
+        // the same photos, so they must still be there
         Tasks.await(petReference.delete())
+        // Then its photos. One that can't be deleted is only left unused in storage: the pet is
+        // gone either way, so it isn't a failure
+        petDocument.photoUrls.forEach { url ->
+          photoRepository.deletePetPhoto(petDocument.ownerId, url).onFailure {
+            Log.w(TAG, "Photo $url of deleted pet $id left in storage", it)
+          }
+        }
       }
       Unit
     }
@@ -179,6 +184,7 @@ class PetRepositoryFirestore(
 
   private companion object {
     const val PETS_COLLECTION = "pets"
+    const val TAG = "PetRepositoryFirestore"
   }
 }
 

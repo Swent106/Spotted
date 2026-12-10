@@ -15,6 +15,8 @@ data class MySightingRow(
     val isAlertOpen: Boolean,
     /** The photo the user took, if any. */
     val photoUrl: String? = null,
+    /** Seen after its alert was closed: sent offline, it arrived once the pet was home (#624). */
+    val seenAfterFound: Boolean = false,
 ) {
   /** What became of this sighting, as the list shows it (Figma 13f). */
   val outcome: SightingOutcome
@@ -27,6 +29,7 @@ data class MySightingRow(
           status == SightingStatus.CONFIRMED ->
               if (isAlertOpen) SightingOutcome.CONFIRMED else SightingOutcome.HOME
           isAlertOpen -> SightingOutcome.WAITING
+          seenAfterFound -> SightingOutcome.AFTER_FOUND
           else -> SightingOutcome.NOT_CHECKED
         }
 }
@@ -45,6 +48,8 @@ enum class SightingOutcome {
   HOME,
   /** The pet is home, but the owner never checked this sighting. */
   NOT_CHECKED,
+  /** Seen after the pet was found: the owner no longer needed it. */
+  AFTER_FOUND,
   /** The owner says it isn't their pet. */
   NOT_YOUR_PET,
   /** Hidden by other helpers' votes. */

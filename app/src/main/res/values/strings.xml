@@ -393,6 +393,7 @@
     <string name="my_sightings_confirmed">Owner confirmed it’s %1$s</string>
     <string name="my_sightings_home">Owner confirmed · %1$s is home</string>
     <string name="my_sightings_not_checked">Not checked · %1$s is home</string>
+    <string name="my_sightings_after_found">Seen after %1$s was found · thanks anyway</string>
     <string name="my_sightings_not_their_pet">Owner says it’s not %1$s</string>
     <string name="my_sightings_hidden">Hidden after other helpers’ votes</string>
 </resources>

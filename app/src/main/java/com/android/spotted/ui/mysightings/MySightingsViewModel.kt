@@ -155,6 +155,7 @@ class MySightingsViewModel(
           alertId = sighting.alertId,
           isAlertOpen = alert?.status == AlertStatus.OPEN,
           photoUrl = sighting.photoUrl,
+          seenAfterFound = alert?.closedAtMillis?.let { sighting.seenAtMillis > it } == true,
       )
     }
   }
