@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
+import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
 import com.android.spotted.data.vote.VoteRepositoryFirestore
@@ -19,6 +20,8 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.location.AddressRepository
+import com.android.spotted.model.network.NetworkMonitor
+import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
@@ -42,9 +45,12 @@ class MyAlertViewModel(
     private val addressRepository: AddressRepository? = null,
     /** Counts the votes on hidden sightings, for "Flagged as false by 4 people"; null: no count. */
     private val voteRepository: VoteRepository? = null,
+    /** Offline, confirm and restore are disabled with a reason; null: always taken as online. */
+    private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(MyAlertUiState())
+  private val _uiState =
+      MutableStateFlow(MyAlertUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<MyAlertUiState> = _uiState.asStateFlow()
   // Tracks the stream error so a successful snapshot clears only that error, not action errors.
   private var sightingsError: String? = null
@@ -54,6 +60,19 @@ class MyAlertViewModel(
 
   init {
     loadAlert()
+    networkMonitor.observeOnline(viewModelScope, ::onOnlineChanged)
+  }
+
+  /** Back online, the vote counts that couldn't be read offline are read again. */
+  private fun onOnlineChanged(online: Boolean) {
+    val wasOffline = _uiState.value.isOffline
+    _uiState.update { it.copy(isOffline = !online) }
+    if (online && wasOffline) {
+      val state = _uiState.value
+      loadHiddenVoteCounts(
+          state.hiddenSightings.map { it.id }.filter { it !in state.hiddenVoteCounts }
+      )
+    }
   }
 
   /**
@@ -237,12 +256,14 @@ class MyAlertViewModel(
    * counts for the trust score of its reporter (once, even if confirmed again later). If it is
    * newer than the alert's last seen time, the alert's last seen place moves to it.
    */
-  fun confirm(id: String) =
-      review(
-          update = { trustRepository.confirmSighting(id) },
-          failedMessage = CONFIRM_FAILED,
-          onUpdated = { moveLastSeenTo(id) },
-      )
+  fun confirm(id: String) {
+    if (!_uiState.value.canConfirmOrRestore) return
+    review(
+        update = { trustRepository.confirmSighting(id) },
+        failedMessage = CONFIRM_FAILED,
+        onUpdated = { moveLastSeenTo(id) },
+    )
+  }
 
   /**
    * Dismisses the sighting [id], removing it from the likely-area estimate. The trust score of its
@@ -258,11 +279,13 @@ class MyAlertViewModel(
    * Restores the sighting [id], hidden by votes, to the owner's review queue, and cancels the false
    * verdict its reporter took when it was hidden. Votes can never hide it again.
    */
-  fun restore(id: String) =
-      review(
-          update = { trustRepository.restoreSighting(id) },
-          failedMessage = RESTORE_FAILED,
-      )
+  fun restore(id: String) {
+    if (!_uiState.value.canConfirmOrRestore) return
+    review(
+        update = { trustRepository.restoreSighting(id) },
+        failedMessage = RESTORE_FAILED,
+    )
+  }
 
   /**
    * Runs the review [update] of a sighting, then [onUpdated] if it succeeded. If it failed, shows
@@ -384,6 +407,12 @@ class MyAlertViewModel(
                     AddressRepositoryGeocoder(it)
                   },
               voteRepository = VoteRepositoryFirestore(),
+              networkMonitor =
+                  NetworkMonitorAndroid(
+                      requireNotNull(
+                          this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                      )
+                  ),
           )
         }
       }

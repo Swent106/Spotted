@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +78,7 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.rememberMapView
@@ -113,6 +115,8 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
+  /** Why "It's my pet" and "Restore" are disabled while offline. */
+  const val OFFLINE_REASON = "myAlert_offlineReason"
   /** The full-screen "pet is home" celebration. */
   const val FOUND_SCREEN = "myAlertFoundScreen"
   const val FOUND_CONFETTI = "myAlertFoundConfetti"
@@ -311,6 +315,9 @@ fun MyAlertContent(
         // An error with a loaded alert comes from a failed action (confirm, dismiss, pet is home):
         // it is shown above the list, so the owner keeps what they were looking at and can retry
         state.errorMessage?.let { ErrorMessage(it) }
+        state.offlineReason?.let {
+          OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
+        }
 
         Text("LATEST SIGHTINGS", style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel))
         if (state.sightings.isEmpty()) {
@@ -326,6 +333,7 @@ fun MyAlertContent(
               sighting = sighting,
               title = state.sightingTitle(sighting),
               trustLevel = state.reporterTrustLevels[sighting.reporterId],
+              canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
               onDismiss = { onDismiss(sighting.id) },
           )
@@ -348,6 +356,7 @@ fun MyAlertContent(
                   title = state.sightingTitle(sighting),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
+                  canRestore = state.canConfirmOrRestore,
                   onRestore = { onRestore(sighting.id) },
               )
             }
@@ -442,6 +451,7 @@ private fun SightingRow(
     sighting: Sighting,
     title: String,
     trustLevel: TrustLevel?,
+    canConfirm: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -482,6 +492,7 @@ private fun SightingRow(
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = onConfirm,
+            enabled = canConfirm,
             colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
             modifier = Modifier.weight(1f).testTag(MyAlertScreenTestTags.confirm(sighting.id)),
         ) {
@@ -509,6 +520,7 @@ private fun HiddenSightingRow(
     title: String,
     trustLevel: TrustLevel?,
     voteCount: Int?,
+    canRestore: Boolean,
     onRestore: () -> Unit,
 ) {
   Row(
@@ -531,6 +543,7 @@ private fun HiddenSightingRow(
         trustLevel?.let { TrustBadge(it) }
         Text(
             "Flagged as false" +
+                // Unknown offline: the offline reason above says why the count is missing
                 (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
             style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
         )
@@ -539,11 +552,17 @@ private fun HiddenSightingRow(
     Spacer(Modifier.width(8.dp))
     Text(
         "Restore",
-        style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText),
+        style =
+            jakarta(
+                11,
+                14f,
+                700,
+                if (canRestore) SpottedTheme.colors.blueText else SpottedTheme.colors.textSecondary,
+            ),
         modifier =
             Modifier.clip(CircleShape)
                 .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
-                .clickable(onClick = onRestore)
+                .clickable(enabled = canRestore, onClick = onRestore)
                 .padding(horizontal = 12.dp, vertical = 5.dp)
                 .testTag(MyAlertScreenTestTags.restore(sighting.id)),
     )

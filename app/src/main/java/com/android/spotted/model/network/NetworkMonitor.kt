@@ -1,8 +1,10 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.model.network
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 
 /** Tells whether the phone can reach the internet right now. */
 interface NetworkMonitor {
@@ -19,4 +21,13 @@ interface NetworkMonitor {
    */
   val onlineChanges: Flow<Boolean>
     get() = flow { emit(isOnline()) }
+}
+
+/**
+ * Calls [onChange] with each value of [NetworkMonitor.onlineChanges], in [scope] (a ViewModel's
+ * `viewModelScope`). Without a monitor, nothing is observed: the phone is taken as online.
+ */
+fun NetworkMonitor?.observeOnline(scope: CoroutineScope, onChange: (Boolean) -> Unit) {
+  val monitor = this ?: return
+  scope.launch { monitor.onlineChanges.collect { onChange(it) } }
 }

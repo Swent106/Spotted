@@ -3,6 +3,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -12,6 +13,7 @@ import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import com.android.spotted.model.fakes.FakeVoteRepository
@@ -873,6 +875,7 @@ class MyAlertViewModelTest {
       alertId: String,
       addressRepository: FakeAddressRepository? = null,
       alertRepository: AlertRepository = this.alertRepository,
+      network: FakeNetworkMonitor? = null,
   ) =
       MyAlertViewModel(
           alertId = alertId,
@@ -883,7 +886,105 @@ class MyAlertViewModelTest {
           now = { NOW },
           addressRepository = addressRepository,
           voteRepository = voteRepository,
+          networkMonitor = network,
       )
+
+  /** Publishes the alert with one pending sighting and one hidden by the votes (3 votes). */
+  private suspend fun alertWithPendingAndHidden(): Triple<Alert, Sighting, Sighting> {
+    val alert = alert()
+    val pending = sighting(status = SightingStatus.PENDING)
+    val hidden = sighting(id = "sighting-2", status = SightingStatus.PENDING)
+    alertRepository.publishAlert(alert)
+    sightingRepository.reportSighting(pending)
+    sightingRepository.reportSighting(hidden)
+    trustRepository.hideByVotes(hidden.id)
+    listOf("voter-1", "voter-2", "voter-3").forEach { voteRepository.castVote(hidden.id, it) }
+    return Triple(alert, pending, hidden)
+  }
+
+  @Test
+  fun offline_confirmAndRestoreChangeNothing_butDismissStillWorks() =
+      runTest(testDispatcher) {
+        signIn()
+        val (alert, pending, hidden) = alertWithPendingAndHidden()
+        val viewModel = viewModel(alert.id, network = FakeNetworkMonitor(online = false))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.canConfirmOrRestore)
+        assertEquals(R.string.my_alert_offline, viewModel.uiState.value.offlineReason)
+
+        viewModel.confirm(pending.id)
+        viewModel.restore(hidden.id)
+        advanceUntilIdle()
+
+        assertEquals(
+            mapOf(pending.id to SightingStatus.PENDING, hidden.id to SightingStatus.VOTED_FALSE),
+            viewModel.uiState.value.sightings.associate { it.id to it.status },
+        )
+        assertNull(trustRepository.verdicts[pending.id])
+        assertNull(viewModel.uiState.value.errorMessage)
+
+        // Dismissing is a plain write, sent once the network is back: it stays possible
+        viewModel.dismiss(pending.id)
+        advanceUntilIdle()
+
+        assertEquals(
+            SightingStatus.DISMISSED,
+            viewModel.uiState.value.sightings.first { it.id == pending.id }.status,
+        )
+      }
+
+  @Test
+  fun backOnline_readsTheMissingVoteCountsAndConfirmWorks_withoutANewViewModel() =
+      runTest(testDispatcher) {
+        signIn()
+        val (alert, pending, hidden) = alertWithPendingAndHidden()
+        val network = FakeNetworkMonitor(online = false)
+        // Offline, votes are counted on the server: the read fails
+        voteRepository.failure = IllegalStateException("offline")
+        val viewModel = viewModel(alert.id, network = network)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hiddenVoteCounts.isEmpty())
+
+        voteRepository.failure = null
+        network.online = true
+        advanceUntilIdle()
+
+        assertEquals(mapOf(hidden.id to 3), viewModel.uiState.value.hiddenVoteCounts)
+        assertTrue(viewModel.uiState.value.canConfirmOrRestore)
+        assertNull(viewModel.uiState.value.offlineReason)
+
+        viewModel.confirm(pending.id)
+        advanceUntilIdle()
+
+        assertEquals(
+            SightingStatus.CONFIRMED,
+            viewModel.uiState.value.sightings.first { it.id == pending.id }.status,
+        )
+        assertEquals(Verdict.CONFIRMED, trustRepository.verdicts[pending.id])
+      }
+
+  @Test
+  fun offlineReason_onlyWhenSomethingNeedsTheConnection() {
+    val pending = sighting(status = SightingStatus.PENDING)
+    val dismissed = sighting(status = SightingStatus.DISMISSED)
+
+    assertNull(MyAlertUiState(isOffline = true).offlineReason)
+    assertNull(MyAlertUiState(isOffline = true, sightings = listOf(dismissed)).offlineReason)
+    assertNull(MyAlertUiState(isOffline = false, sightings = listOf(pending)).offlineReason)
+    assertEquals(
+        R.string.my_alert_offline,
+        MyAlertUiState(isOffline = true, sightings = listOf(pending)).offlineReason,
+    )
+    assertEquals(
+        R.string.my_alert_offline,
+        MyAlertUiState(
+                isOffline = true,
+                sightings = listOf(sighting(status = SightingStatus.VOTED_FALSE)),
+            )
+            .offlineReason,
+    )
+  }
 
   @Test
   fun confirm_dismiss_confirm_countsTheSightingOnceForTrust() =

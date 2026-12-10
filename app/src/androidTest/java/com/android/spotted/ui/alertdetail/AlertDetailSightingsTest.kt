@@ -1,8 +1,12 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -15,6 +19,7 @@ import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.vote.VoteUiState
 import com.android.spotted.ui.vote.VoteViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +100,45 @@ class AlertDetailSightingsTest {
 
     node(AlertDetailTestTags.sighting("s-1")).assertIsDisplayed()
     absent(AlertDetailTestTags.vote("s-1"))
+  }
+
+  @Test fun offline_voteIsDisabledWithOneReason_light() = offlineVoteIsDisabled(darkTheme = false)
+
+  @Test fun offline_voteIsDisabledWithOneReason_dark() = offlineVoteIsDisabled(darkTheme = true)
+
+  private fun offlineVoteIsDisabled(darkTheme: Boolean) {
+    val offline = VoteUiState(isLoading = false, isOffline = true)
+    setContent(mapOf("s-1" to offline, "s-2" to offline), darkTheme = darkTheme)
+
+    node(AlertDetailTestTags.OFFLINE_REASON)
+        .assertIsDisplayed()
+        .assertTextEquals("Needs a connection: votes are counted on the server")
+    // Shown once for the list, not under every sighting
+    composeTestRule
+        .onAllNodesWithTag(AlertDetailTestTags.OFFLINE_REASON, useUnmergedTree = true)
+        .assertCountEquals(1)
+    node(AlertDetailTestTags.vote("s-1")).assertIsDisplayed().assertIsNotEnabled().performClick()
+    node(AlertDetailTestTags.vote("s-2")).assertIsNotEnabled()
+    assertNull(voted)
+  }
+
+  @Test
+  fun offline_alreadyVotedOrNotEligible_showsNoOfflineReason() {
+    setContent(
+        mapOf(
+            "s-1" to VoteUiState(alreadyVoted = true, isLoading = false, isOffline = true),
+            "s-2" to
+                VoteUiState(
+                    isLoading = false,
+                    isOffline = true,
+                    notEligibleReason = VoteViewModel.OWN_SIGHTING,
+                ),
+        )
+    )
+
+    node(AlertDetailTestTags.flagged("s-1")).assertIsDisplayed()
+    absent(AlertDetailTestTags.vote("s-2"))
+    absent(AlertDetailTestTags.OFFLINE_REASON)
   }
 
   @Test
