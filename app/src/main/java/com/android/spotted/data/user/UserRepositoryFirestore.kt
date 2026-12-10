@@ -16,7 +16,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
-import com.google.firebase.firestore.Source
 import java.lang.reflect.Modifier
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
@@ -71,9 +70,10 @@ class UserRepositoryFirestore(
   /**
    * Saves the whole profile. `createdAt` is never changed: the vote rules read it to require an
    * account at least 7 days old, and the Firestore rules require it and never let it change.
-   * - A profile this phone already has in its cache is an edit, which may be made offline: it is
-   *   merged without `createdAt` (so the stored one is kept; an old profile without one gets the
-   *   server time) and returns at once (see [startWrite]); a refusal goes to [rejections].
+   * - A profile that already exists (on the server, or in this phone's cache when offline) is an
+   *   edit, which may be made offline: it is merged without `createdAt` (so the stored one is kept;
+   *   an old profile without one gets the server time) and returns at once (see [startWrite]); a
+   *   refusal goes to [rejections].
    * - Otherwise it is the first save, at sign-up, which is online: the server is read once, so
    *   `createdAt` is kept if the profile exists there (saved from another phone) or set to the
    *   server time. Then it waits for the server's answer (see [writeAndWaitBriefly]), so a refused
@@ -86,13 +86,13 @@ class UserRepositoryFirestore(
   override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
     val profile = users.document(user.uid)
     val document = UserProfileDocument.from(user)
-    val cached = cachedOrNull(profile)
+    val stored = storedOrNull(profile)
     val write =
-        if (cached != null) {
+        if (stored != null) {
           // Profiles saved before createdAt existed get it now: the null createdAt becomes the
           // server time (@ServerTimestamp), the only value the rules accept for them
           val fields =
-              if (cached.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
+              if (stored.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
               else EDITABLE_FIELDS + CREATED_AT_FIELD
           startWrite(rejections, profile) { it.set(document, SetOptions.mergeFields(fields)) }
         } else {
@@ -108,12 +108,18 @@ class UserRepositoryFirestore(
     write.getOrThrow()
   }
 
-  /** [profile] as the phone's cache holds it, or null. Reads only the cache, so it never waits. */
-  private suspend fun cachedOrNull(profile: DocumentReference): DocumentSnapshot? =
+  /**
+   * [profile] as the server holds it when online, else as the phone's cache holds it, or null.
+   * Reading the server when we can keeps an outdated cache from sending createdAt to a profile that
+   * already has one, which the rules refuse along with the whole edit. Offline the cache is all we
+   * have: an old profile edited offline on two phones can still see the second edit refused, until
+   * every profile has a createdAt.
+   */
+  private suspend fun storedOrNull(profile: DocumentReference): DocumentSnapshot? =
       withContext(Dispatchers.IO) {
         try {
-          Tasks.await(profile.get(Source.CACHE)).takeIf { it.exists() }
-        } catch (notInCache: ExecutionException) {
+          Tasks.await(profile.get()).takeIf { it.exists() }
+        } catch (notStored: ExecutionException) {
           null
         }
       }
