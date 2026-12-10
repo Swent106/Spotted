@@ -4,18 +4,17 @@ package com.android.spotted.data.photo
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.media.ExifInterface
 import android.net.Uri
-import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.decodePhoto
 import com.android.spotted.utils.isCached
 import com.android.spotted.utils.returnsWithoutWaitingForServer
+import com.android.spotted.utils.testJpeg
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -271,19 +270,7 @@ class PhotoRepositoryFirestoreTest {
       width: Int,
       height: Int,
       orientation: Int = ExifInterface.ORIENTATION_NORMAL,
-  ): String {
-    val file = localFile(".jpg")
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    bitmap.eraseColor(Color.rgb(200, 140, 90))
-    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-    if (orientation != ExifInterface.ORIENTATION_NORMAL) {
-      ExifInterface(file.absolutePath).apply {
-        setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
-        saveAttributes()
-      }
-    }
-    return Uri.fromFile(file).toString()
-  }
+  ): String = testJpeg(context, width, height, localFiles, orientation)
 
   private fun photoDocument(photoId: String) =
       firestore.collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION).document(photoId)
@@ -310,8 +297,5 @@ class PhotoRepositoryFirestoreTest {
             .exists()
       }
 
-  private fun decode(base64: String): Bitmap {
-    val bytes = Base64.decode(base64, Base64.NO_WRAP)
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-  }
+  private fun decode(base64: String): Bitmap = decodePhoto(base64)
 }
