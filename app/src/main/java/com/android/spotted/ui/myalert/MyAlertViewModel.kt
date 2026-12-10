@@ -220,13 +220,13 @@ class MyAlertViewModel(
   fun blockReporter(sightingId: String) {
     val (ownerId, reporterId) = ownerAndReporter(sightingId) ?: return
     val repository = blockRepository ?: return
-    _uiState.update { it.copy(errorMessage = null) }
+    _uiState.update { it.copy(moderationErrorMessage = null) }
     viewModelScope.launch {
       repository
           .block(ownerId, reporterId)
           .fold(
               onSuccess = { _uiState.update { it.copy(moderationMessage = BLOCKED) } },
-              onFailure = { _uiState.update { it.copy(errorMessage = BLOCK_FAILED) } },
+              onFailure = { _uiState.update { it.copy(moderationErrorMessage = BLOCK_FAILED) } },
           )
     }
   }
@@ -237,11 +237,11 @@ class MyAlertViewModel(
   fun reportReporter(sightingId: String, reason: ReportReason) {
     val (ownerId, reporterId) = ownerAndReporter(sightingId) ?: return
     if (sightingId in _uiState.value.reportedSightingIds) {
-      _uiState.update { it.copy(errorMessage = ALREADY_REPORTED) }
+      _uiState.update { it.copy(moderationErrorMessage = ALREADY_REPORTED) }
       return
     }
     val repository = reportRepository ?: return
-    _uiState.update { it.copy(errorMessage = null) }
+    _uiState.update { it.copy(moderationErrorMessage = null) }
     viewModelScope.launch {
       repository
           .report(UserReport(ownerId, reporterId, sightingId, reason, now()))
@@ -254,7 +254,7 @@ class MyAlertViewModel(
                   )
                 }
               },
-              onFailure = { _uiState.update { it.copy(errorMessage = REPORT_FAILED) } },
+              onFailure = { _uiState.update { it.copy(moderationErrorMessage = REPORT_FAILED) } },
           )
     }
   }

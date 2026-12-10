@@ -132,7 +132,8 @@ class MyAlertModerationTest {
         viewModel.blockReporter(BY_MARC.id)
         advanceUntilIdle()
 
-        assertEquals(MyAlertViewModel.BLOCK_FAILED, viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.BLOCK_FAILED, viewModel.uiState.value.moderationErrorMessage)
+        assertNull(viewModel.uiState.value.errorMessage)
         assertEquals(2, viewModel.uiState.value.sightings.size)
         assertNull(viewModel.uiState.value.moderationMessage)
       }
@@ -159,7 +160,10 @@ class MyAlertModerationTest {
         advanceUntilIdle()
 
         assertEquals(1, reportRepository.reports.size)
-        assertEquals(MyAlertViewModel.ALREADY_REPORTED, viewModel.uiState.value.errorMessage)
+        assertEquals(
+            MyAlertViewModel.ALREADY_REPORTED,
+            viewModel.uiState.value.moderationErrorMessage,
+        )
       }
 
   @Test
@@ -172,7 +176,7 @@ class MyAlertModerationTest {
         viewModel.reportReporter(BY_MARC.id, ReportReason.SPAM)
         advanceUntilIdle()
 
-        assertEquals(MyAlertViewModel.REPORT_FAILED, viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.REPORT_FAILED, viewModel.uiState.value.moderationErrorMessage)
         assertTrue(viewModel.uiState.value.reportedSightingIds.isEmpty())
       }
 
