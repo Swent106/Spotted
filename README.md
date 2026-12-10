@@ -205,6 +205,14 @@ page. It is built by GitHub Actions, never on a laptop. Every push to `main` als
 APK, available as an artifact of the
 [Build APK](https://github.com/Swent106/Spotted/actions/workflows/apk.yml) workflow.
 
+To publish a release, tag `main` and push the tag; the same workflow attaches the APK it builds
+(`spotted-<tag>.apk`) to a new release:
+
+```
+git tag v1.0-m3
+git push origin v1.0-m3
+```
+
 ## Contributing
 
 Read [`AGENTS.md`](AGENTS.md) first: it holds the coding standards, the architecture rules and
