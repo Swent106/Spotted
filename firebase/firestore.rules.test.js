@@ -587,6 +587,32 @@ describe("Firestore security rules", () => {
     await assertFails(updateDoc(profile, { createdAt: serverTimestamp() }));
   });
 
+  /** A profile saved before createdAt existed (#462). */
+  async function seedProfileWithoutCreatedAt(uid) {
+    const { createdAt, ...old } = userProfile(uid);
+    await testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), "users", uid), old),
+    );
+  }
+
+  it("allows updating a profile without createdAt when it sets it to the server time", async () => {
+    await seedProfileWithoutCreatedAt("user-1");
+    const db = firestoreForUser("user-1");
+
+    // Like UserRepositoryFirestore.saveUser: nothing to read back, so it sends the server time
+    await assertSucceeds(
+      setDoc(doc(db, "users", "user-1"), userProfile("user-1", { name: "Alex" })),
+    );
+  });
+
+  it("denies updating a profile without createdAt with another createdAt or none", async () => {
+    await seedProfileWithoutCreatedAt("user-1");
+    const profile = doc(firestoreForUser("user-1"), "users", "user-1");
+
+    await assertFails(updateDoc(profile, { createdAt: SEEDED_CREATED_AT }));
+    await assertFails(updateDoc(profile, { name: "Alex" }));
+  });
+
   it("denies a profile update that removes createdAt", async () => {
     await seedUser("user-1");
     const db = firestoreForUser("user-1");
