@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.mysightings
 
 import androidx.lifecycle.ViewModel
@@ -153,6 +154,7 @@ class MySightingsViewModel(
           status = sighting.status,
           alertId = sighting.alertId,
           isAlertOpen = alert?.status == AlertStatus.OPEN,
+          photoUrl = sighting.photoUrl,
       )
     }
   }

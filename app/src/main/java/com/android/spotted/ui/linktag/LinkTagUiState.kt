@@ -2,6 +2,7 @@
 package com.android.spotted.ui.linktag
 
 import androidx.annotation.StringRes
+import com.android.spotted.R
 
 /**
  * Where the owner is in linking an NFC tag to their pet. The normal flow is Idle → WaitingForTag →
@@ -39,6 +40,11 @@ data class LinkTagUiState(
     val ownerPhone: String? = null,
     /** Why linking failed, shown while [step] is [LinkTagStep.Error]; `null` otherwise. */
     @StringRes val errorMessage: Int? = null,
+    /**
+     * The phone has no connection: the server checks that the tag is free, so linking can't start
+     * ([canStart]) and [offlineReason] says why.
+     */
+    val isOffline: Boolean = false,
 ) {
   /** True when the owner has a phone number, so the phone switch can be turned on. */
   val hasPhone: Boolean
@@ -48,10 +54,21 @@ data class LinkTagUiState(
   val isPhoneShown: Boolean
     get() = showPhone && hasPhone
 
-  /** True when linking can start or be retried: the pet is loaded and one contact is shown. */
+  /**
+   * True when linking can start or be retried: online, the pet is loaded and one contact is shown.
+   */
   val canStart: Boolean
     get() =
         (step == LinkTagStep.Idle || step == LinkTagStep.Error) &&
+            !isOffline &&
             petName.isNotBlank() &&
             (isPhoneShown || showEmail)
+
+  /** Why linking can't start; null online, or once a tag is being linked or is linked. */
+  @get:StringRes
+  val offlineReason: Int?
+    get() =
+        if (isOffline && (step == LinkTagStep.Idle || step == LinkTagStep.Error))
+            R.string.link_tag_offline
+        else null
 }

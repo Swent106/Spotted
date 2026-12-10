@@ -16,11 +16,12 @@ class PetRepositoryLocal : PetRepository {
     return Result.success(Unit)
   }
 
-  override suspend fun updatePet(pet: Pet): Result<Unit> =
-      if (pets.replace(pet.id, pet) != null) {
-        Result.success(Unit)
-      } else {
-        Result.failure(NoSuchElementException("Pet with id ${pet.id} was not found"))
+  override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> =
+      when {
+        original.id != updated.id ->
+            Result.failure(IllegalArgumentException("Both versions must be of the same pet"))
+        pets.replace(updated.id, updated) != null -> Result.success(Unit)
+        else -> Result.failure(NoSuchElementException("Pet with id ${updated.id} was not found"))
       }
 
   override suspend fun getPet(id: String): Result<Pet> {

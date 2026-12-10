@@ -84,6 +84,11 @@ data class HomeUiState(
     val ownLostPets: List<Alert> = emptyList(),
     val nowMillis: Long = 0L,
     val distanceTexts: Map<String, String> = emptyMap(),
+    /**
+     * Number of sightings of each alert card, by alert id ("3 sightings"). An alert without one
+     * shows no count.
+     */
+    val sightingCounts: Map<String, Int> = emptyMap(),
     val isOffline: Boolean = false,
     val errorMessage: String? = null,
     val waitingSightings: List<WaitingSighting> = emptyList(),

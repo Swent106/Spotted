@@ -250,13 +250,18 @@ class PersonalInfoViewModel(
 
   /**
    * Saves the form as the user's profile. If the saved profile couldn't be read, this reads it
-   * again instead, so the form never replaces a profile it didn't load.
+   * again instead, so the form never replaces a profile it didn't load. If a required field is
+   * empty or a field too long, nothing is saved and the fields say why.
    */
   fun saveProfile() {
     if (!_uiState.value.canSave) return
     if (_uiState.value.isProfileLoadFailed) {
       _uiState.update { it.copy(isProfileLoadFailed = false, errorMessage = null) }
       loadExistingProfile()
+      return
+    }
+    if (!_uiState.value.isFormComplete) {
+      _uiState.update { it.copy(isMissingFieldsShown = true) }
       return
     }
     val signedInUser = user ?: return

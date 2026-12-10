@@ -3,6 +3,7 @@
 package com.android.spotted.ui.editpet
 
 import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
@@ -30,7 +31,24 @@ data class EditPetUiState(
     val saved: Boolean = false,
     val deleted: Boolean = false,
     @StringRes val errorMessage: Int? = null,
+    /**
+     * The phone has no connection: deleting the pet first checks its open alerts and photos, which
+     * the cache may not hold, then deletes them one by one, so it is disabled ([canDelete]) and
+     * [deleteOfflineReason] says why. Saving stays possible.
+     */
+    val isOffline: Boolean = false,
 ) {
+  /** The pet is loaded and can be deleted now: online, nothing in progress, not deleted yet. */
+  val canDelete: Boolean
+    get() = !isLoading && !loadFailed && !saving && !deleted && !isOffline
+
+  /** Why deleting is disabled; null online, or when there is no pet to delete. */
+  @get:StringRes
+  val deleteOfflineReason: Int?
+    get() =
+        if (isOffline && !isLoading && !loadFailed && !deleted) R.string.edit_pet_delete_offline
+        else null
+
   val canSave: Boolean
     get() =
         !isLoading &&

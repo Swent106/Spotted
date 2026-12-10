@@ -2,6 +2,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
@@ -28,6 +30,9 @@ import com.android.spotted.model.trust.TrustLevel
  * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
  *   full-screen "pet is home" celebration with its optional next steps is shown.
+ * @property isOffline The phone has no connection: confirming and restoring a sighting update the
+ *   reporter's trust on the server, so they are disabled ([canConfirmOrRestore]). Dismissing is a
+ *   plain write that is sent later, so it stays possible.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -52,7 +57,24 @@ data class MyAlertUiState(
     val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
+    val isOffline: Boolean = false,
 ) {
+  /** "It's my pet" and "Restore" can be used: they need the server (trust score). */
+  val canConfirmOrRestore: Boolean
+    get() = !isOffline
+
+  /** Why "It's my pet" and "Restore" are disabled; null online or when neither is shown. */
+  @get:StringRes
+  val offlineReason: Int?
+    get() =
+        if (
+            isOffline &&
+                (hiddenSightings.isNotEmpty() ||
+                    sightings.any { it.status == SightingStatus.PENDING })
+        )
+            R.string.my_alert_offline
+        else null
+
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>
     get() = sightings.filter { it.status == SightingStatus.VOTED_FALSE }

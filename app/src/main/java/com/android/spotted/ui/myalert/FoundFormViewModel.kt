@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
 import androidx.lifecycle.ViewModel
@@ -131,6 +132,7 @@ class FoundFormViewModel(
                   it.copy(
                       isSubmitting = false,
                       isClosed = true,
+                      sent = true,
                       durationMillis = found.durationMillis,
                   )
                 }

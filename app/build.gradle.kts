@@ -85,6 +85,14 @@ android {
     resources.directories.addAll(test.resources.directories)
   }
 
+  // Test helpers used by both the unit tests and the instrumented tests (e.g. fakes)
+  listOf("testDebug", "androidTest").forEach { name ->
+    sourceSets.getByName(name) {
+      java.directories.add("src/sharedTest/java")
+      kotlin.directories.add("src/sharedTest/java")
+    }
+  }
+
   sourceSets.getByName("test") {
     java.directories.clear()
     kotlin.directories.clear()

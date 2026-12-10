@@ -23,8 +23,8 @@ import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
+import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,7 +117,7 @@ class AlertDetailViewModel(
               _uiState.update { it.copy(sightingsErrorMessage = SIGHTINGS_LOAD_FAILED) }
               return
             }
-            .filter { sighting -> sighting.status in PUBLIC_STATUSES }
+            .filter { sighting -> sighting.status.isPublic() }
             .sortedByDescending(Sighting::seenAtMillis)
     _uiState.update {
       it.copy(
@@ -178,9 +178,6 @@ class AlertDetailViewModel(
     const val LOAD_FAILED = "Couldn't load the alert. Please try again."
     const val SHARE_FAILED = "Couldn't prepare the alert link. Please try again."
     const val SIGHTINGS_LOAD_FAILED = "Couldn't load the sightings."
-
-    /** Dismissed sightings and those hidden by the votes are only shown to the owner. */
-    private val PUBLIC_STATUSES = setOf(SightingStatus.PENDING, SightingStatus.CONFIRMED)
 
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
