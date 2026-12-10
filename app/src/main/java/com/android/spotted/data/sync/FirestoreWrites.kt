@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.sync
 
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejection
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.sync.WriteRejectionReporter
@@ -10,6 +11,10 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -18,6 +23,24 @@ const val SERVER_ANSWER_TIMEOUT_MILLIS = 10_000L
 
 /** Runs listeners on the thread that ends the task: Firestore's own, never the main thread. */
 private val onFirestoreThread = Executor { it.run() }
+
+/**
+ * How many writes started here the server hasn't answered yet (#623): every offline write goes
+ * through [startWrite] or [writeAndWaitBriefly], whatever it changes, deletes included.
+ *
+ * shortcut: kept in memory, so it starts at 0 again if the app is killed with writes still waiting
+ * (Firestore still sends them); count Firestore's own pending writes if that matters.
+ */
+object PendingWrites {
+  private val waiting = MutableStateFlow(0)
+  val count: StateFlow<Int> = waiting.asStateFlow()
+
+  /** Counts [task] until the server answers it, accepted or refused. */
+  fun track(task: Task<*>) {
+    waiting.update { it + 1 }
+    task.addOnCompleteListener(onFirestoreThread) { waiting.update { it - 1 } }
+  }
+}
 
 /**
  * Starts [write] on [document] and returns without waiting for the server.
@@ -35,11 +58,14 @@ private val onFirestoreThread = Executor { it.run() }
 fun startWrite(
     rejections: WriteRejectionReporter,
     document: DocumentReference,
+    kind: WriteKind,
     write: (DocumentReference) -> Task<*>,
 ): Result<Unit> =
     try {
-      write(document).addOnFailureListener(onFirestoreThread) { error ->
-        rejections.report(rejectionOf(error, document))
+      val task = write(document)
+      PendingWrites.track(task)
+      task.addOnFailureListener(onFirestoreThread) { error ->
+        rejections.report(rejectionOf(error, document, kind))
       }
       Result.success(Unit)
     } catch (exception: Exception) {
@@ -60,6 +86,7 @@ fun startWrite(
 suspend fun writeAndWaitBriefly(
     rejections: WriteRejectionReporter,
     document: DocumentReference,
+    kind: WriteKind,
     timeoutMillis: Long = SERVER_ANSWER_TIMEOUT_MILLIS,
     write: (DocumentReference) -> Task<*>,
 ): Result<Unit> {
@@ -69,11 +96,12 @@ suspend fun writeAndWaitBriefly(
       } catch (exception: Exception) {
         return Result.failure(exception)
       }
+  PendingWrites.track(task)
   // Whoever sets it to false first owns a refusal: the waiting caller, or the reporter after it
   val callerWaiting = AtomicBoolean(true)
   task.addOnFailureListener(onFirestoreThread) { error ->
     if (!callerWaiting.compareAndSet(true, false)) {
-      rejections.report(rejectionOf(error, document))
+      rejections.report(rejectionOf(error, document, kind))
     }
   }
   val answer =
@@ -91,7 +119,7 @@ suspend fun writeAndWaitBriefly(
       } catch (cancelled: CancellationException) {
         // The caller stopped waiting (e.g. its screen closed): hand a refusal to the reporter
         if (!callerWaiting.compareAndSet(true, false)) {
-          task.exception?.let { rejections.report(rejectionOf(it, document)) }
+          task.exception?.let { rejections.report(rejectionOf(it, document, kind)) }
         }
         throw cancelled
       }
@@ -112,5 +140,5 @@ fun rejectionReasonOf(error: Throwable): WriteRejectionReason =
       else -> WriteRejectionReason.OTHER
     }
 
-private fun rejectionOf(error: Throwable, document: DocumentReference) =
-    WriteRejection(rejectionReasonOf(error), document.path)
+private fun rejectionOf(error: Throwable, document: DocumentReference, kind: WriteKind) =
+    WriteRejection(rejectionReasonOf(error), document.path, kind)

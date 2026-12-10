@@ -3,7 +3,6 @@ package com.android.spotted.ui.profile
 
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
-import com.android.spotted.ui.personalinfo.PersonalInfoUiState
 
 /**
  * State of the Helper profile screen (Figma "13 · Helper profile").
@@ -21,12 +20,22 @@ data class HelperProfileUiState(
      * none (#546).
      */
     val photoUrl: String? = null,
-    val alertRadiusKm: Int = PersonalInfoUiState.DEFAULT_ALERT_RADIUS_KM,
     val petsBroughtHome: Int = 0,
+    /** How many sightings the user reported; null while loading or if reading them failed. */
+    val sightingsCount: Int? = null,
     /** The user's own trust; null while it isn't loaded or if reading it failed. */
     val trust: TrustScore? = null,
+    /** How many times owners thanked the user; null while it isn't loaded or if reading failed. */
+    val thanksCount: Int? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    /**
+     * Uids of the users this user blocked, sorted, for the "Blocked users" list; live. Other users'
+     * profiles can't be read, so there are no names yet.
+     */
+    val blockedUserIds: List<String> = emptyList(),
+    /** Failure to read the block list or to unblock someone; null otherwise. */
+    val blockedErrorMessage: String? = null,
 ) {
   /** The user's own trust level; null while [trust] isn't loaded or if reading it failed. */
   val trustLevel: TrustLevel?

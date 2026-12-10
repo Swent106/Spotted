@@ -39,6 +39,7 @@ class AppOfflineBannerTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private var isOnline by mutableStateOf(true)
+  private var syncText by mutableStateOf<String?>(null)
 
   private lateinit var navController: NavHostController
 
@@ -47,9 +48,10 @@ class AppOfflineBannerTest {
     composeTestRule.setContent {
       SpottedTheme(darkTheme = darkTheme) {
         navController = rememberNavController()
-        WithAppOfflineBanner(isOnline, navController) { contentModifier ->
+        WithAppOfflineBanner(isOnline, navController, syncText = syncText) { contentModifier ->
           NavHost(navController, startDestination = start, modifier = contentModifier) {
             composable(Route.MAP) { Text("Map") }
+            composable(Route.SIGNIN) { Text("Sign in") }
             composable(Route.HOME) { HomeScreenContent(state = HomeUiState(isOffline = !isOnline)) }
             composable(Route.NEW_SIGHTING) {
               ReportSightingContent(state = ReportSightingUiState(isOffline = !isOnline))
@@ -78,6 +80,23 @@ class AppOfflineBannerTest {
   @Test
   fun online_showsNoBanner() {
     setApp(Route.MAP)
+
+    appBanner().assertDoesNotExist()
+  }
+
+  @Test
+  fun online_withSyncText_showsItsText() {
+    syncText = "Sending 2 changes…"
+    setApp(Route.MAP)
+
+    appBanner().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sending 2 changes…").assertIsDisplayed()
+  }
+
+  @Test
+  fun beforeSignIn_withSyncText_showsNoBanner() {
+    syncText = "Sending 2 changes…"
+    setApp(Route.SIGNIN)
 
     appBanner().assertDoesNotExist()
   }

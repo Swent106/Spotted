@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.scantag
 
 import com.android.spotted.model.Location
@@ -132,6 +133,28 @@ class ScanTagViewModelTest {
     assertEquals(ScanTagStep.Found, viewModel.uiState.value.step)
     assertEquals(tag.contactPhone, viewModel.uiState.value.visiblePhone)
     assertNull(viewModel.uiState.value.visibleEmail)
+  }
+
+  @Test
+  fun onTagScanned_phoneShownButBlank_exposesNoPhone() = runTest {
+    // An owner with no number in their profile: no "Call" button that dials nothing
+    listOf("", "   ").forEach { blank ->
+      val viewModel =
+          ScanTagViewModel(
+              FakePetTagRepository(
+                  initialTags = listOf(tag.copy(showPhone = true, contactPhone = blank))
+              ),
+              FakePetRepository().apply { addPet(pet) },
+              FakeAlertRepository(),
+          )
+
+      viewModel.onTagScanned(tag.tagId)
+      advanceUntilIdle()
+
+      assertEquals(ScanTagStep.Found, viewModel.uiState.value.step)
+      assertNull("\"$blank\"", viewModel.uiState.value.visiblePhone)
+      assertEquals(tag.contactEmail, viewModel.uiState.value.visibleEmail)
+    }
   }
 
   @Test

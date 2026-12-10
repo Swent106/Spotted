@@ -15,11 +15,27 @@ enum class WriteRejectionReason {
   OTHER,
 }
 
+/** What a write changes, set by the repository that makes it, so a message can name it. */
+enum class WriteKind {
+  PET,
+  ALERT,
+  PROFILE,
+  BLOCK,
+  SIGHTING,
+  PHOTO,
+  REPORT,
+  PREFERENCES,
+}
+
 /**
- * A write the server refused: [reason], and [documentPath], the path of the document it wrote (e.g.
- * `pets/abc123`), so a message can say what wasn't saved.
+ * A write the server refused: [reason], [documentPath], the path of the document it wrote (e.g.
+ * `pets/abc123`), and [kind], what it changes.
  */
-data class WriteRejection(val reason: WriteRejectionReason, val documentPath: String)
+data class WriteRejection(
+    val reason: WriteRejectionReason,
+    val documentPath: String,
+    val kind: WriteKind,
+)
 
 /**
  * Collects the writes the server refuses after the repository returned. Saves don't wait for the

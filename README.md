@@ -152,6 +152,9 @@ https://excalidraw.com, update it when a PR changes a screen, a ViewModel or a r
 template asks), then export the SVG again. The rules every contribution follows are in
 [`AGENTS.md`](AGENTS.md).
 
+How the app works offline (what syncs later, what is greyed out, the conflict rules, how to test
+it and how to add an offline action) is in [`docs/offline.md`](docs/offline.md).
+
 ## Key components
 
 | Component | What it does | Where |
@@ -259,6 +262,7 @@ the workflow, for humans and AI agents alike.
 
 - Figma mockups, page **M3**: https://www.figma.com/design/Bb3hpy0YXe1jnjbBdt3Puk/Spotted-%E2%80%94-App-Screens?node-id=0-1
 - Architecture diagram: [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg)
+- Offline guide: [`docs/offline.md`](docs/offline.md)
 - Wiki: https://github.com/Swent106/Spotted/wiki
 - Scrum board: https://github.com/orgs/Swent106/projects/1
 

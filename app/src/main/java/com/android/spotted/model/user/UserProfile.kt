@@ -30,5 +30,7 @@ data class UserProfile(
     const val MAX_NAME_LENGTH = 100
     /** Same limit as the Firestore rules. */
     const val MAX_HOME_AREA_LENGTH = 120
+    /** Same limit as the Firestore rules, on the profile and on the pet tags it is copied to. */
+    const val MAX_PHONE_LENGTH = 32
   }
 }

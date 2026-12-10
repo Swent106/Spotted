@@ -6,6 +6,7 @@ import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -62,7 +63,7 @@ class NotificationPreferencesRepositoryFirestore(
       uid: String,
       preferences: NotificationPreferences,
   ): Result<Unit> =
-      startWrite(rejections, users.document(uid)) {
+      startWrite(rejections, users.document(uid), WriteKind.PREFERENCES) {
         it.update(PREFERENCES_FIELD, preferences.toMap())
       }
 

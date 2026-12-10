@@ -815,6 +815,28 @@ describe("Firestore alert access rules", () => {
     await assertFails(deleteDoc(doc(firestoreForUser("user-2"), "pets", "pet-1")));
   });
 
+  it("create: two publish batches for the same pet arriving together, only one gets in", async () => {
+    // Two phones that published offline, reconnecting at the same time (#624)
+    await seedPet("pet-1", "owner-1");
+    const phoneA = firestoreForUser("owner-1");
+    const phoneB = firestoreForUser("owner-1");
+
+    const results = await Promise.allSettled([
+      publishWithLock(phoneA, "alert-a"),
+      publishWithLock(phoneB, "alert-b"),
+    ]);
+
+    const accepted = results.filter((result) => result.status === "fulfilled");
+    assert.equal(accepted.length, 1, JSON.stringify(results.map((result) => result.status)));
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      const lock = await getDoc(doc(context.firestore(), "openPetAlerts", "pet-1"));
+      const winner = lock.data().alertId;
+      const loser = winner === "alert-a" ? "alert-b" : "alert-a";
+      assert.ok((await getDoc(doc(context.firestore(), "alerts", winner))).exists());
+      assert.equal((await getDoc(doc(context.firestore(), "alerts", loser))).exists(), false);
+    });
+  });
+
   it("lock: deleting the lock of an open alert is denied, so no second alert gets in", async () => {
     await seedPet("pet-1", "owner-1");
     const db = firestoreForUser("owner-1");

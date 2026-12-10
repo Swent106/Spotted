@@ -9,7 +9,7 @@ import org.junit.Test
 
 class LinkTagUiStateTest {
 
-  private val ready = LinkTagUiState(petName = "Rex")
+  private val ready = LinkTagUiState(petName = "Rex", ownerPhone = "+41 79 000 00 00")
 
   @Test
   fun defaultsShowBothContactsAndCannotStartBeforeThePetIsLoaded() {
@@ -19,6 +19,8 @@ class LinkTagUiStateTest {
     assertTrue(state.showPhone)
     assertTrue(state.showEmail)
     assertNull(state.errorMessage)
+    assertNull(state.ownerPhone)
+    assertFalse(state.hasPhone)
     assertFalse(state.canStart)
   }
 
@@ -48,6 +50,24 @@ class LinkTagUiStateTest {
   @Test
   fun cannotStartWithNoContactShown() {
     assertFalse(ready.copy(showPhone = false, showEmail = false).canStart)
+  }
+
+  @Test
+  fun withoutAPhoneNumber_thePhoneIsNeverShown() {
+    listOf(null, "", "   ").forEach { phone ->
+      val state = ready.copy(ownerPhone = phone, showPhone = true)
+      assertFalse("$phone", state.hasPhone)
+      assertFalse("$phone", state.isPhoneShown)
+      assertTrue("$phone", state.canStart) // The email is still shown
+      assertFalse("$phone", state.copy(showEmail = false).canStart)
+    }
+  }
+
+  @Test
+  fun withAPhoneNumber_thePhoneFollowsTheSwitch() {
+    assertTrue(ready.hasPhone)
+    assertTrue(ready.isPhoneShown)
+    assertFalse(ready.copy(showPhone = false).isPhoneShown)
   }
 
   @Test

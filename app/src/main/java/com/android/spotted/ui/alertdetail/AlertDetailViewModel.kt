@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
+import com.android.spotted.data.moderation.BlockRepositoryFirestore
+import com.android.spotted.data.moderation.ReportRepositoryFirestore
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.Location
@@ -21,6 +23,10 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.formatDistance
 import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.LocationRepository
+import com.android.spotted.model.moderation.BlockRepository
+import com.android.spotted.model.moderation.ReportReason
+import com.android.spotted.model.moderation.ReportRepository
+import com.android.spotted.model.moderation.UserReport
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.estimateLikelyArea
@@ -49,6 +55,8 @@ import kotlinx.coroutines.launch
  * @property now the current time in epoch millis, used to compute the pet's age and the likely
  *   area.
  * @property sightingRepository gives the alert's sightings; null: no sightings are shown.
+ * @property blockRepository blocks the alert's owner; null: blocking does nothing.
+ * @property reportRepository reports the alert's owner; null: reporting does nothing.
  */
 class AlertDetailViewModel(
     private val alertRepository: AlertRepository,
@@ -58,6 +66,8 @@ class AlertDetailViewModel(
     private val addressRepository: AddressRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val sightingRepository: SightingRepository? = null,
+    private val blockRepository: BlockRepository? = null,
+    private val reportRepository: ReportRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(AlertDetailUiState())
@@ -163,6 +173,58 @@ class AlertDetailViewModel(
     return result
   }
 
+  /**
+   * Blocks the alert's owner. On success [AlertDetailUiState.ownerBlocked] is set: their alerts are
+   * hidden from now on, so the screen goes back.
+   */
+  fun blockOwner() {
+    val (userId, ownerId) = userAndOwner() ?: return
+    val repository = blockRepository ?: return
+    _uiState.update { it.copy(moderationErrorMessage = null) }
+    viewModelScope.launch {
+      repository
+          .block(userId, ownerId)
+          .fold(
+              onSuccess = { _uiState.update { it.copy(ownerBlocked = true) } },
+              onFailure = { _uiState.update { it.copy(moderationErrorMessage = BLOCK_FAILED) } },
+          )
+    }
+  }
+
+  /** Reports the alert's owner for [reason], about this alert; an alert is reported once. */
+  fun reportOwner(reason: ReportReason) {
+    val (userId, ownerId) = userAndOwner() ?: return
+    if (_uiState.value.isReported) {
+      _uiState.update { it.copy(moderationErrorMessage = ALREADY_REPORTED) }
+      return
+    }
+    val repository = reportRepository ?: return
+    val alertId = _uiState.value.alert?.id ?: return
+    _uiState.update { it.copy(moderationErrorMessage = null) }
+    viewModelScope.launch {
+      repository
+          .report(UserReport(userId, ownerId, alertId, reason, now()))
+          .fold(
+              onSuccess = {
+                _uiState.update { it.copy(isReported = true, moderationMessage = REPORTED) }
+              },
+              onFailure = { _uiState.update { it.copy(moderationErrorMessage = REPORT_FAILED) } },
+          )
+    }
+  }
+
+  /** Called by the screen once it has shown [AlertDetailUiState.moderationMessage]. */
+  fun clearModerationMessage() {
+    _uiState.update { it.copy(moderationMessage = null) }
+  }
+
+  /** The signed-in user and the alert's owner, or null if signed out or on their own alert. */
+  private fun userAndOwner(): Pair<String, String>? {
+    val userId = authRepository?.currentUser?.value?.uid ?: return null
+    val ownerId = _uiState.value.alert?.ownerId ?: return null
+    return if (userId == ownerId) null else userId to ownerId
+  }
+
   /** The signed-in user's home pin; else the place their home area names; else null. */
   private suspend fun homePosition(): Location? {
     val uid = authRepository?.currentUser?.value?.uid ?: return null
@@ -178,6 +240,11 @@ class AlertDetailViewModel(
     const val LOAD_FAILED = "Couldn't load the alert. Please try again."
     const val SHARE_FAILED = "Couldn't prepare the alert link. Please try again."
     const val SIGHTINGS_LOAD_FAILED = "Couldn't load the sightings."
+    const val BLOCK_FAILED = "Couldn't block this user. Please try again."
+    const val REPORTED = "Reported. Thank you."
+    /** Also when it was already reported before: the server refuses a second report. */
+    const val REPORT_FAILED = "Couldn't send the report. You may have reported it already."
+    const val ALREADY_REPORTED = "You already reported this alert."
 
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
@@ -208,6 +275,8 @@ class AlertDetailViewModel(
                 userRepository = UserRepositoryFirestore(),
                 addressRepository = addressRepository,
                 sightingRepository = SightingRepositoryFirestore(),
+                blockRepository = BlockRepositoryFirestore(),
+                reportRepository = ReportRepositoryFirestore(),
             )
                 as T
           }
