@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -64,10 +65,12 @@ class PersonalInfoScreenTest {
       onAlertRadiusSelect: (Int) -> Unit = {},
       onCreateProfileClick: () -> Unit = {},
       onSuggestionPick: (AddressSuggestion) -> Unit = {},
+      onPhoneChange: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
       PersonalInfoContent(
           onSuggestionPick = onSuggestionPick,
+          onPhoneChange = onPhoneChange,
           state = state,
           onBackClick = onBackClick,
           onChangePhotoClick = {},
@@ -86,8 +89,18 @@ class PersonalInfoScreenTest {
   private fun button() =
       composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.CREATE_PROFILE_BUTTON)
 
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  private val fieldErrors =
+      listOf(
+          PersonalInfoScreenTestTags.USERNAME_ERROR,
+          PersonalInfoScreenTestTags.FIRST_NAME_ERROR,
+          PersonalInfoScreenTestTags.NAME_ERROR,
+          PersonalInfoScreenTestTags.HOME_AREA_ERROR,
+      )
+
   @Test
-  fun emptyForm_showsAllFields_andDisablesCreateProfile() {
+  fun emptyForm_showsAllFields_andAnEnabledButton_withoutErrorsYet() {
     setContent(PersonalInfoUiState())
 
     listOf(
@@ -100,32 +113,103 @@ class PersonalInfoScreenTest {
             MapPickerTestTags.MAP,
         )
         .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsDisplayed() }
-    composeTestRule
-        .onNodeWithTag(PersonalInfoScreenTestTags.USERNAME_HINT)
-        .assertTextEquals("Choose a username")
-    button().assertIsDisplayed().assertIsNotEnabled()
+    // Tapping it says what is missing, instead of a greyed-out button that says nothing
+    button().assertIsDisplayed().assertIsEnabled()
+    fieldErrors.forEach { node(it).assertDoesNotExist() }
   }
 
   @Test
-  fun withAUsername_theHintIsHidden() {
-    setContent(validState)
+  fun phoneField_isOptional_showsItsHint_andReportsTyping() {
+    val typed = mutableListOf<String>()
+    setContent(validState, onPhoneChange = { typed += it })
 
-    composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.USERNAME_HINT).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_HINT)
+        .performScrollTo()
+        .assertTextEquals(
+            "Shown to people who scan your pet's tag, only if you turn it on for that tag."
+        )
+    composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR).assertDoesNotExist()
+    button().assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_INPUT)
+        .performScrollTo()
+        .performTextInput("+41 79")
+    assertEquals(listOf("+41 79"), typed)
+  }
+
+  @Test
+  fun invalidPhone_showsAnErrorUnderTheField() {
+    setContent(validState.copy(phone = "079 abc"))
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR)
+        .performScrollTo()
+        .assertTextEquals("Use only digits and spaces, with an optional + in front")
+    composeTestRule.onNodeWithTag(PersonalInfoScreenTestTags.PHONE_HINT).assertDoesNotExist()
+    // Like the other fields, the button stays enabled: the ViewModel refuses to save
     button().assertIsEnabled()
   }
 
   @Test
-  fun missingHomeArea_disablesCreateProfile() {
-    setContent(validState.copy(homeArea = ""))
+  fun tooLongPhone_showsTheLimit() {
+    setContent(validState.copy(phone = "1".repeat(33)))
 
-    button().assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.PHONE_ERROR)
+        .performScrollTo()
+        .assertTextEquals("The number can be at most 32 characters")
   }
 
   @Test
-  fun missingName_disablesCreateProfile() {
-    setContent(validState.copy(firstName = "", lastName = "", name = ""))
+  fun requiredFields_areMarked_andTheLegendExplainsTheStar() {
+    setContent(PersonalInfoUiState())
 
-    button().assertIsNotEnabled()
+    node(PersonalInfoScreenTestTags.REQUIRED_LEGEND).assertTextEquals("* Required")
+    listOf("USERNAME", "FIRST NAME", "HOME LOCATION").forEach { label ->
+      // Screen readers say "required" instead of the star
+      composeTestRule.onNodeWithContentDescription("$label, required").assertExists()
+      composeTestRule.onNodeWithText("$label *").assertExists()
+    }
+    composeTestRule.onNodeWithText("LAST NAME").assertExists()
+    composeTestRule.onNodeWithText("LAST NAME *").assertDoesNotExist()
+  }
+
+  @Test
+  fun missingFields_afterSaveWasTapped_eachShowAnErrorUnderThem() {
+    setContent(PersonalInfoUiState(isMissingFieldsShown = true))
+
+    node(PersonalInfoScreenTestTags.USERNAME_ERROR).assertTextEquals("Choose a username")
+    node(PersonalInfoScreenTestTags.FIRST_NAME_ERROR).assertTextEquals("Enter your first name")
+    node(PersonalInfoScreenTestTags.HOME_AREA_ERROR)
+        .performScrollTo()
+        .assertTextEquals("Enter your neighbourhood or city")
+    node(PersonalInfoScreenTestTags.NAME_ERROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun filledForm_afterSaveWasTapped_showsNoError() {
+    setContent(validState.copy(isMissingFieldsShown = true))
+
+    fieldErrors.forEach { node(it).assertDoesNotExist() }
+  }
+
+  @Test
+  fun tooLongNameAndArea_showTheirLimit_beforeSaveIsTapped() {
+    val longName = "R".repeat(PersonalInfoUiState.MAX_NAME_LENGTH + 1)
+    setContent(
+        validState.copy(
+            firstName = longName,
+            name = longName,
+            homeArea = "a".repeat(PersonalInfoUiState.MAX_HOME_AREA_LENGTH + 1),
+        )
+    )
+
+    node(PersonalInfoScreenTestTags.NAME_ERROR)
+        .assertTextEquals("Your first and last name can be at most 100 characters together")
+    node(PersonalInfoScreenTestTags.HOME_AREA_ERROR)
+        .performScrollTo()
+        .assertTextEquals("The area can be at most 120 characters")
   }
 
   @Test
@@ -287,30 +371,31 @@ class PersonalInfoScreenTest {
   }
 
   @Test
-  fun personalInfoScreen_withViewModel_enablesButtonOnceFormIsFilled() {
+  fun personalInfoScreen_withViewModel_tappingSaveShowsWhatIsMissing_untilItIsFilled() {
+    val userRepository = FakeUserRepository()
     val viewModel =
         PersonalInfoViewModel(
             user = User(uid = "user-1", email = "rayen@example.com"),
-            userRepository = FakeUserRepository(),
+            userRepository = userRepository,
         )
     composeTestRule.setContent { PersonalInfoScreen(viewModel = viewModel) }
 
-    button().assertIsNotEnabled()
-    composeTestRule
-        .onNodeWithTag(PersonalInfoScreenTestTags.FIRST_NAME_INPUT)
-        .performScrollTo()
-        .performTextInput("Rayen")
-    composeTestRule
-        .onNodeWithTag(PersonalInfoScreenTestTags.HOME_AREA_INPUT)
+    node(PersonalInfoScreenTestTags.FIRST_NAME_INPUT).performScrollTo().performTextInput("Rayen")
+    node(PersonalInfoScreenTestTags.HOME_AREA_INPUT)
         .performScrollTo()
         .performTextInput("Plainpalais, Geneva")
-    button().assertIsNotEnabled()
-    composeTestRule
-        .onNodeWithTag(PersonalInfoScreenTestTags.USERNAME_INPUT)
-        .performScrollTo()
-        .performTextInput("rayen")
+    node(PersonalInfoScreenTestTags.USERNAME_ERROR).assertDoesNotExist()
+    button().performClick()
 
-    button().assertIsEnabled()
+    node(PersonalInfoScreenTestTags.USERNAME_ERROR).performScrollTo().assertIsDisplayed()
+    node(PersonalInfoScreenTestTags.FIRST_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(0, userRepository.saveCalls) }
+
+    node(PersonalInfoScreenTestTags.USERNAME_INPUT).performTextInput("rayen")
+    node(PersonalInfoScreenTestTags.USERNAME_ERROR).assertDoesNotExist()
+    button().performClick()
+
+    composeTestRule.waitUntil(5_000) { userRepository.saveCalls == 1 }
   }
 
   @Test

@@ -1,6 +1,9 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.thanks
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
+
 /**
  * A helper the owner can thank: someone who sent at least one confirmed sighting on the alert.
  * Names are not shown (a user's profile is readable only by that user), so a helper is shown by
@@ -32,6 +35,8 @@ data class ThankableHelper(
  * @property loadErrorMessage Why the helpers couldn't be loaded: shown instead of the list.
  * @property submitErrorMessage Why some thanks couldn't be sent: shown with the list, which stays.
  * @property done Every selected helper was thanked: the View can leave the screen.
+ * @property isOffline The phone has no connection: thanks are checked by the server (one per helper
+ *   and alert), so [canSubmit] is false and [offlineReason] says why. Picking stays possible.
  */
 data class ThanksUiState(
     val helpers: List<ThankableHelper> = emptyList(),
@@ -40,12 +45,18 @@ data class ThanksUiState(
     val loadErrorMessage: String? = null,
     val submitErrorMessage: String? = null,
     val done: Boolean = false,
+    val isOffline: Boolean = false,
 ) {
+  /** Why sending thanks is disabled; null online. */
+  @get:StringRes
+  val offlineReason: Int?
+    get() = if (isOffline) R.string.thanks_offline else null
+
   /** Loaded without error, but nobody sent a confirmed sighting. */
   val isEmpty: Boolean
     get() = !isLoading && loadErrorMessage == null && helpers.isEmpty()
 
   /** At least one picked helper still has to be thanked, and nothing is in progress. */
   val canSubmit: Boolean
-    get() = !isLoading && !isSubmitting && helpers.any { it.selected && !it.thanked }
+    get() = !isLoading && !isSubmitting && !isOffline && helpers.any { it.selected && !it.thanked }
 }

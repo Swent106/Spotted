@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.R
 import com.android.spotted.model.tag.NfcAvailability
+import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,25 +30,28 @@ class LinkTagContentTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  private val idle = LinkTagUiState(petName = "Luna")
+  private val idle = LinkTagUiState(petName = "Luna", ownerPhone = "+41 79 000 00 00")
   private val calls = mutableListOf<String>()
 
   private fun show(
       state: LinkTagUiState,
       nfc: NfcAvailability = NfcAvailability.AVAILABLE,
+      darkTheme: Boolean = false,
   ) {
     composeTestRule.setContent {
-      LinkTagContent(
-          state = state,
-          nfcAvailability = nfc,
-          onShowPhoneChange = { calls += "phone=$it" },
-          onShowEmailChange = { calls += "email=$it" },
-          onStart = { calls += "start" },
-          onRetry = { calls += "retry" },
-          onDone = { calls += "done" },
-          onCancel = { calls += "cancel" },
-          onOpenNfcSettings = { calls += "settings" },
-      )
+      SpottedTheme(darkTheme = darkTheme) {
+        LinkTagContent(
+            state = state,
+            nfcAvailability = nfc,
+            onShowPhoneChange = { calls += "phone=$it" },
+            onShowEmailChange = { calls += "email=$it" },
+            onStart = { calls += "start" },
+            onRetry = { calls += "retry" },
+            onDone = { calls += "done" },
+            onCancel = { calls += "cancel" },
+            onOpenNfcSettings = { calls += "settings" },
+        )
+      }
     }
   }
 
@@ -68,6 +72,41 @@ class LinkTagContentTest {
     node(LinkTagScreenTestTags.START_BUTTON).assertIsEnabled().performClick()
 
     assertEquals(listOf("start"), calls)
+  }
+
+  @Test fun offlineStartIsDisabledAndSaysWhy_light() = offlineStart(darkTheme = false)
+
+  @Test fun offlineStartIsDisabledAndSaysWhy_dark() = offlineStart(darkTheme = true)
+
+  private fun offlineStart(darkTheme: Boolean) {
+    show(idle.copy(isOffline = true), darkTheme = darkTheme)
+
+    node(LinkTagScreenTestTags.OFFLINE_REASON)
+        .assertIsDisplayed()
+        .assertTextEquals("Needs a connection: the server checks that the tag is free")
+    node(LinkTagScreenTestTags.START_BUTTON).assertIsNotEnabled().performClick()
+    assertEquals(emptyList<String>(), calls)
+  }
+
+  @Test
+  fun offlineAfterAnErrorRetryIsDisabledAndSaysWhy() {
+    show(
+        idle.copy(
+            step = LinkTagStep.Error,
+            errorMessage = R.string.link_tag_save_error,
+            isOffline = true,
+        )
+    )
+
+    node(LinkTagScreenTestTags.OFFLINE_REASON).assertIsDisplayed()
+    node(LinkTagScreenTestTags.RETRY_BUTTON).assertIsNotEnabled()
+  }
+
+  @Test
+  fun onlineShowsNoOfflineReason() {
+    show(idle)
+
+    node(LinkTagScreenTestTags.OFFLINE_REASON).assertDoesNotExist()
   }
 
   @Test
@@ -167,6 +206,24 @@ class LinkTagContentTest {
     click(LinkTagScreenTestTags.EMAIL_SWITCH)
 
     assertEquals(listOf("phone=false", "email=true"), calls)
+  }
+
+  @Test
+  fun phoneRowShowsTheOwnersNumber() {
+    show(idle)
+
+    composeTestRule.onNodeWithText("+41 79 000 00 00").assertIsDisplayed()
+  }
+
+  @Test
+  fun ownerWithNoPhone_thePhoneSwitchIsOffAndDisabled() {
+    show(idle.copy(ownerPhone = ""))
+
+    node(LinkTagScreenTestTags.PHONE_SWITCH).assertIsOff().assertIsNotEnabled()
+    composeTestRule.onNodeWithText("No number yet · add it in Edit profile").assertIsDisplayed()
+    click(LinkTagScreenTestTags.PHONE_SWITCH)
+    assertEquals(emptyList<String>(), calls)
+    node(LinkTagScreenTestTags.EMAIL_SWITCH).assertIsOn().assertIsEnabled()
   }
 
   @Test

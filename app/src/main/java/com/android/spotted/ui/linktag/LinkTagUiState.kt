@@ -2,6 +2,7 @@
 package com.android.spotted.ui.linktag
 
 import androidx.annotation.StringRes
+import com.android.spotted.R
 
 /**
  * Where the owner is in linking an NFC tag to their pet. The normal flow is Idle → WaitingForTag →
@@ -32,13 +33,42 @@ data class LinkTagUiState(
     val showPhone: Boolean = true,
     /** Finders who scan the tag see the owner's email. On by default, like `linkTag`. */
     val showEmail: Boolean = true,
+    /**
+     * The phone number in the owner's profile: `null` until the profile is loaded, blank when the
+     * owner has none (it is optional, added in Edit profile).
+     */
+    val ownerPhone: String? = null,
     /** Why linking failed, shown while [step] is [LinkTagStep.Error]; `null` otherwise. */
     @StringRes val errorMessage: Int? = null,
+    /**
+     * The phone has no connection: the server checks that the tag is free, so linking can't start
+     * ([canStart]) and [offlineReason] says why.
+     */
+    val isOffline: Boolean = false,
 ) {
-  /** True when linking can start or be retried: the pet is loaded and one contact is shown. */
+  /** True when the owner has a phone number, so the phone switch can be turned on. */
+  val hasPhone: Boolean
+    get() = !ownerPhone.isNullOrBlank()
+
+  /** Whether finders will see the phone: never without a number, whatever [showPhone] says. */
+  val isPhoneShown: Boolean
+    get() = showPhone && hasPhone
+
+  /**
+   * True when linking can start or be retried: online, the pet is loaded and one contact is shown.
+   */
   val canStart: Boolean
     get() =
         (step == LinkTagStep.Idle || step == LinkTagStep.Error) &&
+            !isOffline &&
             petName.isNotBlank() &&
-            (showPhone || showEmail)
+            (isPhoneShown || showEmail)
+
+  /** Why linking can't start; null online, or once a tag is being linked or is linked. */
+  @get:StringRes
+  val offlineReason: Int?
+    get() =
+        if (isOffline && (step == LinkTagStep.Idle || step == LinkTagStep.Error))
+            R.string.link_tag_offline
+        else null
 }

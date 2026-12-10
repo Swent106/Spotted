@@ -64,6 +64,11 @@ internal data class AlertDto(
     val petName: String = "",
     val petSpecies: String = Species.DOG.name,
     val petPhotoUrls: List<String> = emptyList(),
+    /**
+     * The one photo of alerts saved before several photos (#563); read when [petPhotoUrls] is
+     * empty.
+     */
+    val petPhotoUrl: String? = null,
     val petAllergies: List<String> = emptyList(),
     val petBehaviors: List<String> = emptyList(),
     val lastSeenAtMillis: Long? = null,
@@ -96,7 +101,7 @@ internal data class AlertDto(
         status = alertStatus,
         petName = petName,
         petSpecies = species,
-        petPhotoUrls = petPhotoUrls,
+        petPhotoUrls = petPhotoUrls.ifEmpty { listOfNotNull(petPhotoUrl) },
         petAllergies = petAllergies,
         petBehaviors =
             petBehaviors

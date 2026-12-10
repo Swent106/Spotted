@@ -72,6 +72,14 @@ enum class SightingStatus {
 }
 
 /**
+ * True when everyone may see the sighting: pending or confirmed. Dismissed sightings and those
+ * hidden by the votes are only shown to the owner, so Alert detail lists and Home counts only
+ * these.
+ */
+fun SightingStatus.isPublic(): Boolean =
+    this == SightingStatus.PENDING || this == SightingStatus.CONFIRMED
+
+/**
  * What the animal was doing **before it noticed the passerby**. What it did because of the passerby
  * is an [AnimalReaction]. Several can be true at once (e.g. eating while hiding).
  *

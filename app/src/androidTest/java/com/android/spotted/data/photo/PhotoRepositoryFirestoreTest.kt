@@ -4,13 +4,18 @@ package com.android.spotted.data.photo
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.media.ExifInterface
 import android.net.Uri
-import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.decodePhoto
+import com.android.spotted.utils.isCached
+import com.android.spotted.utils.returnsWithoutWaitingForServer
+import com.android.spotted.utils.testJpeg
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,6 +40,7 @@ class PhotoRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: PhotoRepositoryFirestore
   private lateinit var ownerId: String
+  private val rejections = FakeWriteRejectionReporter()
   private val savedPhotoIds = mutableListOf<String>()
   private val localFiles = mutableListOf<File>()
 
@@ -43,7 +49,7 @@ class PhotoRepositoryFirestoreTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = PhotoRepositoryFirestore(context, firestore)
+      repository = PhotoRepositoryFirestore(context, firestore, rejections)
       ownerId = Tasks.await(auth.signInAnonymously()).user!!.uid
     }
   }
@@ -175,11 +181,35 @@ class PhotoRepositoryFirestoreTest {
   }
 
   @Test
-  fun uploadPetPhoto_forAnotherOwner_isRefusedByTheRules() = runTest {
-    val result =
-        repository.uploadPetPhoto("someone-else", newPhotoId(), jpeg(width = 50, height = 50))
+  fun uploadPetPhoto_forAnotherOwner_isRefusedByTheRules_andReportedOnce() = runTest {
+    val photoId = newPhotoId()
+    val result = repository.uploadPetPhoto("someone-else", photoId, jpeg(width = 50, height = 50))
 
-    assertTrue(result.isFailure)
+    assertTrue(result.isSuccess)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+    assertFalse(isCached(photoDocument(photoId)))
+  }
+
+  // #621: offline, a photo document is saved and deleted at once, instead of waiting for the server
+
+  @Test
+  fun addPetPhoto_andDeletePetPhoto_offline_returnAtOnce_andFollowTheCache() = runTest {
+    val petId = newPhotoId()
+    val image = jpeg(width = 64, height = 64)
+
+    firestore.whileOffline {
+      val url = returnsWithoutWaitingForServer { repository.uploadPetPhoto(ownerId, petId, image) }
+      assertEquals("firestore://photos/$petId", url.getOrThrow())
+      assertTrue(isCached(photoDocument(petId)))
+
+      assertTrue(
+          returnsWithoutWaitingForServer { repository.deletePetPhoto(ownerId, url.getOrThrow()) }
+              .isSuccess
+      )
+      assertFalse(isCached(photoDocument(petId)))
+    }
+
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
@@ -240,19 +270,10 @@ class PhotoRepositoryFirestoreTest {
       width: Int,
       height: Int,
       orientation: Int = ExifInterface.ORIENTATION_NORMAL,
-  ): String {
-    val file = localFile(".jpg")
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    bitmap.eraseColor(Color.rgb(200, 140, 90))
-    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-    if (orientation != ExifInterface.ORIENTATION_NORMAL) {
-      ExifInterface(file.absolutePath).apply {
-        setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
-        saveAttributes()
-      }
-    }
-    return Uri.fromFile(file).toString()
-  }
+  ): String = testJpeg(context, width, height, localFiles, orientation)
+
+  private fun photoDocument(photoId: String) =
+      firestore.collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION).document(photoId)
 
   private suspend fun savedDocument(photoId: String): Map<String, Any> =
       withContext(Dispatchers.IO) {
@@ -276,8 +297,5 @@ class PhotoRepositoryFirestoreTest {
             .exists()
       }
 
-  private fun decode(base64: String): Bitmap {
-    val bytes = Base64.decode(base64, Base64.NO_WRAP)
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-  }
+  private fun decode(base64: String): Bitmap = decodePhoto(base64)
 }

@@ -24,12 +24,29 @@ class FakePetTagRepository(
   val linkedTags: List<PetTag>
     get() = tags.values.toList()
 
+  /**
+   * Every write asked of this repository, in order, failed ones included, e.g. `linkTag(TAG, pet-1,
+   * showPhone=true, showEmail=false)`. Lets a test check that one action makes exactly one write.
+   */
+  val writes = mutableListOf<String>()
+
   /** Predictable ids in the real format: 32 uppercase hex characters (…0001, …0002, ...). */
   override fun getNewId(): String = "%032X".format(++lastId)
 
-  override suspend fun linkTag(tagId: String, petId: String): Result<Unit> {
+  override suspend fun linkTag(
+      tagId: String,
+      petId: String,
+      showPhone: Boolean,
+      showEmail: Boolean,
+  ): Result<Unit> {
+    writes += "linkTag($tagId, $petId, showPhone=$showPhone, showEmail=$showEmail)"
     failure?.let {
       return Result.failure(it)
+    }
+    if (!showPhone && !showEmail) {
+      return Result.failure(
+          IllegalArgumentException("At least one contact method must remain visible")
+      )
     }
     val existingTag = tags[tagId]
     if (existingTag != null && existingTag.ownerId != ownerId) {
@@ -42,15 +59,16 @@ class FakePetTagRepository(
             petId = petId,
             ownerId = ownerId,
             linkedAtMillis = now(),
-            showPhone = true,
-            showEmail = true,
-            contactPhone = ownerProfile.phone,
-            contactEmail = ownerProfile.email,
+            showPhone = showPhone,
+            showEmail = showEmail,
+            contactPhone = ownerProfile.phone.takeIf { showPhone },
+            contactEmail = ownerProfile.email.takeIf { showEmail },
         )
     return Result.success(Unit)
   }
 
   override suspend fun unlinkTag(tagId: String): Result<Unit> {
+    writes += "unlinkTag($tagId)"
     failure?.let {
       return Result.failure(it)
     }
@@ -86,6 +104,7 @@ class FakePetTagRepository(
       phone: String?,
       email: String?,
   ): Result<Unit> {
+    writes += "setVisibleContacts($tagId, showPhone=$showPhone, showEmail=$showEmail)"
     failure?.let {
       return Result.failure(it)
     }

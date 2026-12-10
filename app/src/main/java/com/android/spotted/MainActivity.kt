@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
+// Portions of this code were generated with the help of Copilot.
 package com.android.spotted
 
 import android.content.Intent
@@ -29,11 +30,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -49,10 +53,12 @@ import com.android.spotted.data.notification.SystemNotifier
 import com.android.spotted.data.notification.SystemNotifier.Companion.EXTRA_ROUTE
 import com.android.spotted.data.photo.FirestorePhotoFetcher
 import com.android.spotted.model.alert.parseAlertLink
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.resources.C
 import com.android.spotted.ui.MainViewModel
 import com.android.spotted.ui.NearbyAlertsViewModel
 import com.android.spotted.ui.StartDestination
+import com.android.spotted.ui.SyncBanner
 import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
@@ -67,8 +73,11 @@ import com.android.spotted.ui.home.HomeScreen
 import com.android.spotted.ui.linktag.LinkTagScreen
 import com.android.spotted.ui.linktag.LinkTagViewModel
 import com.android.spotted.ui.map.AlertsMapScreen
+import com.android.spotted.ui.myalert.FoundFormScreen
+import com.android.spotted.ui.myalert.FoundFormViewModel
 import com.android.spotted.ui.myalert.MyAlertScreen
 import com.android.spotted.ui.myalert.MyAlertViewModel
+import com.android.spotted.ui.mysightings.MySightingsScreen
 import com.android.spotted.ui.notifications.NotificationsScreen
 import com.android.spotted.ui.notifications.SightingNotifierViewModel
 import com.android.spotted.ui.personalinfo.PersonalInfoScreen
@@ -81,6 +90,8 @@ import com.android.spotted.ui.scantag.ScanTagScreen
 import com.android.spotted.ui.settings.SettingsScreen
 import com.android.spotted.ui.sighting.ReportSightingScreen
 import com.android.spotted.ui.sighting.ReportSightingViewModel
+import com.android.spotted.ui.thanks.ThanksScreen
+import com.android.spotted.ui.thanks.ThanksViewModel
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.isDarkTheme
 
@@ -115,10 +126,19 @@ object Route {
   /** The owner's view of their own alert: sightings, likely area, "My pet is home". */
   private const val MY_ALERT_BASE = "my_alert"
   const val MY_ALERT = "$MY_ALERT_BASE/{$ALERT_ID}"
+  /** "Thank your helpers", opened from My alert once the owner's pet is home. */
+  private const val THANKS_BASE = "thanks"
+  const val THANKS = "$THANKS_BASE/{$ALERT_ID}"
+  /** Optional details about how and where the owner's pet was found. */
+  private const val FOUND_FORM_BASE = "found_form"
+  const val FOUND_FORM = "$FOUND_FORM_BASE/{$ALERT_ID}"
+  const val FOUND_CLOSED_RESULT = "found_closed"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
   const val SETTINGS = "settings"
+  /** The user's own sightings and what each owner decided, opened from the Helper profile. */
+  const val MY_SIGHTINGS = "my_sightings"
 
   fun petProfile(petId: String) = "$PET/$petId"
 
@@ -127,6 +147,10 @@ object Route {
   fun linkTag(petId: String) = "$LINK_TAG_BASE/$petId"
 
   fun myAlert(alertId: String) = "$MY_ALERT_BASE/$alertId"
+
+  fun thanks(alertId: String) = "$THANKS_BASE/$alertId"
+
+  fun foundForm(alertId: String) = "$FOUND_FORM_BASE/$alertId"
 
   fun alertDetail(alertId: String) = "$ALERT/$alertId"
 
@@ -250,7 +274,8 @@ fun SpottedApp(
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
   // Added here once, so every screen gets it without adding it itself
-  WithAppOfflineBanner(state.isOnline, navController, modifier) { contentModifier ->
+  WithAppOfflineBanner(state.isOnline, navController, modifier, syncBannerText(state.syncBanner)) {
+      contentModifier ->
     AppNavHost(navController, contentModifier)
   }
 }
@@ -281,18 +306,25 @@ private fun AppNavHost(navController: NavHostController, modifier: Modifier) {
 private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Route.ADD_PETS)
 
 /**
- * Whether the app-wide offline banner shows on the screen at [route]: only offline, never before
- * the first screen is open, and never before sign-in is done. It is the only "You're offline" in
- * the app and follows the connection live: Home and Report sighting keep their own notes (saved
- * alerts with Retry, sighting kept on the phone), without saying it again.
+ * Whether the app-wide banner may show on the screen at [route]: never before the first screen is
+ * open, and never before sign-in is done.
  */
-fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
-    !isOnline && route != null && route !in ROUTES_BEFORE_SIGN_IN
+fun showsAppBanner(route: String?): Boolean = route != null && route !in ROUTES_BEFORE_SIGN_IN
 
 /**
- * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],
- * when [showsAppOfflineBanner] says so. The screen is pushed down instead of covered, so the banner
- * never hides anything whatever the screen's top bar.
+ * Whether the app-wide banner says "You're offline" on the screen at [route]: only offline, where
+ * [showsAppBanner] allows it. It is the only "You're offline" in the app and follows the connection
+ * live: Home and Report sighting keep their own notes (saved alerts with Retry, sighting kept on
+ * the phone), without saying it again.
+ */
+fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
+    !isOnline && showsAppBanner(route)
+
+/**
+ * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController]:
+ * offline (see [showsAppOfflineBanner]), or online when [syncText] has something to say about
+ * syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the banner never
+ * hides anything whatever the screen's top bar.
  *
  * @param content the screens, drawn with the modifier it is given.
  */
@@ -301,16 +333,21 @@ fun WithAppOfflineBanner(
     isOnline: Boolean,
     navController: NavController,
     modifier: Modifier = Modifier,
+    syncText: String? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
-  val showsBanner = showsAppOfflineBanner(isOnline, route)
+  // The sync status (#623) also shows online: what is being sent, or a refused change
+  val showsBanner =
+      showsAppOfflineBanner(isOnline, route) || (syncText != null && showsAppBanner(route))
   // The screens' background behind the banner, so the strip above the screen looks like part of it
   // in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
     Column(Modifier.fillMaxSize()) {
       if (showsBanner) {
-        OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+        val bannerModifier =
+            Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp)
+        OfflineBanner(bannerModifier, syncText ?: stringResource(R.string.offline_banner_text))
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =
@@ -319,6 +356,33 @@ fun WithAppOfflineBanner(
     }
   }
 }
+
+/** The app-wide banner's words for [banner], or null to keep the plain "You're offline". */
+@Composable
+private fun syncBannerText(banner: SyncBanner?): String? =
+    when (banner) {
+      null -> null
+      is SyncBanner.Waiting ->
+          pluralStringResource(R.plurals.sync_banner_waiting, banner.count, banner.count)
+      is SyncBanner.Sending ->
+          pluralStringResource(R.plurals.sync_banner_sending, banner.count, banner.count)
+      is SyncBanner.Refused ->
+          stringResource(
+              R.string.sync_banner_refused,
+              stringResource(
+                  when (banner.kind) {
+                    WriteKind.PET -> R.string.sync_what_pet
+                    WriteKind.ALERT -> R.string.sync_what_alert
+                    WriteKind.PROFILE -> R.string.sync_what_profile
+                    WriteKind.BLOCK -> R.string.sync_what_block
+                    WriteKind.SIGHTING -> R.string.sync_what_sighting
+                    WriteKind.PHOTO -> R.string.sync_what_photo
+                    WriteKind.REPORT -> R.string.sync_what_report
+                    WriteKind.PREFERENCES -> R.string.sync_what_preferences
+                  }
+              ),
+          )
+    }
 
 /**
  * Opens the screen for [destination] whenever it changes, clearing the back stack. The last
@@ -400,10 +464,12 @@ fun NavGraphBuilder.addPetsDestination(
  * missing screen, [alertDetailContent] an alert's detail, [addPetContent] Add pets opened from
  * Home, [petProfileContent] one of the user's pets, [reportSightingContent] Report sighting (for an
  * alert, or none from the Camera tab), [mapContent] the Map tab, [profileContent] the Helper
- * profile (Profile tab), [editProfileContent] the profile form it opens, [editPetContent] the edit
- * form of a pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the
- * owner's own alert, opened from a missing pet on Home, and [settingsContent] the Settings screen;
- * tests replace them to use hand-built states instead of the real ViewModels.
+ * profile (Profile tab), [editProfileContent] the profile form it opens, [mySightingsContent] the
+ * user's own sightings, also opened from the Helper profile, [editPetContent] the edit form of a
+ * pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the owner's own
+ * alert, opened from a missing pet on Home, [thanksContent] "Thank your helpers", opened from My
+ * alert once the pet is home, and [settingsContent] the Settings screen; tests replace them to use
+ * hand-built states instead of the real ViewModels.
  */
 fun NavGraphBuilder.homeDestinations(
     navController: NavController,
@@ -411,6 +477,7 @@ fun NavGraphBuilder.homeDestinations(
       HomeScreen(
           onReportMissingClick = navigation.onReportMissingClick,
           onAlertClick = navigation.onAlertClick,
+          onSeenPetClick = navigation.onSeenPetClick,
           onAddPetClick = navigation.onAddPetClick,
           onPetClick = navigation.onPetClick,
           onMissingPetClick = navigation.onMissingPetClick,
@@ -428,12 +495,42 @@ fun NavGraphBuilder.homeDestinations(
         { onBack, onOpenAlert ->
           NotificationsScreen(onBack = onBack, onOpenAlert = onOpenAlert)
         },
-    myAlertContent: @Composable (alertId: String, onBack: () -> Unit) -> Unit = { alertId, onBack ->
-      MyAlertScreen(
-          viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
-          onBack = onBack,
+    myAlertContent:
+        @Composable
+        (
+            alertId: String,
+            foundClosed: Boolean,
+            onFoundClosedHandled: () -> Unit,
+            onMarkFound: () -> Unit,
+            onBack: () -> Unit,
+        ) -> Unit =
+        { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
+          MyAlertScreen(
+              viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
+              onBack = onBack,
+              onMarkFound = onMarkFound,
+              reloadAfterFound = foundClosed,
+              onReloadAfterFoundHandled = onFoundClosedHandled,
+              onThankHelpers = { navController.navigate(Route.thanks(alertId)) },
+          )
+        },
+    thanksContent: @Composable (alertId: String, onDone: () -> Unit) -> Unit = { alertId, onDone ->
+      ThanksScreen(
+          viewModel = viewModel(key = alertId, factory = ThanksViewModel.Factory(alertId)),
+          onDone = onDone,
       )
     },
+    foundFormContent:
+        @Composable
+        (alertId: String, onDone: () -> Unit, onBack: () -> Unit) -> Unit =
+        { alertId, onDone, onBack ->
+          FoundFormScreen(
+              viewModel =
+                  viewModel(key = "found-$alertId", factory = FoundFormViewModel.Factory(alertId)),
+              onDone = onDone,
+              onBack = onBack,
+          )
+        },
     reportMissingContent: @Composable (onDone: () -> Unit) -> Unit = { onDone ->
       ReportMissingScreen(
           onBack = onDone,
@@ -513,6 +610,12 @@ fun NavGraphBuilder.homeDestinations(
     editProfileContent: @Composable (onDone: () -> Unit) -> Unit = { onDone ->
       PersonalInfoScreen(onBack = onDone, onSaved = onDone)
     },
+    mySightingsContent:
+        @Composable
+        (onBack: () -> Unit, onOpenAlert: (alertId: String) -> Unit) -> Unit =
+        { onBack, onOpenAlert ->
+          MySightingsScreen(onBack = onBack, onOpenAlert = onOpenAlert)
+        },
     settingsContent: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
       SettingsScreen(onBack = onBack)
     },
@@ -527,6 +630,9 @@ fun NavGraphBuilder.homeDestinations(
                 dropUnlessResumed { navController.navigate(Route.REPORT_MISSING) },
             onAlertClick = { alertId ->
               if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
+            },
+            onSeenPetClick = { alertId ->
+              if (entry.isResumed()) navController.navigate(Route.reportSighting(alertId))
             },
             onAddPetClick = dropUnlessResumed { navController.navigate(Route.ADD_PET) },
             onPetClick = { petId ->
@@ -574,10 +680,16 @@ fun NavGraphBuilder.homeDestinations(
             onMapClick = dropUnlessResumed { navController.navigate(Route.MAP) },
             onCameraClick = dropUnlessResumed { navController.navigate(Route.NEW_SIGHTING) },
             onEditProfileClick = dropUnlessResumed { navController.navigate(Route.EDIT_PROFILE) },
+            onMySightingsClick = dropUnlessResumed { navController.navigate(Route.MY_SIGHTINGS) },
         )
     )
   }
   composable(Route.EDIT_PROFILE) { editProfileContent { navController.popBackStackSafely() } }
+  composable(Route.MY_SIGHTINGS) { entry ->
+    mySightingsContent({ navController.popBackStackSafely() }) { alertId ->
+      if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
+    }
+  }
   composable(Route.MAP) { entry ->
     mapContent({ navController.popBackStackSafely() }) { alertId ->
       if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
@@ -623,9 +735,40 @@ fun NavGraphBuilder.homeDestinations(
     reportSightingContent(null) { navController.popBackStackSafely() }
   }
   composable(Route.MY_ALERT) { entry ->
-    myAlertContent(entry.arguments?.getString(Route.ALERT_ID).orEmpty()) {
+    val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
+    // Set by the found form; read as a flow and cleared once handled, not during composition
+    val foundClosed by
+        entry.savedStateHandle
+            .getStateFlow(Route.FOUND_CLOSED_RESULT, false)
+            .collectAsStateWithLifecycle()
+    myAlertContent(
+        alertId,
+        foundClosed,
+        { entry.savedStateHandle[Route.FOUND_CLOSED_RESULT] = false },
+        dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
+    ) {
       navController.popBackStackSafely()
     }
+  }
+  // Back to the "My pet is home" screen
+  composable(Route.THANKS) { entry ->
+    thanksContent(entry.arguments?.getString(Route.ALERT_ID).orEmpty()) {
+      navController.popBackStackSafely()
+    }
+  }
+  composable(Route.FOUND_FORM) { entry ->
+    val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
+    foundFormContent(
+        alertId,
+        {
+          navController
+              .getBackStackEntry(Route.MY_ALERT)
+              .savedStateHandle
+              .set(Route.FOUND_CLOSED_RESULT, true)
+          navController.popBackStackSafely()
+        },
+        { navController.popBackStackSafely() },
+    )
   }
 }
 
@@ -633,6 +776,8 @@ fun NavGraphBuilder.homeDestinations(
 data class HomeNavigation(
     val onReportMissingClick: () -> Unit,
     val onAlertClick: (alertId: String) -> Unit,
+    /** Opens Report sighting for an alert's pet ("I have seen this pet"). */
+    val onSeenPetClick: (alertId: String) -> Unit = {},
     val onAddPetClick: () -> Unit = {},
     val onPetClick: (petId: String) -> Unit = {},
     /** Opens My alert for one of the user's missing pets. */

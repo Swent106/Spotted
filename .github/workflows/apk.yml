@@ -1,6 +1,7 @@
 # Portions of this file were generated with the help of Claude (Anthropic).
 # Builds an installable debug APK on every push to main, and on demand from the Actions tab
 # ("Run workflow"). Download it from the run's Artifacts section.
+# Pushing a tag v* (e.g. v1.0-m3) also publishes that APK on the Releases page (#640).
 # Actions are pinned to full commit SHAs (version in the comment): a tag like v4 can be moved to
 # other code, a commit cannot.
 name: Build APK
@@ -8,6 +9,7 @@ name: Build APK
 on:
   push:
     branches: [ "main" ]
+    tags: [ "v*" ]
   # Also on PRs that change how the APK is built (workflow, signing, build scripts, dependencies,
   # manifest), so a broken build is caught before merging
   pull_request:
@@ -24,7 +26,8 @@ on:
       - "gradle/wrapper/gradle-wrapper.properties"
   workflow_dispatch:
 
-# Least privilege: the job only reads the repository. Uploading artifacts needs no extra permission.
+# Least privilege: the build only reads the repository. Uploading artifacts needs no extra
+# permission. Only the release job, on a tag, can write (it creates the release).
 permissions:
   contents: read
 
@@ -63,3 +66,22 @@ jobs:
           name: spotted-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # download the APK built above
+      contents: write # create the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # gh is preinstalled on the runner, so no third-party action gets write access
+      - name: Publish the APK on the Releases page
+        run: |
+          gh run download "${{ github.run_id }}" --name spotted-apk --dir apk
+          mv apk/*.apk "spotted-$TAG.apk"
+          gh release create "$TAG" "spotted-$TAG.apk" --title "Spotted $TAG" --generate-notes

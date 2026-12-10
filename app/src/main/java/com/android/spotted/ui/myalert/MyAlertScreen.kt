@@ -6,12 +6,9 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.util.TypedValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +50,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -77,11 +75,14 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.NumberPin
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.components.showLikelyArea
+import com.android.spotted.ui.components.sightingPin
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
@@ -113,6 +114,8 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
+  /** Why "It's my pet" and "Restore" are disabled while offline. */
+  const val OFFLINE_REASON = "myAlert_offlineReason"
   /** The full-screen "pet is home" celebration. */
   const val FOUND_SCREEN = "myAlertFoundScreen"
   const val FOUND_CONFETTI = "myAlertFoundConfetti"
@@ -152,12 +155,27 @@ data class SightingMarker(
 /**
  * "My alert" wired to [viewModel]: shows [MyAlertContent] with its state and sends the owner's
  * actions to the ViewModel. Calls [onBack] on Back, and once the alert is closed ("My pet is
- * home"), since there is nothing left to review.
+ * home"), since there is nothing left to review. Calls [onThankHelpers] from "Thank your helpers"
+ * on the "My pet is home" screen.
  */
 @Composable
-fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
+fun MyAlertScreen(
+    viewModel: MyAlertViewModel,
+    onBack: () -> Unit,
+    onMarkFound: () -> Unit = viewModel::markFound,
+    reloadAfterFound: Boolean = false,
+    /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
+    onReloadAfterFoundHandled: () -> Unit = {},
+    onThankHelpers: () -> Unit = {},
+) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
+  LaunchedEffect(reloadAfterFound) {
+    if (reloadAfterFound) {
+      viewModel.reloadAfterFound()
+      onReloadAfterFoundHandled()
+    }
+  }
   LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
     if (state.isClosed && !state.showFoundNextSteps) onBack()
   }
@@ -167,7 +185,8 @@ fun MyAlertScreen(viewModel: MyAlertViewModel, onBack: () -> Unit) {
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
-      onMarkFound = viewModel::markFound,
+      onMarkFound = onMarkFound,
+      onThankHelpers = onThankHelpers,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
@@ -298,6 +317,9 @@ fun MyAlertContent(
         // An error with a loaded alert comes from a failed action (confirm, dismiss, pet is home):
         // it is shown above the list, so the owner keeps what they were looking at and can retry
         state.errorMessage?.let { ErrorMessage(it) }
+        state.offlineReason?.let {
+          OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
+        }
 
         Text("LATEST SIGHTINGS", style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel))
         if (state.sightings.isEmpty()) {
@@ -313,6 +335,7 @@ fun MyAlertContent(
               sighting = sighting,
               title = state.sightingTitle(sighting),
               trustLevel = state.reporterTrustLevels[sighting.reporterId],
+              canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
               onDismiss = { onDismiss(sighting.id) },
           )
@@ -335,6 +358,7 @@ fun MyAlertContent(
                   title = state.sightingTitle(sighting),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
+                  canRestore = state.canConfirmOrRestore,
                   onRestore = { onRestore(sighting.id) },
               )
             }
@@ -429,6 +453,7 @@ private fun SightingRow(
     sighting: Sighting,
     title: String,
     trustLevel: TrustLevel?,
+    canConfirm: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -469,6 +494,7 @@ private fun SightingRow(
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = onConfirm,
+            enabled = canConfirm,
             colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
             modifier = Modifier.weight(1f).testTag(MyAlertScreenTestTags.confirm(sighting.id)),
         ) {
@@ -496,6 +522,7 @@ private fun HiddenSightingRow(
     title: String,
     trustLevel: TrustLevel?,
     voteCount: Int?,
+    canRestore: Boolean,
     onRestore: () -> Unit,
 ) {
   Row(
@@ -518,6 +545,7 @@ private fun HiddenSightingRow(
         trustLevel?.let { TrustBadge(it) }
         Text(
             "Flagged as false" +
+                // Unknown offline: the offline reason above says why the count is missing
                 (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
             style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
         )
@@ -526,28 +554,20 @@ private fun HiddenSightingRow(
     Spacer(Modifier.width(8.dp))
     Text(
         "Restore",
-        style = jakarta(11, 14f, 700, SpottedTheme.colors.blueText),
+        style =
+            jakarta(
+                11,
+                14f,
+                700,
+                if (canRestore) SpottedTheme.colors.blueText else SpottedTheme.colors.textSecondary,
+            ),
         modifier =
             Modifier.clip(CircleShape)
                 .background(SpottedTheme.colors.blue.copy(alpha = 0.12f))
-                .clickable(onClick = onRestore)
+                .clickable(enabled = canRestore, onClick = onRestore)
                 .padding(horizontal = 12.dp, vertical = 5.dp)
                 .testTag(MyAlertScreenTestTags.restore(sighting.id)),
     )
-  }
-}
-
-/** The sighting's number, in the same blue ring as its pin on the map. */
-@Composable
-private fun NumberPin(number: Int) {
-  Box(
-      Modifier.size(30.dp)
-          .clip(CircleShape)
-          .background(SpottedTheme.colors.surface)
-          .border(2.dp, SpottedTheme.colors.blue, CircleShape),
-      contentAlignment = Alignment.Center,
-  ) {
-    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blueText))
   }
 }
 
@@ -745,7 +765,8 @@ private fun MapView.showSightings(
   }
   markers.forEach { marker ->
     val point = GeoPoint(marker.location.latitude, marker.location.longitude)
-    val (icon, anchorU, anchorV) = sightingPin(marker.number, marker.headingDegrees, colors)
+    val (icon, anchorU, anchorV) =
+        sightingPin(marker.number, marker.headingDegrees, colors.blue, colors.fill)
     overlays.add(pin(point, icon, anchorU, anchorV))
   }
   invalidate()
@@ -758,64 +779,6 @@ private fun MapView.pin(point: GeoPoint, icon: Drawable, anchorU: Float, anchorV
       setAnchor(anchorU, anchorV)
       infoWindow = null
     }
-
-/**
- * Figma "Pin 1": the number in a white circle with a blue ring, and a blue badge at the top right
- * with an arrow turned to [heading] when it is known. Returns the icon and where its circle's
- * centre is (the point on the map), as fractions of its size.
- */
-private fun MapView.sightingPin(
-    number: Int,
-    heading: Int?,
-    colors: PinColors,
-): Triple<BitmapDrawable, Float, Float> {
-  val dp = resources.displayMetrics.density
-  val radius = PIN_DP / 2 * dp
-  val ring = 2.5f * dp
-  val badgeRadius = BADGE_DP / 2 * dp
-  // The badge sticks out above and to the right of the circle (Figma: x + 28 dp, y - 14 dp)
-  val width = (BADGE_LEFT_DP + BADGE_DP) * dp
-  val height = (BADGE_ABOVE_DP + PIN_DP) * dp
-  val bitmap = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
-  val canvas = Canvas(bitmap)
-  val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  val cx = radius
-  val cy = BADGE_ABOVE_DP * dp + radius
-
-  canvas.drawCircle(cx, cy, radius - ring / 2, paint.apply { color = colors.fill })
-  paint.apply {
-    style = Paint.Style.STROKE
-    strokeWidth = ring
-    color = colors.blue
-  }
-  canvas.drawCircle(cx, cy, radius - ring / 2, paint)
-  paint.apply {
-    style = Paint.Style.FILL
-    textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
-    typeface = Typeface.DEFAULT_BOLD
-    textAlign = Paint.Align.CENTER
-  }
-  canvas.drawText("$number", cx, cy - (paint.descent() + paint.ascent()) / 2, paint)
-
-  heading?.let {
-    val bx = BADGE_LEFT_DP * dp + badgeRadius
-    val by = badgeRadius
-    canvas.drawCircle(bx, by, badgeRadius, paint.apply { color = colors.blue })
-    // An arrow pointing north, then turned to the heading
-    canvas.rotate(it.toFloat(), bx, by)
-    paint.apply {
-      style = Paint.Style.STROKE
-      strokeWidth = 1.5f * dp
-      strokeCap = Paint.Cap.ROUND
-      color = colors.fill
-    }
-    val arm = badgeRadius / 2
-    canvas.drawLine(bx, by + arm, bx, by - arm, paint)
-    canvas.drawLine(bx - arm * 0.6f, by - arm * 0.4f, bx, by - arm, paint)
-    canvas.drawLine(bx + arm * 0.6f, by - arm * 0.4f, bx, by - arm, paint)
-  }
-  return Triple(BitmapDrawable(resources, bitmap), cx / width, cy / height)
-}
 
 /** The likely centre without the pet's photo: a white circle with a red ring and a red dot. */
 private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
@@ -846,10 +809,6 @@ private fun formatPlace(location: Location): String =
 
 private const val MAP_ZOOM = 15.0
 private val MAP_HEIGHT = 470.dp
-private const val PIN_DP = 30f
-private const val BADGE_DP = 20f
-private const val BADGE_LEFT_DP = 28f
-private const val BADGE_ABOVE_DP = 14f
 private const val LIKELY_PIN_DP = 40f
 /** How far the sheet slides over the bottom of the map. */
 private val SHEET_OVERLAP = 24.dp

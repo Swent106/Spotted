@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.update
  * In-memory [SightingRepository] for ViewModel tests.
  * - Ids are deterministic: "sighting-1", "sighting-2", …
  * - [reportFailure] / [queryFailure] / [observeFailure] / [statusFailure]: set one to make the
- *   matching calls fail with it.
+ *   matching calls fail with it. [queryFailureFor] fails [getSightingsForAlert] for those alerts
+ *   only.
  * - [reportedSightings]: everything reported, in order, so tests can check what was saved.
  * - [observeSightingsForAlert] and [observeSightingsByReporter] are live: reporting a sighting or
  *   changing a status emits again. [observeFailure] and [emitObservationFailure] /
@@ -35,6 +36,7 @@ class FakeSightingRepository : SightingRepository {
 
   var reportFailure: Throwable? = null
   var queryFailure: Throwable? = null
+  var queryFailureFor: Set<String> = emptySet()
   var observeFailure: Throwable? = null
   var statusFailure: Throwable? = null
   var signedInUserId: String? = null
@@ -73,6 +75,7 @@ class FakeSightingRepository : SightingRepository {
     queryFailure?.let {
       return Result.failure(it)
     }
+    if (alertId in queryFailureFor) return Result.failure(Exception("query failed for $alertId"))
     return Result.success(sightingsOf(sightings.value, alertId))
   }
 

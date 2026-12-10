@@ -29,8 +29,8 @@ import com.android.spotted.model.moderation.ReportRepository
 import com.android.spotted.model.moderation.UserReport
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
+import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +127,7 @@ class AlertDetailViewModel(
               _uiState.update { it.copy(sightingsErrorMessage = SIGHTINGS_LOAD_FAILED) }
               return
             }
-            .filter { sighting -> sighting.status in PUBLIC_STATUSES }
+            .filter { sighting -> sighting.status.isPublic() }
             .sortedByDescending(Sighting::seenAtMillis)
     _uiState.update {
       it.copy(
@@ -245,9 +245,6 @@ class AlertDetailViewModel(
     /** Also when it was already reported before: the server refuses a second report. */
     const val REPORT_FAILED = "Couldn't send the report. You may have reported it already."
     const val ALREADY_REPORTED = "You already reported this alert."
-
-    /** Dismissed sightings and those hidden by the votes are only shown to the owner. */
-    private val PUBLIC_STATUSES = setOf(SightingStatus.PENDING, SightingStatus.CONFIRMED)
 
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {

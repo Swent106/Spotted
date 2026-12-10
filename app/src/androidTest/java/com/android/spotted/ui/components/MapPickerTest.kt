@@ -50,6 +50,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 
 class MapPickerTest {
 
@@ -60,6 +62,7 @@ class MapPickerTest {
       location: Location?,
       radiusKm: Int = 3,
       onLocationChange: (Location) -> Unit = {},
+      pinOnly: Boolean = false,
   ) {
     composeTestRule.setContent {
       MapPicker(
@@ -68,6 +71,7 @@ class MapPickerTest {
           onLocationChange = onLocationChange,
           title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
+          pinOnly = pinOnly,
       )
     }
   }
@@ -106,6 +110,23 @@ class MapPickerTest {
     composeTestRule
         .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
         .assertDoesNotExist()
+  }
+
+  @Test
+  fun withoutRadius_showsPinPickerHint_andASinglePinWithoutACircle() {
+    setContent(location = DefaultMapCenter, radiusKm = 0, pinOnly = true)
+
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
+        .assertTextEquals("Tap the map to place a pin")
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.RADIUS_LABEL, useUnmergedTree = true)
+        .assertDoesNotExist()
+    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
+    composeTestRule.runOnIdle {
+      assertTrue("No circle should be drawn", map.overlays.none { it is Polygon })
+      assertEquals(1, map.overlays.count { it is Marker })
+    }
   }
 
   @Test
@@ -154,6 +175,36 @@ class MapPickerTest {
   }
 
   @Test
+  fun dragOnThePinOnlyPreview_scrollsThePage_andLeavesTheMapAndPinStill() {
+    lateinit var scroll: ScrollState
+    var tapped: Location? = null
+    composeTestRule.setContent {
+      scroll = rememberScrollState()
+      Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        MapPicker(
+            location = DefaultMapCenter,
+            radiusKm = 0,
+            onLocationChange = { tapped = it },
+            title = TITLE,
+            modifier = Modifier.fillMaxWidth().height(118.dp),
+            pinOnly = true,
+        )
+        Spacer(Modifier.height(2000.dp))
+      }
+    }
+    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
+    val before = composeTestRule.runOnIdle { map.mapCenter.latitude }
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performTouchInput { swipeUp() }
+    composeTestRule.waitForIdle()
+
+    // #540 in pin-only mode: a drag is not a tap, so it only scrolls the page
+    assertTrue("The page should scroll", scroll.value > 0)
+    assertEquals(before, composeTestRule.runOnIdle { map.mapCenter.latitude }, 0.0)
+    assertEquals("A drag should not move the pin", null, tapped)
+  }
+
+  @Test
   fun tappingThePreview_opensTheMapInFullScreen_withItsTexts() {
     setContent(location = DefaultMapCenter, radiusKm = 3)
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
@@ -184,6 +235,26 @@ class MapPickerTest {
     // The click lands on the centre of the map, which shows DefaultMapCenter when no location is
     // set. The tolerance (~1 km) covers rounding to the nearest pixel.
     val location = tapped!!
+    assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
+    assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
+
+  @Test
+  fun tappingPinOnlyMap_reportsTheTappedLocation() {
+    var tapped: Location? = null
+    setContent(
+        location = null,
+        radiusKm = 0,
+        onLocationChange = { tapped = it },
+        pinOnly = true,
+    )
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
+
+    // In pin-only mode a tap places the pin; it doesn't open the full-screen map
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    val location = tapped ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
     assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
   }

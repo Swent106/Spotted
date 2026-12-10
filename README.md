@@ -29,31 +29,39 @@ Spotted turns the people around you into a search network. The owner posts an al
 - See the area where your pet most likely is, based on where it has been seen
 - Close the alert when it comes home
 
+**Before your pet gets lost**
+- Give it a profile: photos, details, allergies and how to approach it
+- Link an NFC tag on its collar, and choose which of your contacts it shows
+
 **If you want to help**
 - Get notified when a pet goes missing close to you, within the radius you choose
 - Report a sighting by taking a photo, the place and time are filled in for you
 - Report an animal that looks lost even when no alert matches it
-- Keep track of the pets you helped bring home, and earn badges along the way
+- Scan the tag of a pet you found: see how to care for it, call its owner, and report where it is
+  if it is lost
+- Flag sightings that look false, and see what became of each sighting you sent
 
 ## Status
 
 | Feature | Status |
 |---|---|
 | Google sign-in and onboarding (profile, home area, pets) | ✅ Done |
-| Pets with several photos, edit and delete | ✅ Done |
+| Pets with several photos, details, edit and delete | ✅ Done |
 | Home: your pets and lost pets near you; Map tab | ✅ Done |
 | Report your pet missing, share the alert as a link | ✅ Done |
-| Report a sighting: GPS, compass direction, photo checked by ML Kit | ✅ Done |
+| Report a sighting: GPS or a place on the map, compass direction, photo checked by ML Kit, what the animal was doing | ✅ Done |
 | My alert: sightings on a map, confirm or dismiss, likely area | ✅ Done |
-| "Pet is home" screen, close the alert | ✅ Done |
+| "Pet is home": celebration, close the alert, "How was it found?" | ✅ Done |
 | Trust score and votes on false sightings | ✅ Done |
+| My sightings: what became of each sighting the user sent | ✅ Done |
 | NFC tags: link a tag, scan it to see the pet and reach its owner | ✅ Done |
-| Offline: cached alerts, sightings sent once back online, offline banner | ✅ Done |
+| Offline: cached alerts, sightings sent once back online, saves that don't wait for the server, offline banner | ✅ Done |
 | Notifications in the app and on the phone while the app runs, with preferences | ✅ Done |
 | Settings: theme, notifications, sign out, delete account | ✅ Done |
-| Thank your helpers, "How was it found?" | 🚧 In progress |
-| Block and report users (screens) | 🚧 In progress |
-| Smart location estimate (Gemini) | 🚧 In progress |
+| Thank your helpers (the helpers are picked; the screen is in review) | 🚧 In progress |
+| Block and report users (rules and repositories done; screens in progress) | 🚧 In progress |
+| Offline: actions that need the server say why they are disabled | 🚧 In progress |
+| Smart location estimate (the Gemini prompt is built; the call is in progress) | 🚧 In progress |
 | Badges on the helper profile | 🚧 Shown, not counted yet |
 | Push notifications with the app closed | 📋 Planned (needs Cloud Functions) |
 
@@ -94,11 +102,11 @@ the app, Android opens it in the app. Otherwise the browser shows a static page 
 | Area | Technologies                                                                                          |
 |---|-------------------------------------------------------------------------------------------------------|
 | Language | Kotlin 2.4                                                                                            |
-| UI | Jetpack Compose, Material 3, Navigation Compose, Coil (images) Osmdroid                               |
+| UI | Jetpack Compose, Material 3, Navigation Compose, Coil (images), osmdroid (OpenStreetMap maps)         |
 | Architecture | MVVM: Composable views, ViewModels exposing `StateFlow`, repositories behind interfaces               |
 | Concurrency | Kotlin Coroutines, `viewModelScope`                                                                   |
 | Authentication | Firebase Authentication with Google Sign-In (Credential Manager)                                      |
-| Backend | Cloud Firestore (data), Firebase Storage (photos), Firestore security rules                           |
+| Backend | Cloud Firestore (data and photos, offline cache), Firestore security rules, Firebase Hosting (shared links) |
 | Testing | JUnit 4, kotlinx-coroutines-test, Compose UI tests, Kaspresso, Robolectric, Mockito (+ mockito-kotlin) |
 | Firebase testing | Firebase Emulator Suite (Auth, Firestore), `@firebase/rules-unit-testing` for security rules          |
 | CI / quality | GitHub Actions, JaCoCo (coverage), SonarCloud, ktfmt (formatting)                                     |
@@ -137,25 +145,33 @@ How the pieces fit:
   (e.g. one open alert per pet, vote limits), so a modified client can't bypass them.
 
 The full diagram is in [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg).
-Its editable source is [`architecture.excalidraw`](docs/architecture/architecture.excalidraw): open
-it in https://excalidraw.com, update it when a feature is merged, then export the SVG again. The
-rules every contribution follows are in [`AGENTS.md`](AGENTS.md).
+It shows `main`, the open PRs (dashed boxes, with their number) and the tasks planned on the
+board (pink), so it also shows what comes next. Its editable source is
+[`architecture.excalidraw`](docs/architecture/architecture.excalidraw): open it in
+https://excalidraw.com, update it when a PR changes a screen, a ViewModel or a repository (the PR
+template asks), then export the SVG again. The rules every contribution follows are in
+[`AGENTS.md`](AGENTS.md).
+
+How the app works offline (what syncs later, what is greyed out, the conflict rules, how to test
+it and how to add an offline action) is in [`docs/offline.md`](docs/offline.md).
 
 ## Key components
 
 | Component | What it does | Where |
 |---|---|---|
 | Sign-in and profile | Google sign-in with Credential Manager, onboarding (profile, home area, alert radius, pets) | `auth`, `user`, `ui/authentification`, `ui/personalinfo` |
-| Pets | Pet profiles with several photos, edit and delete | `Pet`, `ui/addpets`, `ui/editpet`, `ui/petprofile` |
-| Alerts | Report a pet missing, share the alert as a link, close it when the pet is home. `openPetAlerts/{petId}` guarantees one open alert per pet. | `Alert`, `ui/report`, `ui/alertdetail` |
-| Sightings | Report a sighting with GPS, time, compass direction and a photo checked on the phone by ML Kit (animal detected, species pre-filled). Impossible sightings are refused. | `sighting`, `photo`, `ui/sighting` |
-| My alert and likely area | The owner sees the sightings on a map and in a list, confirms or dismisses them, and sees the area where the pet most likely is. Nearby places come from OpenStreetMap (Overpass). | `sighting`, `places`, `ui/myalert` |
+| Pets | Pet profiles with several photos, details (age, sex, size, allergies, behaviour), edit and delete. An edit sends only the changed fields. | `Pet`, `ui/addpets`, `ui/editpet`, `ui/petprofile` |
+| Alerts | Report a pet missing, share the alert as a link, close it when the pet is home. `openPetAlerts/{petId}` guarantees one open alert per pet. Alert detail shows the last seen place and the sightings, which other users can flag as false (map first with the likely area in review, #609). | `Alert`, `ui/report`, `ui/alertdetail` |
+| Pet is home | When the owner marks the pet as found: a celebration screen, then the optional "How was it found?" form, saved on the alert | `Alert`, `ui/myalert` (`FoundForm…`, `PetHomeCelebration.kt`) |
+| Sightings | Report a sighting with GPS (or a place picked on the map), time, compass direction, what the animal was doing, and a photo checked on the phone by ML Kit (animal detected, species pre-filled). Impossible sightings are refused. | `sighting`, `photo`, `ui/sighting` |
+| My sightings | Each sighting the user sent, and what became of it (waiting, confirmed, not the owner's pet, hidden by votes, pet home…) | `sighting`, `ui/mysightings` |
+| My alert and likely area | The owner sees the sightings on a map and in a list, confirms or dismisses them, and sees the area where the pet most likely is (`LikelyAreaEstimation`, from the confirmed sightings and the time since). Nearby places from OpenStreetMap (Overpass) are ready for the smart location estimate, which isn't wired yet. | `sighting`, `places`, `smartlocation`, `ui/myalert` |
 | Trust and votes | Each helper has a trust score from confirmed and false sightings. Other users can flag a false sighting; enough votes hide it, and the owner can restore it. | `trust`, `vote`, `ui/vote`, `ui/profile` |
 | Moderation | Blocked users' alerts are hidden from Home; blocking and reporting are enforced by the rules (screens in progress, #415) | `moderation` |
-| Thanks | After the pet is home, a "pet is home" screen counts the helpers; the owner picks whom to thank (screen in progress, #468) | `thanks`, `ui/thanks`, `ui/myalert` |
+| Thanks | After the pet is home, the owner picks which helpers to thank, among those with a confirmed sighting (screen in review, #468) | `thanks`, `ui/thanks` |
 | NFC tags | Link an NFC tag to a pet; anyone who scans it sees how to care for the pet and how to reach the owner | `tag`, `ui/linktag`, `ui/scantag` |
 | Notifications | A pet lost near the user's home, a new sighting on the user's alert, a thanks received. Shown in the app and as Android notifications while the app runs, filtered by the user's preferences (push with the app closed is planned). | `notification`, `ui/notifications` |
-| Offline | Recent alerts stay readable from the Firestore cache. A sighting reported offline is saved on the phone and sent by WorkManager once back online. A banner shows when the phone is offline. | `network`, `sighting` (`PendingSighting…`), `ui/components/OfflineBanner.kt` |
+| Offline | Recent alerts stay readable from the Firestore cache. A sighting reported offline is saved on the phone and sent by WorkManager once back online. Saves return as soon as the phone has them, and Firestore sends them later; a write the server refuses is reported afterwards (`WriteRejectionReporter`). A banner shows when the phone is offline. | `network`, `sync`, `sighting` (`PendingSighting…`), `ui/components/OfflineBanner.kt` |
 | Settings | Theme (light, dark, system), notification preferences, sign out, delete the account | `settings`, `ui/settings` |
 
 `model/` and `data/` share the same domain folder names (e.g. `model/tag/` and `data/tag/`).
@@ -197,6 +213,13 @@ on every push. We aim for 95 % line coverage or more; neither CI nor a coverage 
 |---|---|---|
 | `MainUserFlowTest` | Sign in → create the profile → add pets and see them on Home → report one missing → report a sighting → sign out | Find my lost pet, Account & pets |
 | `OwnerFlowTest` | Two users: the owner reports a pet missing → a passer-by sees the alert on Home and reports a sighting → the owner confirms it in My alert and marks the pet as home → the passer-by no longer sees the alert | Find my lost pet, Trust & community |
+| `CommunityFlowTest` | Two users: a passer-by reports two sightings on an owner's alert → the owner finds them in Notifications from the bell → confirms one and dismisses the other → the passer-by's trust counts only the confirmed one | Trust & community |
+| `TagScanFlowTest` | Two users: the owner links an NFC tag to their pet from its profile → a passer-by scans an unknown tag (not found), then the pet's tag (pet shown, not lost) → the owner reports the pet missing → the passer-by scans again and is offered "Report a sighting" | Pet identity (NFC tags) |
+
+Emulators have no Google account chooser, GPS or NFC: [`EndToEndTest`](app/src/androidTest/java/com/android/spotted/utils/EndToEndTest.kt)
+replaces them through test seams (`CredentialManagerProvider`, `LocationRepositoryProvider`,
+`NfcTagProvider` with `FakeNfc`). Everything else goes through the real screens, ViewModels and
+Firebase emulators.
 
 ## Releases
 
@@ -204,6 +227,14 @@ The APK to install on a phone is on the [Releases](https://github.com/Swent106/S
 page. It is built by GitHub Actions, never on a laptop. Every push to `main` also builds a debug
 APK, available as an artifact of the
 [Build APK](https://github.com/Swent106/Spotted/actions/workflows/apk.yml) workflow.
+
+To publish a release, tag `main` and push the tag; the same workflow attaches the APK it builds
+(`spotted-<tag>.apk`) to a new release:
+
+```
+git tag v1.0-m3
+git push origin v1.0-m3
+```
 
 ## Contributing
 
@@ -229,8 +260,9 @@ the workflow, for humans and AI agents alike.
 
 ## Links
 
-- Figma mockups: https://www.figma.com/design/Bb3hpy0YXe1jnjbBdt3Puk/Spotted-%E2%80%94-App-Screens?node-id=0-1&m=dev&t=wCctH9Uyp2n25q7d-1
+- Figma mockups, page **M3**: https://www.figma.com/design/Bb3hpy0YXe1jnjbBdt3Puk/Spotted-%E2%80%94-App-Screens?node-id=0-1
 - Architecture diagram: [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg)
+- Offline guide: [`docs/offline.md`](docs/offline.md)
 - Wiki: https://github.com/Swent106/Spotted/wiki
 - Scrum board: https://github.com/orgs/Swent106/projects/1
 

@@ -47,6 +47,7 @@ import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.TagWriter
 import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.components.rememberNfcTagWriter
@@ -69,6 +70,7 @@ object LinkTagScreenTestTags {
   const val RETRY_BUTTON = "link_tag_retry_button"
   const val DONE_BUTTON = "link_tag_done_button"
   const val CANCEL_BUTTON = "link_tag_cancel_button"
+  const val OFFLINE_REASON = "link_tag_offlineReason"
 }
 
 /**
@@ -339,10 +341,13 @@ private fun ContactsCard(
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
         R.string.link_tag_phone,
-        state.showPhone,
-        editable,
+        state.isPhoneShown,
+        editable && state.hasPhone,
         LinkTagScreenTestTags.PHONE_SWITCH,
         onShowPhoneChange,
+        detail = phoneDetail(state),
+        // Greyed out only without a number (Figma 15f), not while a tag is being linked
+        muted = !state.hasPhone,
     )
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
@@ -355,7 +360,23 @@ private fun ContactsCard(
   }
 }
 
-/** One contact and its switch. The whole row toggles, so its touch target is large enough. */
+/**
+ * What the phone row says under its label, as in the Figma: the owner's number, or that there is
+ * none yet once the profile says so. `null` while the profile is loading: the row then says whether
+ * the phone is shown, like the email row.
+ */
+@Composable
+private fun phoneDetail(state: LinkTagUiState): String? =
+    when {
+      state.ownerPhone == null -> null
+      !state.hasPhone -> stringResource(R.string.link_tag_no_phone)
+      else -> state.ownerPhone
+    }
+
+/**
+ * One contact and its switch. The whole row toggles, so its touch target is large enough. [muted]
+ * greys out the label, for a contact the owner doesn't have.
+ */
 @Composable
 private fun ContactRow(
     @StringRes label: Int,
@@ -363,8 +384,11 @@ private fun ContactRow(
     enabled: Boolean,
     testTag: String,
     onChange: (Boolean) -> Unit,
+    detail: String? = null,
+    muted: Boolean = false,
 ) {
   val colors = SpottedTheme.colors
+  val status = stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden)
   Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
@@ -378,9 +402,12 @@ private fun ContactRow(
               .testTag(testTag),
   ) {
     Column(Modifier.weight(1f)) {
-      Text(stringResource(label), style = jakarta(14, 18f, 700, colors.ink))
       Text(
-          stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden),
+          stringResource(label),
+          style = jakarta(14, 18f, 700, if (muted) colors.textMuted else colors.ink),
+      )
+      Text(
+          detail ?: status,
           style = jakarta(12, 16f, 500, colors.textSecondary),
       )
     }
@@ -411,6 +438,9 @@ private fun Footer(
 ) {
   val canStart = state.canStart && nfcReady
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    state.offlineReason?.let {
+      OfflineReason(stringResource(it), LinkTagScreenTestTags.OFFLINE_REASON)
+    }
     when (state.step) {
       LinkTagStep.Idle ->
           PrimaryButton(

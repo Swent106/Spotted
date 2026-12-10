@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.personalinfo
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAddressRepository
@@ -51,12 +52,117 @@ class PersonalInfoViewModelTest {
   }
 
   @Test
-  fun initialState_containsIdentityAndCannotSave() {
+  fun initialState_containsIdentity_isIncomplete_andShowsNoErrorYet() {
     val state = viewModel.uiState.value
 
     assertEquals("jamie@example.com", state.email)
-    assertFalse(state.canSave)
+    assertFalse(state.isFormComplete)
+    // The button stays tappable, so that tapping it can say what is missing
+    assertTrue(state.canSave)
+    assertNull(state.usernameError)
+    assertNull(state.firstNameError)
+    assertNull(state.nameError)
+    assertNull(state.homeAreaError)
   }
+
+  @Test
+  fun saveProfile_withEmptyForm_showsAnErrorUnderEachRequiredField_andDoesNotSave() =
+      runTest(testDispatcher) {
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(R.string.personal_info_username_missing, state.usernameError)
+        assertEquals(R.string.personal_info_first_name_missing, state.firstNameError)
+        assertEquals(R.string.personal_info_home_missing, state.homeAreaError)
+        assertNull("the last name is optional", state.nameError)
+        assertNull("no general message: each field says it", state.errorMessage)
+        assertEquals(0, userRepository.saveCalls)
+      }
+
+  @Test
+  fun fillingAMissingField_clearsItsError_only() =
+      runTest(testDispatcher) {
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        viewModel.onUsernameChanged("jamie")
+        assertNull(viewModel.uiState.value.usernameError)
+        assertEquals(
+            R.string.personal_info_first_name_missing,
+            viewModel.uiState.value.firstNameError,
+        )
+
+        viewModel.onFirstNameChanged("Jamie")
+        viewModel.onHomeAreaChanged("Lausanne")
+        assertNull(viewModel.uiState.value.firstNameError)
+        assertNull(viewModel.uiState.value.homeAreaError)
+
+        // Emptying a field again shows its error again
+        viewModel.onHomeAreaChanged(" ")
+        assertEquals(R.string.personal_info_home_missing, viewModel.uiState.value.homeAreaError)
+      }
+
+  @Test
+  fun saveProfile_withOnlyALastName_asksForTheFirstName_andDoesNotSave() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("jamie")
+        viewModel.onLastNameChanged("Doe")
+        viewModel.onHomeAreaChanged("Lausanne")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(
+            R.string.personal_info_first_name_missing,
+            viewModel.uiState.value.firstNameError,
+        )
+        assertEquals(0, userRepository.saveCalls)
+      }
+
+  @Test
+  fun name_ofTheMaximumLength_isSaved_andOneCharacterMoreIsRefusedRightAway() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("jamie")
+        viewModel.onHomeAreaChanged("Lausanne")
+        // First and last name together, with the space between them
+        val maxName = UserProfile.MAX_NAME_LENGTH
+        viewModel.onFirstNameChanged("J".repeat(50))
+        viewModel.onLastNameChanged("D".repeat(maxName - 50))
+
+        assertEquals(R.string.personal_info_name_too_long, viewModel.uiState.value.nameError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(0, userRepository.saveCalls)
+
+        viewModel.onLastNameChanged("D".repeat(maxName - 51))
+        assertEquals(maxName, viewModel.uiState.value.name.length)
+        assertNull(viewModel.uiState.value.nameError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(maxName, userRepository.getUser("user-1").getOrThrow().name.length)
+      }
+
+  @Test
+  fun homeArea_ofTheMaximumLength_isSaved_andOneCharacterMoreIsRefusedRightAway() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("jamie")
+        viewModel.onFirstNameChanged("Jamie")
+        val maxArea = UserProfile.MAX_HOME_AREA_LENGTH
+        // Spaces around it are not saved, so they don't count
+        viewModel.onHomeAreaChanged(" " + "a".repeat(maxArea + 1) + " ")
+
+        assertEquals(R.string.personal_info_home_too_long, viewModel.uiState.value.homeAreaError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(0, userRepository.saveCalls)
+
+        viewModel.onHomeAreaChanged(" " + "a".repeat(maxArea) + " ")
+        assertNull(viewModel.uiState.value.homeAreaError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(maxArea, userRepository.getUser("user-1").getOrThrow().homeArea.length)
+      }
 
   @Test
   fun signedOutUser_startsInSignedOutStateAndCannotSave() =
@@ -87,7 +193,7 @@ class PersonalInfoViewModelTest {
     val state = viewModel.uiState.value
     assertEquals("Jamie", state.name)
     assertEquals("Lausanne", state.homeArea)
-    assertTrue(state.canSave)
+    assertTrue(state.isFormComplete)
   }
 
   @Test
@@ -108,7 +214,7 @@ class PersonalInfoViewModelTest {
     viewModel.onHomeAreaChanged("Plainpalais, Geneva")
 
     assertEquals("Rayen", viewModel.uiState.value.name)
-    assertTrue(viewModel.uiState.value.canSave)
+    assertTrue(viewModel.uiState.value.isFormComplete)
   }
 
   @Test
@@ -128,10 +234,15 @@ class PersonalInfoViewModelTest {
         viewModel.onHomeAreaChanged("Lausanne")
         listOf("", "  ", "@", " @ ").forEach { blank ->
           viewModel.onUsernameChanged(blank)
-          assertFalse("'$blank' is not a username", viewModel.uiState.value.canSave)
+          assertFalse("'$blank' is not a username", viewModel.uiState.value.isFormComplete)
+          viewModel.saveProfile()
+          advanceUntilIdle()
+          assertEquals(
+              "'$blank' is not a username",
+              R.string.personal_info_username_missing,
+              viewModel.uiState.value.usernameError,
+          )
         }
-        viewModel.saveProfile()
-        advanceUntilIdle()
         assertEquals(0, userRepository.saveCalls)
 
         viewModel.onUsernameChanged(" @jamie ")
@@ -180,17 +291,111 @@ class PersonalInfoViewModelTest {
         assertFalse(viewModel.uiState.value.isSaved)
       }
 
+  private fun fillRequiredFields() {
+    viewModel.onUsernameChanged("jamie")
+    viewModel.onFirstNameChanged("Jamie")
+    viewModel.onHomeAreaChanged("Lausanne")
+  }
+
+  @Test
+  fun saveProfile_withAPhone_savesItWithoutSpacesAround() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        viewModel.onPhoneChanged(" +41 79 123 45 67 ")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals("+41 79 123 45 67", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun saveProfile_withNoPhone_savesAnEmptyOne() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        viewModel.onPhoneChanged("   ")
+
+        assertNull(viewModel.uiState.value.phoneError)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals("", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun savedPhone_canBeChangedAndRemoved() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val editing = viewModelFor(userRepository)
+        advanceUntilIdle()
+        assertEquals("+41 79 123 45 67", editing.uiState.value.phone)
+
+        editing.onPhoneChanged("079 000 00 00")
+        editing.saveProfile()
+        advanceUntilIdle()
+        assertEquals("079 000 00 00", userRepository.getUser("user-1").getOrThrow().phone)
+
+        editing.onPhoneChanged("")
+        editing.saveProfile()
+        advanceUntilIdle()
+        assertEquals("", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun invalidPhone_showsAnErrorAndIsNotSaved() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        listOf("079 abc", "+", "41+79", "079-123", "++41 79").forEach { invalid ->
+          viewModel.onPhoneChanged(invalid)
+
+          assertEquals(
+              invalid,
+              R.string.personal_info_phone_invalid,
+              viewModel.uiState.value.phoneError,
+          )
+          assertFalse(invalid, viewModel.uiState.value.isFormComplete)
+          viewModel.saveProfile()
+          advanceUntilIdle()
+        }
+
+        assertEquals(0, userRepository.saveCalls)
+      }
+
+  @Test
+  fun phoneLongerThanTheLimit_showsAnErrorAndIsNotSaved() =
+      runTest(testDispatcher) {
+        fillRequiredFields()
+        val longest = "+" + "1".repeat(UserProfile.MAX_PHONE_LENGTH - 1)
+
+        viewModel.onPhoneChanged(longest)
+        assertNull(viewModel.uiState.value.phoneError)
+        assertTrue(viewModel.uiState.value.isFormComplete)
+
+        viewModel.onPhoneChanged(longest + "1")
+        assertEquals(R.string.personal_info_phone_too_long, viewModel.uiState.value.phoneError)
+        assertFalse(viewModel.uiState.value.isFormComplete)
+        viewModel.saveProfile()
+        advanceUntilIdle()
+        assertEquals(0, userRepository.saveCalls)
+      }
+
   @Test
   fun saveProfile_withWhitespaceRequiredFields_doesNotSave() =
       runTest(testDispatcher) {
+        viewModel.onUsernameChanged("jamie")
         viewModel.onFirstNameChanged("   ")
         viewModel.onHomeAreaChanged("\t")
 
-        assertFalse(viewModel.uiState.value.canSave)
+        assertFalse(viewModel.uiState.value.isFormComplete)
         viewModel.saveProfile()
         advanceUntilIdle()
 
         assertTrue(userRepository.getUser("user-1").isFailure)
+        assertEquals(
+            R.string.personal_info_first_name_missing,
+            viewModel.uiState.value.firstNameError,
+        )
+        assertEquals(R.string.personal_info_home_missing, viewModel.uiState.value.homeAreaError)
       }
 
   @Test

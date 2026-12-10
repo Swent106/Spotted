@@ -9,7 +9,11 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteKind
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FirebaseFirestore
 import java.io.ByteArrayOutputStream
@@ -28,10 +32,14 @@ import kotlinx.coroutines.withContext
  * photos go to `photos/profile_{uid}`, so the profile document itself is unchanged. The returned
  * URL is a short `firestore://photos/{petId}` reference, so it fits in pets, alerts and sightings;
  * [FirestorePhotoFetcher] loads it for Coil.
+ *
+ * Saving and deleting a photo document don't wait for the server (see [startWrite]), so they work
+ * offline; a refusal goes to [rejections].
  */
 class PhotoRepositoryFirestore(
     private val context: Context,
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : PhotoRepository {
 
   override suspend fun uploadPetPhoto(
@@ -69,10 +77,7 @@ class PhotoRepositoryFirestore(
             !snapshot.exists() -> Result.success(Unit)
             snapshot.getString("ownerId") != ownerId ->
                 Result.failure(SecurityException("Photo $photoId belongs to another owner"))
-            else -> {
-              Tasks.await(photo.delete())
-              Result.success(Unit)
-            }
+            else -> startWrite(rejections, photo, WriteKind.PHOTO) { it.delete() }
           }
         }
       } catch (exception: CancellationException) {
@@ -94,8 +99,14 @@ class PhotoRepositoryFirestore(
                   "contentType" to CONTENT_TYPE,
                   "data" to Base64.encodeToString(jpeg, Base64.NO_WRAP),
               )
-          Tasks.await(firestore.collection(PHOTOS_COLLECTION).document(photoId).set(document))
-          Result.success(photoUrl(photoId))
+          startWrite(
+                  rejections,
+                  firestore.collection(PHOTOS_COLLECTION).document(photoId),
+                  WriteKind.PHOTO,
+              ) {
+                it.set(document)
+              }
+              .map { photoUrl(photoId) }
         }
       } catch (exception: CancellationException) {
         throw exception

@@ -2,6 +2,8 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.data.Pet
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
 import com.android.spotted.model.Pet.Microchipped
@@ -12,6 +14,8 @@ import com.android.spotted.model.Pet.PetSize
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteKind
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -23,10 +27,14 @@ import kotlinx.coroutines.withContext
  * Pets stored in Firestore. [photoRepository] has no default: it must be the backend the app saves
  * pet photos with, or [deletePet] would look for the photos in the wrong place and leave them
  * behind.
+ *
+ * [addPet] and [updatePet] don't wait for the server (see [startWrite]): they return once the phone
+ * has the change, and a refusal goes to [rejections].
  */
 class PetRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val photoRepository: PhotoRepository,
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : PetRepository {
   private val pets = firestore.collection(PETS_COLLECTION)
 
@@ -34,18 +42,18 @@ class PetRepositoryFirestore(
     return pets.document().id
   }
 
-  override suspend fun addPet(pet: Pet): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      Tasks.await(pets.document(pet.id).set(PetDocument.from(pet)))
-      Unit
-    }
-  }
+  override suspend fun addPet(pet: Pet): Result<Unit> =
+      startWrite(rejections, pets.document(pet.id), WriteKind.PET) { it.set(PetDocument.from(pet)) }
 
-  override suspend fun updatePet(pet: Pet): Result<Unit> = firestoreResult {
-    withContext(Dispatchers.IO) {
-      Tasks.await(pets.document(pet.id).update(PetDocument.from(pet).toUpdateMap()))
-      Unit
+  override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> {
+    if (original.id != updated.id) {
+      return Result.failure(IllegalArgumentException("Both versions must be of the same pet"))
     }
+    val changes =
+        changedPetFields(original, updated).mapValues { (_, value) -> value ?: FieldValue.delete() }
+    // update() refuses an empty map, and there is nothing to send
+    if (changes.isEmpty()) return Result.success(Unit)
+    return startWrite(rejections, pets.document(updated.id), WriteKind.PET) { it.update(changes) }
   }
 
   override suspend fun getPet(id: String): Result<Pet> = firestoreResult {
@@ -108,6 +116,8 @@ class PetRepositoryFirestore(
     var species: String = Species.OTHER.name
     var breed: String = ""
     var photoUrls: List<String> = emptyList()
+    /** The one photo of pets saved before several photos (#563); read when [photoUrls] is empty. */
+    var photoUrl: String? = null
     var allergies: List<String> = emptyList()
     var behaviors: List<String> = emptyList()
     var note: String = ""
@@ -129,7 +139,7 @@ class PetRepositoryFirestore(
             name = name,
             species = Species.entries.firstOrNull { it.name == species } ?: Species.OTHER,
             breed = breed,
-            photoUrls = photoUrls,
+            photoUrls = photoUrls.ifEmpty { listOfNotNull(photoUrl) },
             allergies = allergies,
             behaviors =
                 behaviors.mapNotNullTo(mutableSetOf()) { name ->
@@ -143,25 +153,6 @@ class PetRepositoryFirestore(
             size = size.toEnumOr(PetSize.entries, PetSize.UNKNOWN),
             lifestyle = lifestyle.toEnumOr(Lifestyle.entries, Lifestyle.UNKNOWN),
             microchipped = microchipped.toEnumOr(Microchipped.entries, Microchipped.UNKNOWN),
-        )
-
-    fun toUpdateMap(): Map<String, Any> =
-        mapOf(
-            "ownerId" to ownerId,
-            "name" to name,
-            "species" to species,
-            "breed" to breed,
-            "photoUrls" to photoUrls,
-            "allergies" to allergies,
-            "behaviors" to behaviors,
-            "note" to note,
-            "birthYear" to (birthYear ?: FieldValue.delete()),
-            "breedId" to (breedId ?: FieldValue.delete()),
-            "sex" to sex,
-            "neutered" to neutered,
-            "size" to size,
-            "lifestyle" to lifestyle,
-            "microchipped" to microchipped,
         )
 
     companion object {

@@ -18,9 +18,12 @@ import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeBlockRepository
 import com.android.spotted.model.fakes.FakeLocationRepository
 import com.android.spotted.model.fakes.FakeNotificationRepository
+import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.formatDistance
 import com.android.spotted.model.location.LocationException
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -736,6 +739,85 @@ class HomeViewModelTest {
         lostPets = viewModel.uiState.value.lostPetsNearby
         assertNull(lostPets.errorMessage)
         assertEquals(listOf(first), lostPets.items)
+      }
+
+  // ===================== Sightings on the alert cards =====================
+
+  private fun viewModelWithSightings(sightings: FakeSightingRepository) =
+      HomeViewModel(
+          authRepository = authRepository,
+          userRepository = userRepository,
+          petRepository = petRepository,
+          alertRepository = alertRepository,
+          searchCenter = CENTER,
+          radiusKm = RADIUS_KM,
+          now = { NOW },
+          sightingRepository = sightings,
+      )
+
+  private fun sighting(id: String, alertId: String, status: SightingStatus) =
+      Sighting(
+          id = id,
+          reporterId = "reporter",
+          location = NEARBY,
+          seenAtMillis = NOW,
+          species = Species.CAT,
+          alertId = alertId,
+          status = status,
+      )
+
+  @Test
+  fun sightingCounts_countPendingAndConfirmed_notDismissedOrVotedFalse() =
+      runTest(testDispatcher) {
+        signIn(ALICE)
+        publish(alert("milo"), alert("nala"))
+        val sightings = FakeSightingRepository()
+        listOf(
+                sighting("s1", "milo", SightingStatus.PENDING),
+                sighting("s2", "milo", SightingStatus.CONFIRMED),
+                sighting("s3", "milo", SightingStatus.DISMISSED),
+                sighting("s4", "milo", SightingStatus.VOTED_FALSE),
+            )
+            .forEach { sightings.reportSighting(it) }
+
+        val viewModel = viewModelWithSightings(sightings)
+        advanceUntilIdle()
+
+        // Nala has no sighting yet: 0, so her card can say so
+        assertEquals(mapOf("milo" to 2, "nala" to 0), viewModel.uiState.value.sightingCounts)
+      }
+
+  @Test
+  fun sightingCounts_failure_showsNoCount_andKeepsTheCards() =
+      runTest(testDispatcher) {
+        signIn(ALICE)
+        publish(alert("milo"))
+        val sightings = FakeSightingRepository().apply { queryFailure = Exception("offline") }
+
+        val viewModel = viewModelWithSightings(sightings)
+        advanceUntilIdle()
+
+        assertEquals(emptyMap<String, Int>(), viewModel.uiState.value.sightingCounts)
+        assertEquals(listOf("milo"), viewModel.uiState.value.carouselAlerts.items.map { it.id })
+      }
+
+  @Test
+  fun sightingCounts_oneAlertFails_theOthersKeepTheirCount() =
+      runTest(testDispatcher) {
+        signIn(ALICE)
+        publish(alert("milo"), alert("nala"))
+        val sightings = FakeSightingRepository().apply { queryFailureFor = setOf("milo") }
+        sightings.reportSighting(sighting("s1", "nala", SightingStatus.PENDING))
+
+        val viewModel = viewModelWithSightings(sightings)
+        advanceUntilIdle()
+
+        // Milo's count failed, so his card shows none; Nala's still shows hers
+        assertEquals(mapOf("nala" to 1), viewModel.uiState.value.sightingCounts)
+        assertEquals(
+            setOf("milo", "nala"),
+            viewModel.uiState.value.carouselAlerts.items.map { it.id }.toSet(),
+        )
       }
 
   // ===================== Bell badge =====================

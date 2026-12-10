@@ -53,7 +53,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.sighting.AnimalActivity
+import com.android.spotted.model.sighting.AnimalCondition
+import com.android.spotted.model.sighting.AnimalReaction
+import com.android.spotted.model.sighting.CollarStatus
+import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.rememberDeviceHasCamera
@@ -74,6 +80,7 @@ object ReportSightingScreenTestTags {
   const val CAMERA_UNAVAILABLE = "sighting_cameraUnavailable"
   const val LOCATION_CARD = "sightingLocationCard"
   const val PET_OPTION_PREFIX = "sightingPetOption_"
+  const val PRESELECTED_ALERT = "sightingPreselectedAlert"
   const val NO_MATCH_OPTION = "sightingNoMatchOption"
   const val NO_NEARBY_MATCHES = "sightingNoNearbyMatches"
   const val SUBMIT_BUTTON = "sightingSubmitButton"
@@ -92,6 +99,7 @@ fun ReportSightingContent(
     state: ReportSightingUiState,
     onPhotoSelected: (Uri?) -> Unit = {},
     onLocationClick: () -> Unit = {},
+    onLocationSelected: (com.android.spotted.model.Location) -> Unit = {},
     onAlertSelected: (String) -> Unit = {},
     onNoMatchSelected: () -> Unit = {},
     onDirectionSelected: (Double?) -> Unit = {},
@@ -100,6 +108,11 @@ fun ReportSightingContent(
     onSavedOfflineDone: () -> Unit = {},
     onCameraUnavailable: () -> Unit = {},
     canTakePhoto: Boolean = rememberDeviceHasCamera(),
+    onActivityToggled: (AnimalActivity) -> Unit = {},
+    onConditionToggled: (AnimalCondition) -> Unit = {},
+    onReactionToggled: (AnimalReaction) -> Unit = {},
+    onPlaceTypeSelected: (PlaceType) -> Unit = {},
+    onCollarSelected: (CollarStatus) -> Unit = {},
 ) {
   val photoPickerActions =
       rememberPhotoPickerActions(
@@ -276,6 +289,61 @@ fun ReportSightingContent(
         }
       }
 
+      MapPicker(
+          location = state.location,
+          radiusKm = 0,
+          onLocationChange = onLocationSelected,
+          title = stringResource(R.string.sighting_map_title),
+          modifier = Modifier.fillMaxWidth().height(200.dp),
+          hint = "Tap the map to place or adjust the pin",
+          pinOnly = true,
+      )
+
+      if (state.isAlertPreselected) {
+        state.nearbyAlerts
+            .firstOrNull { it.alertId == state.selectedAlertId }
+            ?.let { alert ->
+              Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .background(SpottedTheme.colors.surface, RoundedCornerShape(16.dp))
+                          .padding(16.dp)
+                          .testTag(ReportSightingScreenTestTags.PRESELECTED_ALERT),
+              ) {
+                Box(
+                    modifier =
+                        Modifier.size(44.dp)
+                            .clip(CircleShape)
+                            .background(SpottedTheme.colors.featuredPhotoBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                  if (alert.photoUrl != null) {
+                    AsyncImage(
+                        model = alert.photoUrl,
+                        contentDescription = alert.petName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                  } else {
+                    Text(
+                        alert.petName.take(1),
+                        style = jakarta(18, 22f, 700, SpottedTheme.colors.ink),
+                    )
+                  }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+                  Text(
+                      alert.description,
+                      style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+                  )
+                }
+              }
+            }
+      }
+
       if (!state.isAlertPreselected) {
         Text(
             "WHICH PET DID YOU SEE?",
@@ -283,7 +351,6 @@ fun ReportSightingContent(
             modifier = Modifier.padding(top = 8.dp),
         )
 
-        // Nearby Alerts list
         if (state.isNearbyAlertsLoaded && state.nearbyAlerts.isEmpty()) {
           Text(
               stringResource(R.string.sighting_no_missing_pet_matches_nearby),
@@ -393,6 +460,15 @@ fun ReportSightingContent(
       DirectionPicker(
           selectedHeadingDegrees = state.direction?.toDouble(),
           onDirectionSelected = onDirectionSelected,
+      )
+
+      SightingDetailsSection(
+          state = state,
+          onActivityToggled = onActivityToggled,
+          onConditionToggled = onConditionToggled,
+          onReactionToggled = onReactionToggled,
+          onPlaceTypeSelected = onPlaceTypeSelected,
+          onCollarSelected = onCollarSelected,
       )
 
       // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
@@ -671,6 +747,7 @@ fun ReportSightingScreen(
       onLocationClick = {
         permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
       },
+      onLocationSelected = viewModel::setLocation,
       onAlertSelected = viewModel::selectAlert,
       onNoMatchSelected = viewModel::selectNoMatchingAlert,
       onDirectionSelected = { degrees -> viewModel.setDirection(degrees?.roundToInt()) },
@@ -679,5 +756,10 @@ fun ReportSightingScreen(
       // The sighting is queued: the form is done, as after an online send
       onSavedOfflineDone = onSubmitted,
       onCameraUnavailable = viewModel::onCameraUnavailable,
+      onActivityToggled = viewModel::toggleActivity,
+      onConditionToggled = viewModel::toggleCondition,
+      onReactionToggled = viewModel::toggleReaction,
+      onPlaceTypeSelected = viewModel::selectPlaceType,
+      onCollarSelected = viewModel::selectCollar,
   )
 }

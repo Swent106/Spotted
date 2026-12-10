@@ -2,6 +2,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
@@ -32,6 +34,9 @@ import com.android.spotted.model.trust.TrustLevel
  * @property moderationMessage Confirmation of a block or a report ("Reported. Thank you."), shown
  *   once: the screen calls [MyAlertViewModel.clearModerationMessage] after showing it.
  * @property reportedSightingIds Sightings reported from this screen, which can't be reported again.
+ * @property isOffline The phone has no connection: confirming and restoring a sighting update the
+ *   reporter's trust on the server, so they are disabled ([canConfirmOrRestore]). Dismissing is a
+ *   plain write that is sent later, so it stays possible.
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -58,7 +63,24 @@ data class MyAlertUiState(
     val showFoundNextSteps: Boolean = false,
     val moderationMessage: String? = null,
     val reportedSightingIds: Set<String> = emptySet(),
+    val isOffline: Boolean = false,
 ) {
+  /** "It's my pet" and "Restore" can be used: they need the server (trust score). */
+  val canConfirmOrRestore: Boolean
+    get() = !isOffline
+
+  /** Why "It's my pet" and "Restore" are disabled; null online or when neither is shown. */
+  @get:StringRes
+  val offlineReason: Int?
+    get() =
+        if (
+            isOffline &&
+                (hiddenSightings.isNotEmpty() ||
+                    sightings.any { it.status == SightingStatus.PENDING })
+        )
+            R.string.my_alert_offline
+        else null
+
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>
     get() = sightings.filter { it.status == SightingStatus.VOTED_FALSE }

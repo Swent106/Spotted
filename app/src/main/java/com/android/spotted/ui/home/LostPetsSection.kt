@@ -2,10 +2,12 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import android.content.res.Resources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,12 +20,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.R
+import com.android.spotted.model.Pet.ageInYears
+import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.ui.addpets.labelRes
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -36,6 +44,35 @@ internal fun timeAgo(pastMillis: Long, nowMillis: Long): String {
     minutes < 48 * 60 -> "yesterday"
     else -> "${minutes / (24 * 60)} days ago"
   }
+}
+
+/**
+ * "Cat · 3 yrs · Male" under a lost pet's name: its species, then its age and its sex when known.
+ * The age is the shared [ageInYears], so it matches Pet profile and Alert detail.
+ */
+internal fun petSummary(alert: Alert, nowMillis: Long, resources: Resources): String {
+  val species = resources.getString(alert.petSpecies.labelRes())
+  val age =
+      ageInYears(alert.petBirthYear, nowMillis)?.let { years ->
+        if (years == 0) resources.getString(R.string.pet_age_under_one_year_short)
+        else resources.getQuantityString(R.plurals.pet_age_years_short, years, years)
+      }
+  val sex = alert.petSex.labelRes()?.let(resources::getString)
+  return listOfNotNull(species, age, sex).joinToString(" · ")
+}
+
+/**
+ * "600 m away · 3 sightings" on an alert card: the distance and the count when known, or null when
+ * neither is. No more than [SightingRepository.MAX_RESULTS] sightings can be read, so a count at
+ * that cap shows as "100+ sightings".
+ */
+internal fun whereText(distanceText: String?, sightingCount: Int?, resources: Resources): String? {
+  val sightings = sightingCount?.let {
+    if (it >= SightingRepository.MAX_RESULTS)
+        resources.getString(R.string.home_alert_sightings_at_least, SightingRepository.MAX_RESULTS)
+    else resources.getQuantityString(R.plurals.home_alert_sightings, it, it)
+  }
+  return listOfNotNull(distanceText, sightings).joinToString(" · ").ifEmpty { null }
 }
 
 /** Label above the lost pets, e.g. "PLAINPALAIS, GENEVA · 3 KM AROUND YOU". */
@@ -55,6 +92,7 @@ internal fun areaLabel(
 internal fun LazyListScope.lostPetsSection(
     state: HomeUiState,
     onAlertClick: (String) -> Unit,
+    onSeenPetClick: (String) -> Unit,
     onRetryClick: () -> Unit,
 ) {
   val lostPets = state.carouselAlerts
@@ -84,12 +122,16 @@ internal fun LazyListScope.lostPetsSection(
 
   if (lostPets.items.isNotEmpty()) {
     item(key = "alertCarousel") {
+      // Edge to edge, as in the Figma: the next card peeks out of the right edge of the screen
       AlertCarousel(
           lostPets.items,
           state.nowMillis,
           state.distanceTexts,
+          state.sightingCounts,
           onAlertClick,
-          Modifier.padding(top = 14.dp),
+          onSeenPetClick,
+          Modifier.padding(top = 14.dp).fullBleed(LIST_SIDE_PADDING),
+          contentPadding = PaddingValues(horizontal = LIST_SIDE_PADDING),
       )
     }
   }
@@ -134,47 +176,41 @@ private fun AlertsError(message: String, onRetryClick: () -> Unit) {
   )
 }
 
-/** "GENEVA · 3 KM AROUND YOU" and "⚠ 2 pets missing near you". */
+/** "📍 GENEVA · 3 KM AROUND YOU" above "2 pets missing near you", as in the Figma. */
 @Composable
 private fun LostPetsTitle(homeArea: String, alertRadiusKm: Int, count: Int) {
-  // Padded and aligned instead of fixed offsets, so the label, the icon and the title line up
-  // (M1: "some buttons and texts are not centered")
   Column(
       verticalArrangement = Arrangement.spacedBy(4.dp),
-      modifier =
-          Modifier.padding(top = 16.dp)
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(16.dp))
-              .background(SpottedTheme.colors.surface)
-              .padding(horizontal = 14.dp, vertical = 10.dp),
+      modifier = Modifier.padding(top = 24.dp).fillMaxWidth(),
   ) {
-    Text(
-        areaLabel(homeArea, alertRadiusKm),
-        style =
-            jakarta(
-                11,
-                14f,
-                FontWeight.SemiBold,
-                SpottedTheme.colors.textSecondary,
-                spacing = 0.66f,
-            ),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Image(
-          painterResource(R.drawable.ic_warning),
+          painterResource(R.drawable.ic_pin),
           contentDescription = null,
-          modifier = Modifier.size(26.dp),
+          colorFilter = ColorFilter.tint(SpottedTheme.colors.blue),
+          modifier = Modifier.size(width = 10.dp, height = 13.dp),
       )
       Text(
-          "$count ${if (count == 1) "pet" else "pets"} missing near you",
-          style = jakarta(17, 22f, FontWeight.ExtraBold, SpottedTheme.colors.ink),
-          modifier = Modifier.testTag(HomeScreenTestTags.ALERTS_TITLE),
+          areaLabel(homeArea, alertRadiusKm),
+          style =
+              jakarta(
+                  11,
+                  14f,
+                  FontWeight.SemiBold,
+                  SpottedTheme.colors.textSecondary,
+                  spacing = 0.66f,
+              ),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
       )
     }
+    Text(
+        "$count ${if (count == 1) "pet" else "pets"} missing near you",
+        style = jakarta(20, 25f, FontWeight.Bold, SpottedTheme.colors.ink),
+        modifier = Modifier.testTag(HomeScreenTestTags.ALERTS_TITLE),
+    )
   }
 }

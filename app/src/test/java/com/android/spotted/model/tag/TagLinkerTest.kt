@@ -15,8 +15,12 @@ class TagLinkerTest {
   private val writer = FakeTagWriter()
   private val linker = TagLinker(repository)
 
-  private suspend fun tapAndLink(petId: String): Result<Unit> =
-      linker.link(writer.writeOnNextTap(linker.newTagId()), petId)
+  private suspend fun tapAndLink(
+      petId: String,
+      showPhone: Boolean = true,
+      showEmail: Boolean = true,
+  ): Result<Unit> =
+      linker.link(writer.writeOnNextTap(linker.newTagId()), petId, showPhone, showEmail)
 
   private fun linkedTag(tagId: String, petId: String, ownerId: String = "owner-1") =
       PetTag(tagId = tagId, petId = petId, ownerId = ownerId, linkedAtMillis = 0L)
@@ -58,7 +62,7 @@ class TagLinkerTest {
         )
     writer.existingTagId = "0000000000000000000000000000ABCD"
 
-    val result = TagLinker(repository).link(writer.writeOnNextTap("UNUSED00"), "pet-2")
+    val result = TagLinker(repository).link(writer.writeOnNextTap("UNUSED00"), "pet-2", true, true)
 
     assertTrue(result.exceptionOrNull() is TagAlreadyLinkedException)
     assertEquals("pet-1", repository.linkedTags.single().petId)
@@ -74,7 +78,7 @@ class TagLinkerTest {
         )
     writer.existingTagId = "0000000000000000000000000000ABCD"
 
-    val result = TagLinker(repository).link(writer.writeOnNextTap("UNUSED00"), "pet-1")
+    val result = TagLinker(repository).link(writer.writeOnNextTap("UNUSED00"), "pet-1", true, true)
 
     assertTrue(result.exceptionOrNull() is TagAlreadyLinkedException)
     assertEquals("owner-2", repository.linkedTags.single().ownerId)
@@ -135,9 +139,33 @@ class TagLinkerTest {
   fun alreadySpottedWithAnIdFirestoreRefusesFailsWithoutCallingFirestore() = runTest {
     repository.failure = IllegalStateException("Firestore must not be called")
 
-    val result = linker.link(Result.success(TagWriteOutcome.AlreadySpotted("abcdef12")), "pet-1")
+    val result =
+        linker.link(Result.success(TagWriteOutcome.AlreadySpotted("abcdef12")), "pet-1", true, true)
 
     assertEquals(TagWriteError.UNSUPPORTED, (result.exceptionOrNull() as TagWriteException).error)
+  }
+
+  @Test
+  fun aNewTagIsLinkedWithTheChosenContactsInOneWrite() = runTest {
+    assertTrue(tapAndLink("pet-1", showPhone = false, showEmail = true).isSuccess)
+
+    val tagId = writer.writtenIds.single()
+    assertEquals(
+        listOf("linkTag($tagId, pet-1, showPhone=false, showEmail=true)"),
+        repository.writes,
+    )
+  }
+
+  @Test
+  fun aReusedTagIsLinkedWithTheChosenContactsInOneWrite() = runTest {
+    writer.existingTagId = "0000000000000000000000000000ABCD"
+
+    assertTrue(tapAndLink("pet-1", showPhone = true, showEmail = false).isSuccess)
+
+    assertEquals(
+        listOf("linkTag(0000000000000000000000000000ABCD, pet-1, showPhone=true, showEmail=false)"),
+        repository.writes,
+    )
   }
 
   @Test

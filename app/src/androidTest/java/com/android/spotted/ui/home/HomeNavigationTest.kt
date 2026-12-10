@@ -49,6 +49,7 @@ class HomeNavigationTest {
                   state = STATE,
                   onReportMissingClick = navigation.onReportMissingClick,
                   onAlertClick = navigation.onAlertClick,
+                  onSeenPetClick = navigation.onSeenPetClick,
                   onAddPetClick = navigation.onAddPetClick,
                   onPetClick = navigation.onPetClick,
                   onMapClick = navigation.onMapClick,
@@ -136,6 +137,17 @@ class HomeNavigationTest {
     scrollToCard(NALA.id).performClick()
 
     node(ALERT_DETAIL_REPORT_SIGHTING).performClick()
+
+    node(REPORT_SIGHTING_SCREEN)
+        .assertIsDisplayed()
+        .assertTextEquals("Report a sighting of ${NALA.id}")
+    assertEquals(Route.REPORT_SIGHTING, navController.currentDestination?.route)
+  }
+
+  @Test
+  fun seenPetButton_opensReportSightingForThatAlert() {
+    scrollToCard(NALA.id)
+    composeTestRule.onNodeWithTag(HomeScreenTestTags.seenPetButton(NALA.id)).performClick()
 
     node(REPORT_SIGHTING_SCREEN)
         .assertIsDisplayed()

@@ -204,8 +204,21 @@ class LinkTagScreenTest {
 
     override fun getNewId() = "%032X".format(++lastId)
 
-    override suspend fun linkTag(tagId: String, petId: String): Result<Unit> {
-      tags[tagId] = PetTag(tagId, petId, ownerId = "owner", linkedAtMillis = 0L)
+    override suspend fun linkTag(
+        tagId: String,
+        petId: String,
+        showPhone: Boolean,
+        showEmail: Boolean,
+    ): Result<Unit> {
+      tags[tagId] =
+          PetTag(
+              tagId,
+              petId,
+              ownerId = "owner",
+              linkedAtMillis = 0L,
+              showPhone = showPhone,
+              showEmail = showEmail,
+          )
       return Result.success(Unit)
     }
 

@@ -1,7 +1,9 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.utils
 
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -28,6 +30,20 @@ object FirebaseEmulators {
     FirebaseStorage.getInstance().useEmulator(HOST, STORAGE_PORT)
     awaitFirestore()
     configured = true
+  }
+
+  /** Points [app], a second app standing in for another phone, at the same emulators. */
+  fun configure(app: FirebaseApp) {
+    FirebaseAuth.getInstance(app).useEmulator(HOST, AUTH_PORT)
+    configure(FirebaseFirestore.getInstance(app))
+  }
+
+  /**
+   * Points [firestore] at the emulator. For an instance made after `terminate()`, as when the app
+   * restarts: it would otherwise talk to the real project.
+   */
+  fun configure(firestore: FirebaseFirestore) {
+    firestore.useEmulator(HOST, FIRESTORE_PORT)
   }
 
   private fun awaitFirestore() {
