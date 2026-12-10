@@ -407,6 +407,64 @@ class LinkTagViewModelTest {
       }
 
   @Test
+  fun ownerWithAPhone_loadsItAndThePhoneSwitchCanBeTurnedOff() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel()
+
+        assertEquals(owner.phone, viewModel.uiState.value.ownerPhone)
+        assertTrue(viewModel.uiState.value.isPhoneShown)
+        viewModel.onShowPhoneChanged(false)
+        assertFalse(viewModel.uiState.value.isPhoneShown)
+      }
+
+  @Test
+  fun ownerWithNoPhone_thePhoneIsOffCannotBeTurnedOnAndTheTagHasNone() =
+      runTest(testDispatcher) {
+        users.saveUser(owner.copy(phone = ""))
+        val viewModel = loadedViewModel()
+
+        viewModel.onShowPhoneChanged(true)
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.ownerPhone)
+        assertFalse(state.hasPhone)
+        assertFalse(state.isPhoneShown)
+        assertTrue(state.canStart) // The email is enough
+        linkWith(viewModel)
+        val tag = tags.linkedTags.single()
+        assertFalse(tag.showPhone)
+        assertNull(tag.contactPhone)
+        assertEquals(owner.email, tag.contactEmail)
+      }
+
+  @Test
+  fun ownerWithNoPhone_cannotStartWithTheEmailHidden() =
+      runTest(testDispatcher) {
+        users.saveUser(owner.copy(phone = "  "))
+        val viewModel = loadedViewModel()
+
+        viewModel.onShowEmailChanged(false)
+
+        assertFalse(viewModel.uiState.value.canStart)
+        linkWith(viewModel)
+        assertTrue(writer.writtenIds.isEmpty())
+      }
+
+  @Test
+  fun phoneRemovedAfterTheScreenOpened_isNotShownOnTheTag() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel()
+        users.saveUser(owner.copy(phone = ""))
+
+        linkWith(viewModel)
+
+        val tag = tags.linkedTags.single()
+        assertFalse(tag.showPhone)
+        assertNull(tag.contactPhone)
+        assertTrue(tag.showEmail)
+      }
+
+  @Test
   fun cancellationReturnedByARepositoryEndsInErrorInsteadOfStayingInWriting() =
       runTest(testDispatcher) {
         val cancelling =

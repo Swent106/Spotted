@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.scantag
 
 import androidx.lifecycle.ViewModel
@@ -93,7 +94,8 @@ class ScanTagViewModel(
               species = pet.species,
               allergies = pet.allergies,
               behaviors = pet.behaviors,
-              visiblePhone = if (tag.showPhone) tag.contactPhone else null,
+              // A blank number (no phone in the owner's profile) is no phone: no "Call" button
+              visiblePhone = tag.contactPhone?.takeIf { tag.showPhone && it.isNotBlank() },
               visibleEmail = if (tag.showEmail) tag.contactEmail else null,
               openAlertId = openAlert?.id,
           )

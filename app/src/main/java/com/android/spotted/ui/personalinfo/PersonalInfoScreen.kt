@@ -62,6 +62,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -101,6 +102,9 @@ object PersonalInfoScreenTestTags {
   const val FIRST_NAME_ERROR = "personalInfo_firstNameError"
   const val LAST_NAME_INPUT = "personalInfo_lastNameInput"
   const val NAME_ERROR = "personalInfo_nameError"
+  const val PHONE_INPUT = "personalInfo_phoneInput"
+  const val PHONE_HINT = "personalInfo_phoneHint"
+  const val PHONE_ERROR = "personalInfo_phoneError"
   const val HOME_AREA_INPUT = "personalInfo_homeAreaInput"
   const val HOME_AREA_ERROR = "personalInfo_homeAreaError"
   const val USE_MY_LOCATION = "personalInfo_useMyLocation"
@@ -169,6 +173,7 @@ fun PersonalInfoContent(
     onCreateProfileClick: () -> Unit,
     isPickingPhoto: Boolean = false,
     onSuggestionPick: (AddressSuggestion) -> Unit = {},
+    onPhoneChange: (String) -> Unit = {},
 ) {
   Box(
       Modifier.fillMaxSize()
@@ -185,7 +190,7 @@ fun PersonalInfoContent(
       ) {
         Header(state.isEditing, onBackClick)
         Avatar(state.photoUri, onChangePhotoClick, !state.isSaving && !isPickingPhoto)
-        IdentityCard(state, onUsernameChange, onFirstNameChange, onLastNameChange)
+        IdentityCard(state, onUsernameChange, onFirstNameChange, onLastNameChange, onPhoneChange)
         HomeLocationCard(
             state,
             onHomeAreaChange,
@@ -316,6 +321,7 @@ private fun IdentityCard(
     onUsernameChange: (String) -> Unit,
     onFirstNameChange: (String) -> Unit,
     onLastNameChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
 ) {
   Card {
     RequiredLabel(stringResource(R.string.personal_info_username_section))
@@ -358,6 +364,29 @@ private fun IdentityCard(
         PersonalInfoScreenTestTags.NAME_ERROR,
         PersonalInfoUiState.MAX_NAME_LENGTH,
     )
+    Text(stringResource(R.string.personal_info_phone_section), style = labelStyle)
+    InputField(
+        value = state.phone,
+        onValueChange = onPhoneChange,
+        placeholder = stringResource(R.string.personal_info_phone_placeholder),
+        testTag = PersonalInfoScreenTestTags.PHONE_INPUT,
+        keyboardType = KeyboardType.Phone,
+        isError = state.phoneError != null,
+    )
+    // Format check only: the number is optional, and the error says what to fix
+    if (state.phoneError != null) {
+      FieldError(
+          state.phoneError,
+          PersonalInfoScreenTestTags.PHONE_ERROR,
+          PersonalInfoUiState.MAX_PHONE_LENGTH,
+      )
+    } else {
+      Text(
+          stringResource(R.string.personal_info_phone_hint),
+          style = jakarta(12, 16, FontWeight.Medium, SpottedTheme.colors.textSecondary),
+          modifier = Modifier.testTag(PersonalInfoScreenTestTags.PHONE_HINT),
+      )
+    }
   }
 }
 
@@ -515,6 +544,7 @@ private fun InputField(
     testTag: String,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     imeAction: ImeAction = ImeAction.Next,
+    keyboardType: KeyboardType = KeyboardType.Text,
     isError: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
@@ -524,7 +554,12 @@ private fun InputField(
       onValueChange = onValueChange,
       singleLine = true,
       textStyle = inputStyle,
-      keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = imeAction),
+      keyboardOptions =
+          KeyboardOptions(
+              capitalization = capitalization,
+              keyboardType = keyboardType,
+              imeAction = imeAction,
+          ),
       modifier = Modifier.fillMaxWidth().testTag(testTag),
       decorationBox = { innerTextField ->
         Row(
@@ -671,6 +706,7 @@ fun PersonalInfoScreen(
       onUsernameChange = viewModel::onUsernameChanged,
       onFirstNameChange = viewModel::onFirstNameChanged,
       onLastNameChange = viewModel::onLastNameChanged,
+      onPhoneChange = viewModel::onPhoneChanged,
       onHomeAreaChange = viewModel::onHomeAreaChanged,
       onSuggestionPick = viewModel::onSuggestionPicked,
       onUseMyLocationClick = {
