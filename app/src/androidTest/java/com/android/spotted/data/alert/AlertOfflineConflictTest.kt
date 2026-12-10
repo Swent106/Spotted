@@ -65,9 +65,10 @@ class AlertOfflineConflictTest {
     firestoreA = FirebaseFirestore.getInstance()
     authB = FirebaseAuth.getInstance(phoneB)
     firestoreB = FirebaseFirestore.getInstance(phoneB)
-    // The rules refuse a closing time before lostAtMillis (1000)
-    repositoryA = AlertRepositoryFirestore(firestoreA, now = { 5_000L }, rejections = rejectionsA)
-    repositoryB = AlertRepositoryFirestore(firestoreB, now = { 9_000L }, rejections = rejectionsB)
+    // The rules refuse a closing time before lostAtMillis (1000). Offline, publishing returns once
+    // its wait for the server runs out: shortened, so it still returns well within the 5 s check
+    repositoryA = AlertRepositoryFirestore(firestoreA, { 5_000L }, rejectionsA, SHORT_WAIT_MILLIS)
+    repositoryB = AlertRepositoryFirestore(firestoreB, { 9_000L }, rejectionsB, SHORT_WAIT_MILLIS)
     ownerId =
         withContext(Dispatchers.IO) {
           val uid = Tasks.await(authA.createUserWithEmailAndPassword(email, password)).user!!.uid
@@ -434,5 +435,7 @@ class AlertOfflineConflictTest {
           )
           .also { FirebaseEmulators.configure(it) }
     }
+
+    const val SHORT_WAIT_MILLIS = 300L
   }
 }

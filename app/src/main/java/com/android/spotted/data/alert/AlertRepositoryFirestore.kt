@@ -3,8 +3,10 @@
 package com.android.spotted.data.alert
 
 import android.util.Log
+import com.android.spotted.data.sync.SERVER_ANSWER_TIMEOUT_MILLIS
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
+import com.android.spotted.data.sync.writeAndWaitBriefly
 import com.android.spotted.model.Location
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertAlreadyOpenException
@@ -30,17 +32,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 /**
- * Alerts in Firestore. Publishing, closing and moving an alert don't wait for the server (#624):
- * Firestore keeps them on the phone and sends them when it can, and the rules decide then (one open
- * alert per pet, a closed alert stays closed, the last seen time only moves forward). A refusal
- * goes to [rejections].
+ * Alerts in Firestore. They work offline (#624): Firestore keeps the writes on the phone and sends
+ * them when it can, and the rules decide then (one open alert per pet, a closed alert stays closed,
+ * the last seen time only moves forward). Publishing waits briefly for the server's answer, so a
+ * refusal made online comes back to the form; closing and moving an alert don't wait. A refusal
+ * that comes later goes to [rejections].
  */
 class AlertRepositoryFirestore(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val now: () -> Long = System::currentTimeMillis,
     private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
+    /** How long [publishAlert] waits for the server's answer. */
+    private val serverAnswerTimeoutMillis: Long = SERVER_ANSWER_TIMEOUT_MILLIS,
 ) : AlertRepository {
 
   // The name of the collection in Firestore where all alerts will be stored
@@ -53,10 +59,11 @@ class AlertRepositoryFirestore(
 
   override suspend fun publishAlert(alert: Alert): Result<Unit> {
     return try {
-      // Alerts opened before the locks existed have none: find them first. Offline, both reads
-      // come from the phone's cache, so an alert the user already opened is still caught here.
+      // Alerts opened before the locks existed have none, so the rules can't refuse a second one:
+      // find them first, and fail if the query does. Offline, it and the reads below come from the
+      // phone's cache, so an alert the user already opened is still caught here.
       val alreadyOpen =
-          getOpenAlertsByOwner(alert.ownerId).getOrNull()?.firstOrNull {
+          getOpenAlertsByOwner(alert.ownerId).getOrThrow().firstOrNull {
             it.petId == alert.petId && it.id != alert.id
           }
       if (alreadyOpen != null) return Result.failure(AlertAlreadyOpenException(alreadyOpen.id))
@@ -71,12 +78,17 @@ class AlertRepositoryFirestore(
       // One batch, so it is kept offline (a transaction needs the server). The rules check at sync
       // that the lock names the new alert and that the alert it named before is not open: of two
       // alerts published offline for the same pet, the first to reach the server wins.
+      // Online, the answer comes back to the form, so a refused alert never looks published;
+      // offline, it returns after the time limit and the refusal, if any, is reported at sync.
       val alertRef = db.collection(collectionPath).document(alert.id)
-      startWrite(rejections, alertRef, WriteKind.ALERT) {
-        db.batch()
-            .set(it, alert.toDto())
-            .set(lockRef, mapOf(LOCK_ALERT_ID to alert.id, "ownerId" to alert.ownerId))
-            .commit()
+      // On IO, so the time limit is real time whatever the caller's dispatcher
+      withContext(Dispatchers.IO) {
+        writeAndWaitBriefly(rejections, alertRef, WriteKind.ALERT, serverAnswerTimeoutMillis) {
+          db.batch()
+              .set(it, alert.toDto())
+              .set(lockRef, mapOf(LOCK_ALERT_ID to alert.id, "ownerId" to alert.ownerId))
+              .commit()
+        }
       }
     } catch (e: Exception) {
       if (e is kotlinx.coroutines.CancellationException) throw e

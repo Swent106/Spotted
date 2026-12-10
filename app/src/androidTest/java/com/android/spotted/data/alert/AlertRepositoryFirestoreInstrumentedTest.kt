@@ -18,9 +18,11 @@ import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sync.WriteRejectionReason.PERMISSION_DENIED
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source.SERVER
 import java.net.HttpURLConnection
 import java.net.URL
@@ -41,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -526,23 +529,44 @@ class AlertRepositoryFirestoreInstrumentedTest {
             .awaitAll()
     firestore.awaitServerAnswers()
 
-    // The second is refused at once if it sees the first in the cache, else by the rules at sync
-    val refusedAtOnce = results.mapNotNull { it.exceptionOrNull() }
+    // The second is refused by the app if it sees the first in the cache, else by the rules.
+    // Online,
+    // either refusal comes back to the caller: none is left to the banner
+    val refused = results.mapNotNull { it.exceptionOrNull() }
+    assertEquals("Exactly one publish should be refused: $results", 1, refused.size)
+    val refusal = refused.single()
     assertTrue(
-        "Only AlertAlreadyOpenException may come back: $results",
-        refusedAtOnce.all { it is AlertAlreadyOpenException },
+        "Unexpected refusal: $refusal",
+        refusal is AlertAlreadyOpenException ||
+            (refusal as? FirebaseFirestoreException)?.code ==
+                FirebaseFirestoreException.Code.PERMISSION_DENIED,
     )
-    val refusedAtSync = rejections.reasons
-    assertTrue("Only rules refusals: $refusedAtSync", refusedAtSync.all { it == PERMISSION_DENIED })
-    assertEquals(
-        "Exactly one publish should be refused: $results, $refusedAtSync",
-        1,
-        refusedAtOnce.size + refusedAtSync.size,
-    )
+    rejections.assertReported(emptyList(), firestore)
     val stored =
         firestore.collection("alerts").whereEqualTo("petId", petId).limit(10).get(SERVER).await()
     assertEquals(1, stored.size())
     assertEquals(stored.documents.single().id, lockOnServer(petId))
+  }
+
+  @Test
+  fun publishAlert_refusedByTheRulesOnline_returnsTheRefusalAndStoresNothing() = runBlocking {
+    // Review of #661: the owner must see the refusal on the form, not land on a ghost alert.
+    // No pet document, so the rules refuse the alert (the owner must own the pet)
+    val petId = "missing-pet-${java.util.UUID.randomUUID()}"
+    val alert = alertFor(petId)
+    createdAlertIds += alert.id
+
+    val error = repository.publishAlert(alert).exceptionOrNull()
+
+    assertEquals(
+        FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        (error as? FirebaseFirestoreException)?.code,
+    )
+    rejections.assertReported(emptyList(), firestore)
+    assertFalse(
+        firestore.collection("alerts").document(alert.id).get(SERVER).await().exists(),
+    )
+    assertFalse(firestore.collection("openPetAlerts").document(petId).get(SERVER).await().exists())
   }
 
   @Test
