@@ -6,9 +6,16 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.tag.PetTag
 import com.android.spotted.model.tag.TagAlreadyLinkedException
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.cached
+import com.android.spotted.utils.onServer
+import com.android.spotted.utils.returnsWithoutWaitingForServer
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -41,13 +48,15 @@ class PetTagRepositoryFirestoreTest {
   private val insertedPetIds = mutableListOf<String>()
   private val insertedTagIds = mutableListOf<String>()
   private var currentTimeMillis = 100L
+  private val rejections = FakeWriteRejectionReporter()
 
   @Before
   fun setUp() = runTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = PetTagRepositoryFirestore(firestore, auth) { currentTimeMillis }
+      repository =
+          PetTagRepositoryFirestore(firestore, auth, rejections = rejections) { currentTimeMillis }
       Tasks.await(auth.signInAnonymously())
       ownerId = currentUserId()
       userRepository = UserRepositoryFirestore(firestore)
@@ -235,6 +244,44 @@ class PetTagRepositoryFirestoreTest {
     val snapshot = Tasks.await(firestore.collection("petTags").document(tagId).get())
     assertEquals(before.contactPhone, snapshot.getString("contactPhone"))
     assertEquals(before.contactEmail, snapshot.getString("contactEmail"))
+  }
+
+  @Test
+  fun setVisibleContacts_offline_returnsAtOnceAndReachesTheServerAfterReconnecting() = runTest {
+    val tagId = linkTestTag()
+    val tag = firestore.collection("petTags").document(tagId)
+    // Read first, as a screen showing the contacts does: a transaction's write isn't cached
+    repository.getTag(tagId).getOrThrow()
+
+    firestore.whileOffline {
+      val result = returnsWithoutWaitingForServer {
+        repository.setVisibleContacts(tagId, false, true, "+41 79 123 45 67", "a@b.ch")
+      }
+      assertTrue(result.isSuccess)
+      // Shown at once from the phone's cache
+      assertEquals(false, cached(tag).getBoolean("showPhone"))
+    }
+
+    rejections.assertReported(emptyList(), firestore)
+    val stored = onServer(tag)
+    assertEquals(false, stored.getBoolean("showPhone"))
+    assertNull(stored.getString("contactPhone"))
+    assertEquals("a@b.ch", stored.getString("contactEmail"))
+  }
+
+  @Test
+  fun setVisibleContacts_onSomeoneElsesTag_isRefusedByTheRulesAndReported() = runTest {
+    val tagId = "A1B2C3D4"
+    insertedTagIds += tagId
+    seedTagBypassingRules(PetTag(tagId, "another-pet", "another-owner", 100L))
+
+    // Not waiting for the server, it can't see the refusal: the rules decide and it is reported
+    assertTrue(repository.setVisibleContacts(tagId, false, true, null, "a@b.ch").isSuccess)
+
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+    val stored = onServer(firestore.collection("petTags").document(tagId))
+    assertEquals("another-owner", stored.getString("ownerId"))
+    assertEquals(true, stored.getBoolean("showPhone"))
   }
 
   @Test

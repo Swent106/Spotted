@@ -2,7 +2,10 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.tag
 
+import com.android.spotted.data.sync.WriteRejectionReporterDefault
+import com.android.spotted.data.sync.startWrite
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.tag.PetTag
 import com.android.spotted.model.tag.PetTagRepository
 import com.android.spotted.model.tag.TagAlreadyLinkedException
@@ -22,6 +25,7 @@ class PetTagRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val userRepository: UserRepository = UserRepositoryFirestore(firestore),
+    private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
     private val now: () -> Long = System::currentTimeMillis,
 ) : PetTagRepository {
   private val petTags = firestore.collection(PET_TAGS_COLLECTION)
@@ -118,23 +122,22 @@ class PetTagRepositoryFirestore(
     require(showPhone || showEmail) { "At least one contact method must remain visible" }
     val contactPhone = if (showPhone) phone else null
     val contactEmail = if (showEmail) email else null
-    withContext(Dispatchers.IO) {
-      requireSignedInOwnerId()
-      Tasks.await(
-          petTags
-              .document(tagId)
-              .update(
-                  SHOW_PHONE_FIELD,
-                  showPhone,
-                  SHOW_EMAIL_FIELD,
-                  showEmail,
-                  CONTACT_PHONE_FIELD,
-                  contactPhone,
-                  CONTACT_EMAIL_FIELD,
-                  contactEmail,
-              )
-      )
-    }
+    requireSignedInOwnerId()
+    // Not awaited, so it never hangs offline (#621): Firestore sends it when it can, and a refusal
+    // of the rules goes to [rejections]
+    startWrite(rejections, petTags.document(tagId)) {
+          it.update(
+              SHOW_PHONE_FIELD,
+              showPhone,
+              SHOW_EMAIL_FIELD,
+              showEmail,
+              CONTACT_PHONE_FIELD,
+              contactPhone,
+              CONTACT_EMAIL_FIELD,
+              contactEmail,
+          )
+        }
+        .getOrThrow()
   }
 
   private fun requireSignedInOwnerId(): String =

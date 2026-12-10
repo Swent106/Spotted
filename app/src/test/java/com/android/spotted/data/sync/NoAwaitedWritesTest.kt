@@ -118,7 +118,6 @@ class NoAwaitedWritesTest {
             "AlertRepositoryFirestore.kt#deleteAlertsByOwner" to "account deletion: #622",
             "PetTagRepositoryFirestore.kt#linkTag" to
                 "a transaction, tag linking needs the network: #622",
-            "PetTagRepositoryFirestore.kt#setVisibleContacts" to "tag settings: #622",
             "PetTagRepositoryFirestore.kt#unlinkTag" to "tag linking needs the network: #622",
             "AuthRepositoryFirebase.kt#deleteAccount" to "Firebase Auth, not a Firestore write",
             "PhotoRepositoryFirebaseStorage.kt#delete" to "Storage, not Firestore: #626",
