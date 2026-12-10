@@ -31,8 +31,7 @@ import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.sighting.PendingSighting
 import com.android.spotted.model.sighting.PendingSightingRepository
 import com.android.spotted.model.sighting.Sighting
-import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.utils.InMemorySightingRepository
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -811,30 +810,6 @@ class ReportSightingContentTest {
             },
         authRepository = authRepository,
     )
-  }
-
-  /** Keeps reported sightings in memory (the unit test fake is not visible from androidTest). */
-  private class InMemorySightingRepository : SightingRepository {
-    private val sightings = mutableListOf<Sighting>()
-
-    override fun getNewId() = "sighting-${sightings.size + 1}"
-
-    override suspend fun reportSighting(sighting: Sighting): Result<Unit> {
-      sightings.add(sighting)
-      return Result.success(Unit)
-    }
-
-    override suspend fun getSightingsForAlert(alertId: String) =
-        Result.success(sightings.filter { it.alertId == alertId })
-
-    override fun observeSightingsForAlert(alertId: String) =
-        flowOf(Result.success(sightings.filter { it.alertId == alertId }))
-
-    override fun observeSightingsByReporter(reporterId: String) =
-        flowOf(Result.success(sightings.filter { it.reporterId == reporterId }))
-
-    override suspend fun setSightingStatus(sightingId: String, status: SightingStatus) =
-        Result.success(Unit)
   }
 
   private companion object {
