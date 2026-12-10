@@ -145,9 +145,10 @@ service cloud.firestore {
 
     // createdAt: when the account was created, so the vote rules can require an account at least
     // 7 days old (#462). Required: set to the server time when the profile is created, then never
-    // changed, so nobody can make their account look older.
+    // changed, so nobody can make their account look older. Profiles saved before #462 have
+    // none: their next save sets it to the server time, like a new profile (#649).
     function createdAtSetOnce() {
-      return resource == null
+      return resource == null || !('createdAt' in resource.data)
           ? request.resource.data.createdAt == request.time
           : request.resource.data.createdAt == resource.data.createdAt;
     }
