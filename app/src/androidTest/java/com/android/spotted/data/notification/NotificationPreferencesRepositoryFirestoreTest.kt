@@ -87,6 +87,9 @@ class NotificationPreferencesRepositoryFirestoreTest {
     val noQuietHours = quietNights.copy(quietHours = null)
 
     repository.savePreferences(me, noQuietHours).getOrThrow()
+    // Saves don't wait for the server: read once it has answered both, or the read can come back
+    // between the two and still show the quiet hours (seen on CI)
+    rejections.assertReported(emptyList(), firestore)
 
     assertEquals(noQuietHours, repository.getPreferences(me).getOrThrow())
   }
