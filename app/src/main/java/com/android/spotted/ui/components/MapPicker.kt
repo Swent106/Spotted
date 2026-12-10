@@ -94,21 +94,24 @@ val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
  * @param title shown above the full-screen map.
  * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
+ * @param pinOnly when true, the embedded map itself takes taps to place the pin and does not open
+ *   in full screen. Pass a [radiusKm] of 0 with it, so no circle is drawn.
  */
 @Composable
 fun MapPicker(
     location: Location?,
-    radiusKm: Int?,
+    radiusKm: Int,
     onLocationChange: (Location) -> Unit,
     title: String,
     modifier: Modifier = Modifier,
     hint: String = "Tap the map to place a pin",
     radiusLabel: (Int) -> String = { "Within $it km" },
+    pinOnly: Boolean = false,
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
-  val isPinOnly = radiusKm == null
+  val isPinOnly = pinOnly
   val openLabel = stringResource(R.string.map_picker_open_full_screen)
-  val label = if (location == null || radiusKm == null) null else radiusLabel(radiusKm)
+  val label = if (location == null || radiusKm == 0) null else radiusLabel(radiusKm)
   Box(
       modifier
           .clip(RoundedCornerShape(16.dp))
@@ -118,7 +121,7 @@ fun MapPicker(
     PinMap(
         location,
         radiusKm,
-        radiusKm?.let(::zoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
+        if (isPinOnly) PIN_PICKER_ZOOM.toFloat() else zoomFor(radiusKm),
         onTap = if (isPinOnly) onLocationChange else null,
         cameraFollowsLocation = true,
         Modifier.matchParentSize(),
@@ -156,7 +159,7 @@ fun MapPicker(
 @Composable
 private fun FullScreenMap(
     location: Location?,
-    radiusKm: Int?,
+    radiusKm: Int,
     onLocationChange: (Location) -> Unit,
     title: String,
     hint: String,
@@ -176,7 +179,7 @@ private fun FullScreenMap(
       PinMap(
           location,
           radiusKm,
-          radiusKm?.let(::fullScreenZoomFor) ?: PIN_PICKER_ZOOM.toFloat(),
+          fullScreenZoomFor(radiusKm),
           onTap = onLocationChange,
           cameraFollowsLocation = false,
           Modifier.fillMaxSize(),
@@ -232,7 +235,7 @@ private fun FullScreenMap(
 @Composable
 private fun PinMap(
     location: Location?,
-    radiusKm: Int?,
+    radiusKm: Int,
     zoom: Float,
     onTap: ((Location) -> Unit)?,
     cameraFollowsLocation: Boolean,
@@ -382,10 +385,17 @@ internal fun createMapView(context: Context, onTap: ((Location) -> Unit)? = null
  * Replaces the pin and the radius circle. They are drawn below the tap overlay, so tapping inside
  * the circle still moves the pin.
  */
-private fun MapView.showPin(position: GeoPoint?, radiusKm: Int?, circleColor: Color) {
+private fun MapView.showPin(position: GeoPoint?, radiusKm: Int, circleColor: Color) {
   overlays.removeAll { it is Marker || it is Polygon }
   if (position != null) {
-    if (radiusKm != null) {
+    val pin =
+        Marker(this).apply {
+          this.position = position
+          icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
+          setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
+          infoWindow = null
+        }
+    if (radiusKm > 0) {
       val circle =
           Polygon(this).apply {
             points = Polygon.pointsAsCircle(position, radiusKm * METERS_PER_KM)
@@ -394,15 +404,10 @@ private fun MapView.showPin(position: GeoPoint?, radiusKm: Int?, circleColor: Co
             outlinePaint.strokeWidth = 4f
           }
       overlays.add(0, circle)
+      overlays.add(1, pin)
+    } else {
+      overlays.add(pin)
     }
-    val pin =
-        Marker(this).apply {
-          this.position = position
-          icon = ContextCompat.getDrawable(context, R.drawable.ic_map_pin)
-          setAnchor(Marker.ANCHOR_CENTER, PIN_TIP_Y)
-          infoWindow = null
-        }
-    overlays.add(if (radiusKm == null) 0 else 1, pin)
   }
   invalidate()
 }

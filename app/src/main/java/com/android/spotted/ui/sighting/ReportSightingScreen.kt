@@ -267,11 +267,12 @@ fun ReportSightingContent(
 
       MapPicker(
           location = state.location,
-          radiusKm = null,
+          radiusKm = 0,
           onLocationChange = onLocationSelected,
           title = stringResource(R.string.sighting_map_title),
           modifier = Modifier.fillMaxWidth().height(200.dp),
           hint = "Tap the map to place or adjust the pin",
+          pinOnly = true,
       )
 
       if (state.isAlertPreselected) {

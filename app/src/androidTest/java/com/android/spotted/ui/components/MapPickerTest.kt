@@ -52,8 +52,9 @@ class MapPickerTest {
 
   private fun setContent(
       location: Location?,
-      radiusKm: Int? = 3,
+      radiusKm: Int = 3,
       onLocationChange: (Location) -> Unit = {},
+      pinOnly: Boolean = false,
   ) {
     composeTestRule.setContent {
       MapPicker(
@@ -62,6 +63,7 @@ class MapPickerTest {
           onLocationChange = onLocationChange,
           title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
+          pinOnly = pinOnly,
       )
     }
   }
@@ -104,7 +106,7 @@ class MapPickerTest {
 
   @Test
   fun withoutRadius_showsPinPickerHint() {
-    setContent(location = DefaultMapCenter, radiusKm = null)
+    setContent(location = DefaultMapCenter, radiusKm = 0, pinOnly = true)
 
     composeTestRule
         .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
@@ -197,7 +199,12 @@ class MapPickerTest {
   @Test
   fun tappingPinOnlyMap_reportsTheTappedLocation() {
     var tapped: Location? = null
-    setContent(location = null, radiusKm = null, onLocationChange = { tapped = it })
+    setContent(
+        location = null,
+        radiusKm = 0,
+        onLocationChange = { tapped = it },
+        pinOnly = true,
+    )
 
     composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
     composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
