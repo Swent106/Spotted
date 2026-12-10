@@ -26,5 +26,9 @@ data class UserProfile(
     const val DEFAULT_ALERT_RADIUS_KM = 3
     /** Same limit as the Firestore rules. */
     const val MAX_USERNAME_LENGTH = 30
+    /** Same limit as the Firestore rules. */
+    const val MAX_NAME_LENGTH = 100
+    /** Same limit as the Firestore rules. */
+    const val MAX_HOME_AREA_LENGTH = 120
   }
 }

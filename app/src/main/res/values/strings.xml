@@ -118,7 +118,13 @@
     <string name="personal_info_edit_subtitle">Changes are saved to your profile</string>
     <string name="personal_info_username_section">USERNAME</string>
     <string name="personal_info_username_placeholder">\@username</string>
-    <string name="personal_info_username_hint">Choose a username</string>
+    <string name="personal_info_required_legend">* Required</string>
+    <string name="personal_info_required_label">%1$s, required</string>
+    <string name="personal_info_username_missing">Choose a username</string>
+    <string name="personal_info_first_name_missing">Enter your first name</string>
+    <string name="personal_info_name_too_long">Your first and last name can be at most %1$d characters together</string>
+    <string name="personal_info_home_missing">Enter your neighbourhood or city</string>
+    <string name="personal_info_home_too_long">The area can be at most %1$d characters</string>
     <string name="personal_info_first_name_section">FIRST NAME</string>
     <string name="personal_info_first_name_placeholder">First name</string>
     <string name="personal_info_last_name_section">LAST NAME</string>
