@@ -20,6 +20,17 @@
     <string name="add_pets_species_cat">Cat</string>
     <string name="add_pets_species_other">Other</string>
 
+    <!-- My sightings (Figma 13f to 13h) -->
+    <string name="my_sightings_title">My sightings</string>
+    <string name="my_sightings_subtitle">Pets you reported, newest first</string>
+    <string name="my_sightings_count">YOUR SIGHTINGS · %1$d</string>
+    <string name="my_sightings_seen">%1$s · %2$s</string>
+    <string name="my_sightings_no_alert">No matching alert</string>
+    <string name="my_sightings_alert_unavailable">Alert no longer available</string>
+    <string name="my_sightings_empty_title">No sightings yet</string>
+    <string name="my_sightings_empty_text">When you report a pet you saw, it shows up here with what its owner decided.</string>
+    <string name="my_sightings_error_text">Please try again later.</string>
+    <string name="my_sightings_privacy_note">Only you see this list. Owners see each sighting on their alert.</string>
     <!-- Pet details shown under the name (age, sex, size) -->
     <string name="pet_sex_male">Male</string>
     <string name="pet_sex_female">Female</string>

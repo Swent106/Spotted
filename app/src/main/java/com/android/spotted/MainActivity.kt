@@ -73,6 +73,7 @@ import com.android.spotted.ui.myalert.FoundFormScreen
 import com.android.spotted.ui.myalert.FoundFormViewModel
 import com.android.spotted.ui.myalert.MyAlertScreen
 import com.android.spotted.ui.myalert.MyAlertViewModel
+import com.android.spotted.ui.mysightings.MySightingsScreen
 import com.android.spotted.ui.notifications.NotificationsScreen
 import com.android.spotted.ui.notifications.SightingNotifierViewModel
 import com.android.spotted.ui.personalinfo.PersonalInfoScreen
@@ -127,6 +128,8 @@ object Route {
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
   const val SETTINGS = "settings"
+  /** The user's own sightings and what each owner decided, opened from the Helper profile. */
+  const val MY_SIGHTINGS = "my_sightings"
 
   fun petProfile(petId: String) = "$PET/$petId"
 
@@ -410,10 +413,11 @@ fun NavGraphBuilder.addPetsDestination(
  * missing screen, [alertDetailContent] an alert's detail, [addPetContent] Add pets opened from
  * Home, [petProfileContent] one of the user's pets, [reportSightingContent] Report sighting (for an
  * alert, or none from the Camera tab), [mapContent] the Map tab, [profileContent] the Helper
- * profile (Profile tab), [editProfileContent] the profile form it opens, [editPetContent] the edit
- * form of a pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the
- * owner's own alert, opened from a missing pet on Home, and [settingsContent] the Settings screen;
- * tests replace them to use hand-built states instead of the real ViewModels.
+ * profile (Profile tab), [editProfileContent] the profile form it opens, [mySightingsContent] the
+ * user's own sightings, also opened from the Helper profile, [editPetContent] the edit form of a
+ * pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the owner's own
+ * alert, opened from a missing pet on Home, and [settingsContent] the Settings screen; tests
+ * replace them to use hand-built states instead of the real ViewModels.
  */
 fun NavGraphBuilder.homeDestinations(
     navController: NavController,
@@ -547,6 +551,12 @@ fun NavGraphBuilder.homeDestinations(
     editProfileContent: @Composable (onDone: () -> Unit) -> Unit = { onDone ->
       PersonalInfoScreen(onBack = onDone, onSaved = onDone)
     },
+    mySightingsContent:
+        @Composable
+        (onBack: () -> Unit, onOpenAlert: (alertId: String) -> Unit) -> Unit =
+        { onBack, onOpenAlert ->
+          MySightingsScreen(onBack = onBack, onOpenAlert = onOpenAlert)
+        },
     settingsContent: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
       SettingsScreen(onBack = onBack)
     },
@@ -615,6 +625,11 @@ fun NavGraphBuilder.homeDestinations(
     )
   }
   composable(Route.EDIT_PROFILE) { editProfileContent { navController.popBackStackSafely() } }
+  composable(Route.MY_SIGHTINGS) { entry ->
+    mySightingsContent({ navController.popBackStackSafely() }) { alertId ->
+      if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
+    }
+  }
   composable(Route.MAP) { entry ->
     mapContent({ navController.popBackStackSafely() }) { alertId ->
       if (entry.isResumed()) navController.navigate(Route.alertDetail(alertId))
