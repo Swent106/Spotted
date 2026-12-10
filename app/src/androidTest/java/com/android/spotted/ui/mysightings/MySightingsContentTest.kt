@@ -2,21 +2,36 @@
 package com.android.spotted.ui.mysightings
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.R
+import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Pet
+import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -180,4 +195,82 @@ class MySightingsContentTest {
         .assertDoesNotExist()
     composeTestRule.onNodeWithTag(MySightingsTestTags.EMPTY).assertDoesNotExist()
   }
+
+  @Test
+  fun longPetName_outcomeStaysOnTwoLines() {
+    val name = "M".repeat(Pet.MAX_NAME_LENGTH)
+    setContent(loaded(milo.copy(petName = name, status = SightingStatus.DISMISSED)))
+
+    val lines = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNodeWithText("Owner says it’s not", substring = true)
+        .fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action!!(lines)
+
+    assertTrue(lines.single().lineCount <= 2)
+  }
+
+  @Test
+  fun backButton_callsOnBack() {
+    var backs = 0
+    composeTestRule.setContent {
+      MySightingsContent(loaded(milo), nowMillis = now, onBack = { backs++ })
+    }
+
+    composeTestRule.onNodeWithTag(MySightingsTestTags.BACK_BUTTON).performClick()
+
+    assertEquals(1, backs)
+  }
+
+  @Test
+  fun refreshFailure_keepsTheListAndShowsTheError() {
+    setContent(loaded(milo).copy(errorMessage = "Couldn't refresh your sightings"))
+
+    composeTestRule.onNodeWithTag(MySightingsTestTags.ERROR).assertIsDisplayed()
+    assertRowShows("milo", "Milo")
+  }
+
+  /** The real screen and its ViewModel: tapping a sighting of an open alert opens that alert. */
+  @Test
+  fun screen_tappingASightingOfAnOpenAlert_opensIt() {
+    val auth = FakeAuthRepository()
+    val uid = runBlocking { auth.signInWithGoogle("token") }.getOrThrow().uid
+    val place = Location(46.2, 6.1)
+    val sighting = Sighting("s1", uid, place, now - hour, Species.DOG, alertId = "a1")
+    val alert = Alert("a1", "p1", "owner", place, 0L, petName = "Milo", petSpecies = Species.DOG)
+    val sightings =
+        object : SightingRepository by stub() {
+          override fun observeSightingsByReporter(reporterId: String) =
+              flowOf(Result.success(listOf(sighting)))
+        }
+    val alerts =
+        object : AlertRepository by stub() {
+          override suspend fun getAlertById(id: String) =
+              Result.success(alert.takeIf { it.id == id })
+        }
+    val viewModel = MySightingsViewModel(auth, sightings, alerts)
+    composeTestRule.setContent {
+      MySightingsScreen(
+          viewModel,
+          onOpenAlert = { opened += it },
+          now = { now },
+      )
+    }
+    val row = MySightingsTestTags.row("s1")
+    composeTestRule.waitUntil {
+      composeTestRule.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(row).performClick()
+    composeTestRule.waitUntil { opened.isNotEmpty() }
+
+    assertEquals(listOf("a1"), opened)
+  }
+
+  /** A repository where any call the test doesn't override fails it. */
+  private inline fun <reified T> stub(): T =
+      Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+        throw AssertionError("Unexpected call: ${method.name}")
+      } as T
 }
