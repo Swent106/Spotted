@@ -14,6 +14,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +38,7 @@ import com.android.spotted.utils.InMemorySightingRepository
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,10 +70,19 @@ class ReportSightingContentTest {
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.PHOTO_BUTTON).assertIsDisplayed()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.LOCATION_CARD).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .onNodeWithTag(com.android.spotted.ui.components.MapPickerTestTags.MAP)
+        .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION)
+        .performScrollTo()
+        .assertIsDisplayed()
+
+    composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").performScrollTo().assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
@@ -77,7 +90,40 @@ class ReportSightingContentTest {
   }
 
   @Test
-  fun alertReport_skipsPetSelection() {
+  fun tappingMap_setsManualLocationWithoutGpsPermission() {
+    var selectedLocation: Location? = null
+    var gpsRequested = false
+    composeTestRule.setContent {
+      ReportSightingContent(
+          state = ReportSightingUiState(),
+          onLocationClick = { gpsRequested = true },
+          onLocationSelected = { selectedLocation = it },
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(com.android.spotted.ui.components.MapPickerTestTags.MAP)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { selectedLocation != null }
+
+    // The place comes from the map alone: the GPS (and its permission) is never asked for
+    assertFalse("Tapping the map should not ask for the GPS", gpsRequested)
+    val location = selectedLocation ?: error("Map tap did not report a location")
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.latitude,
+        location.latitude,
+        COORDINATE_TOLERANCE,
+    )
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.longitude,
+        location.longitude,
+        COORDINATE_TOLERANCE,
+    )
+  }
+
+  @Test
+  fun alertReport_showsPreselectedPetWithoutSelectionControls() {
     composeTestRule.setContent {
       ReportSightingContent(
           state =
@@ -97,6 +143,17 @@ class ReportSightingContentTest {
     }
 
     composeTestRule.onNodeWithText("WHICH PET DID YOU SEE?").assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.PRESELECTED_ALERT)
+        .performScrollTo()
+        .assertIsDisplayed()
+    composeTestRule
+        .onNode(
+            hasText("Milo") and
+                hasAnyAncestor(hasTestTag(ReportSightingScreenTestTags.PRESELECTED_ALERT))
+        )
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .assertDoesNotExist()
@@ -122,9 +179,10 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.NO_NEARBY_MATCHES)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("No missing pet matches nearby")
-    composeTestRule.onNodeWithText("No matching alert").assertIsDisplayed()
+    composeTestRule.onNodeWithText("No matching alert").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -400,6 +458,7 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
         .assertIsDisplayed()
   }
 
@@ -442,10 +501,14 @@ class ReportSightingContentTest {
 
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
+        .performScrollTo()
         .performClick()
     assertEquals("alert_1", alertSelected)
 
-    composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION).performClick()
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.NO_MATCH_OPTION)
+        .performScrollTo()
+        .performClick()
     assertTrue(noMatchClicked)
 
     composeTestRule
@@ -498,6 +561,33 @@ class ReportSightingContentTest {
 
     assertEquals(GPS_LOCATION, viewModel.uiState.value.location)
     composeTestRule.onNodeWithText("Taken from your GPS").assertIsDisplayed()
+  }
+
+  @Test
+  fun reportSightingScreen_mapTap_setsTheLocationInTheViewModel() {
+    val viewModel = viewModelWithFakes()
+
+    composeTestRule.setContent { ReportSightingScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(com.android.spotted.ui.components.MapPickerTestTags.MAP)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.location != null }
+
+    // Set through setLocation, not the GPS, whose fake position is also near the map's centre
+    assertEquals("Location on map", viewModel.uiState.value.locationAddress)
+    val location = viewModel.uiState.value.location ?: error("Map tap did not set a location")
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.latitude,
+        location.latitude,
+        COORDINATE_TOLERANCE,
+    )
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.longitude,
+        location.longitude,
+        COORDINATE_TOLERANCE,
+    )
   }
 
   @Test
@@ -816,5 +906,7 @@ class ReportSightingContentTest {
     val GPS_LOCATION = Location(46.52, 6.63)
     const val TIMEOUT_MILLIS = 5_000L
     const val PHOTO = "content://media/photo.jpg"
+    // About 1 km: covers rounding a map tap to the nearest pixel
+    const val COORDINATE_TOLERANCE = 0.01
   }
 }
