@@ -93,6 +93,19 @@ class MySightingsViewModelTest {
       }
 
   @Test
+  fun rowKeepsTheSightingPhoto() =
+      runTest(dispatcher) {
+        val uid = signIn()
+        sightings.signedInUserId = uid
+        val url = "https://photos.test/milo.jpg"
+        sightings.reportSighting(sighting("s1", uid, null, 10L).copy(photoUrl = url))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(url, vm.uiState.value.sightings.single().photoUrl)
+      }
+
+  @Test
   fun keepsEverySightingStatus() =
       runTest(dispatcher) {
         val uid = signIn()

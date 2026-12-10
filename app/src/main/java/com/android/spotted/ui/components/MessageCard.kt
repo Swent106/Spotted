@@ -30,7 +30,7 @@ import com.android.spotted.ui.theme.jakarta
 
 /**
  * White card with an icon in a tinted circle, a title, a text and an optional Retry button, for an
- * empty list or a failed load.
+ * empty list or a failed load. The Retry button is tagged [retryTag], "<tag>_retry" unless given.
  */
 @Composable
 internal fun MessageCard(
@@ -41,7 +41,7 @@ internal fun MessageCard(
     text: String,
     tag: String,
     onRetry: (() -> Unit)? = null,
-    retryTag: String = "",
+    retryTag: String = "${tag}_retry",
 ) {
   Column(
       modifier =
