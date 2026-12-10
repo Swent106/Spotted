@@ -29,6 +29,13 @@ data class HelperProfileUiState(
     val thanksCount: Int? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    /**
+     * Uids of the users this user blocked, sorted, for the "Blocked users" list; live. Other users'
+     * profiles can't be read, so there are no names yet.
+     */
+    val blockedUserIds: List<String> = emptyList(),
+    /** Failure to read the block list or to unblock someone; null otherwise. */
+    val blockedErrorMessage: String? = null,
 ) {
   /** The user's own trust level; null while [trust] isn't loaded or if reading it failed. */
   val trustLevel: TrustLevel?

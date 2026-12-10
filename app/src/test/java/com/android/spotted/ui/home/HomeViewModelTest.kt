@@ -251,6 +251,30 @@ class HomeViewModelTest {
       }
 
   @Test
+  fun lostPetsNearby_forTheMap_hidesBlockedOwners_untilUnblocked() =
+      runTest(testDispatcher) {
+        signIn(ALICE)
+        val nearby = alert("nearby")
+        val blocked = alert("blocked", ownerId = "blocked-owner")
+        publish(nearby, blocked)
+        blockRepository.block(ALICE.uid, "blocked-owner")
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(nearby), viewModel.uiState.value.lostPetsNearby.items)
+
+        blockRepository.unblock(ALICE.uid, "blocked-owner")
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(
+            setOf(nearby, blocked),
+            viewModel.uiState.value.lostPetsNearby.items.toSet(),
+        )
+      }
+
+  @Test
   fun lostPets_empty_whenNoAlertIsNearby() =
       runTest(testDispatcher) {
         signIn(ALICE)

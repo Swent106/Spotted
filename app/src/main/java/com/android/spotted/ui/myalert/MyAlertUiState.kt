@@ -18,6 +18,7 @@ import com.android.spotted.model.trust.TrustLevel
  *
  * @property alert The owner's alert, or null while it loads or if it couldn't be loaded.
  * @property sightings Sightings linked to the alert, newest first, with the owner's decision.
+ *   Sightings by users the owner blocked are left out, everywhere (the likely area too).
  * @property likelyArea Where the pet most likely is; null until a sighting is confirmed.
  * @property isLoading True while the alert is being loaded; the screen starts loading.
  * @property errorMessage Message to show, or null. Set with an [alert] when an action on it failed.
@@ -30,6 +31,11 @@ import com.android.spotted.model.trust.TrustLevel
  * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
  *   full-screen "pet is home" celebration with its optional next steps is shown.
+ * @property moderationMessage Confirmation of a block or a report ("Reported. Thank you."), shown
+ *   once: the screen calls [MyAlertViewModel.clearModerationMessage] after showing it.
+ * @property reportedSightingIds Sightings reported from this screen, which can't be reported again.
+ * @property moderationErrorMessage Failure of a block or a report; null otherwise. Kept apart from
+ *   [errorMessage], so a block or a report never clears an unrelated error.
  * @property isOffline The phone has no connection: confirming and restoring a sighting update the
  *   reporter's trust on the server, so they are disabled ([canConfirmOrRestore]). Dismissing is a
  *   plain write that is sent later, so it stays possible.
@@ -57,6 +63,9 @@ data class MyAlertUiState(
     val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
+    val moderationMessage: String? = null,
+    val moderationErrorMessage: String? = null,
+    val reportedSightingIds: Set<String> = emptySet(),
     val isOffline: Boolean = false,
 ) {
   /** "It's my pet" and "Restore" can be used: they need the server (trust score). */
