@@ -24,6 +24,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -189,6 +190,96 @@ class AlertOfflineConflictTest {
     assertEquals(AlertStatus.CLOSED.name, onServer(alertRef(alert.id)).getString("status"))
   }
 
+  @Test
+  fun publishThenCloseOffline_reachTheServerInOrder_andFreeThePet() = runTest {
+    val alert = newAlert()
+
+    firestoreA.whileOffline {
+      repositoryA.publishAlert(alert).getOrThrow()
+      // Closed before the publish ever reached the server: both are queued, in this order
+      returnsWithoutWaitingForServer { repositoryA.closeAlert(alert.id) }.getOrThrow()
+    }
+
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    assertEquals(AlertStatus.CLOSED.name, onServer(alertRef(alert.id)).getString("status"))
+    assertEquals(alert.id, onServer(lockRef()).getString("alertId"))
+    // The pet is free again: a new alert for it is accepted by the server
+    publishOnline()
+    rejectionsA.assertReported(emptyList(), firestoreA)
+  }
+
+  @Test
+  fun photosChangedOffline_reachTheServer() = runTest {
+    val alert = publishOnline()
+    val urls = List(3) { "firestore://photos/${petId}_$it" }
+
+    firestoreA.whileOffline {
+      assertTrue(
+          returnsWithoutWaitingForServer { repositoryA.updatePetPhotos(alert.id, urls) }.isSuccess
+      )
+      assertEquals(urls, repositoryA.getAlertById(alert.id).getOrThrow()?.petPhotoUrls)
+    }
+
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    assertEquals(urls, onServer(alertRef(alert.id)).get("petPhotoUrls"))
+  }
+
+  @Test
+  fun closeOffline_anAlertDeletedMeanwhile_isReportedAndCreatesNothing() = runTest {
+    // Offline, the phone can't tell a deleted alert from one it never read: it writes, and the
+    // server's answer must be reported, without the update creating a half alert
+    val missing = repositoryA.getNewId()
+
+    val result = firestoreA.whileOffline {
+      returnsWithoutWaitingForServer { repositoryA.closeAlert(missing) }
+    }
+
+    assertTrue(result.isSuccess)
+    // The rules read the alert's owner first, so the server refuses rather than "not found"
+    rejectionsA.assertReported(listOf(PERMISSION_DENIED), firestoreA)
+    assertFalse(onServer(alertRef(missing)).exists())
+  }
+
+  @Test
+  fun lastSeenOffline_onAnAlertKnownClosed_writesNothing() = runTest {
+    val alert = publishOnline()
+    repositoryA.closeAlert(alert.id).getOrThrow()
+    firestoreA.awaitServerAnswers()
+
+    val moved = firestoreA.whileOffline {
+      returnsWithoutWaitingForServer {
+        repositoryA.updateLastSeen(alert.id, Location(46.05, 6.05), seenAtMillis = 3_000L)
+      }
+    }
+
+    // Not even tried: nothing for the rules to refuse, so nothing reported
+    assertEquals(Result.success(false), moved)
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    assertEquals(null, onServer(alertRef(alert.id)).getLong("lastSeenAtMillis"))
+  }
+
+  @Test
+  fun publishSignedOut_failsAtOnce_insteadOfBeingLeftToTheRules() = runTest {
+    // Only "offline" is left to the rules: a refusal while reading is returned as it is
+    val alert = newAlert()
+    withContext(Dispatchers.IO) { authA.signOut() }
+    val result =
+        try {
+          repositoryA.publishAlert(alert)
+        } finally {
+          withContext(Dispatchers.IO) {
+            Tasks.await(authA.signInWithEmailAndPassword(email, password))
+          }
+        }
+
+    assertEquals(
+        FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
+    )
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    assertFalse(onServer(alertRef(alert.id)).exists())
+  }
+
   // Two phones: the conflict table of #624
 
   @Test
@@ -252,6 +343,23 @@ class AlertOfflineConflictTest {
     val stored = onServer(alertRef(alert.id))
     assertEquals(3_000L, stored.getLong("lastSeenAtMillis"))
     assertEquals(46.01, stored.getDouble("lastKnownLocation.latitude")!!, 0.0)
+  }
+
+  @Test
+  fun closedOnA_photosChangedOnB_closedWins() = runTest {
+    val alert = publishOnline()
+    repositoryB.getAlertById(alert.id).getOrThrow()
+
+    bothOffline {
+      repositoryA.closeAlert(alert.id).getOrThrow()
+      repositoryB.updatePetPhotos(alert.id, listOf("firestore://photos/new")).getOrThrow()
+    }
+
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    rejectionsB.assertReported(listOf(PERMISSION_DENIED), firestoreB)
+    val stored = onServer(alertRef(alert.id))
+    assertEquals(AlertStatus.CLOSED.name, stored.getString("status"))
+    assertEquals(emptyList<String>(), stored.get("petPhotoUrls") ?: emptyList<String>())
   }
 
   @Test
