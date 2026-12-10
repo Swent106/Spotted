@@ -32,8 +32,6 @@ import com.android.spotted.model.sighting.PendingSightingRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
-import com.android.spotted.ui.components.DefaultMapCenter
-import com.android.spotted.ui.components.MapPickerTestTags
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -67,7 +65,9 @@ class ReportSightingContentTest {
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.PHOTO_AREA).assertIsDisplayed()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.PHOTO_BUTTON).assertIsDisplayed()
     composeTestRule.onNodeWithTag(ReportSightingScreenTestTags.LOCATION_CARD).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(com.android.spotted.ui.components.MapPickerTestTags.MAP)
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${ReportSightingScreenTestTags.PET_OPTION_PREFIX}alert_1")
         .performScrollTo()
@@ -95,12 +95,23 @@ class ReportSightingContentTest {
       )
     }
 
-    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(com.android.spotted.ui.components.MapPickerTestTags.MAP)
+        .performScrollTo()
+        .performClick()
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { selectedLocation != null }
 
     val location = selectedLocation ?: error("Map tap did not report a location")
-    assertEquals(DefaultMapCenter.latitude, location.latitude, 0.01)
-    assertEquals(DefaultMapCenter.longitude, location.longitude, 0.01)
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.latitude,
+        location.latitude,
+        0.01,
+    )
+    assertEquals(
+        com.android.spotted.ui.components.DefaultMapCenter.longitude,
+        location.longitude,
+        0.01,
+    )
   }
 
   @Test

@@ -54,7 +54,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
-import com.android.spotted.model.Location
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
@@ -92,7 +91,7 @@ fun ReportSightingContent(
     state: ReportSightingUiState,
     onPhotoSelected: (Uri?) -> Unit = {},
     onLocationClick: () -> Unit = {},
-    onLocationSelected: (Location) -> Unit = {},
+    onLocationSelected: (com.android.spotted.model.Location) -> Unit = {},
     onAlertSelected: (String) -> Unit = {},
     onNoMatchSelected: () -> Unit = {},
     onDirectionSelected: (Double?) -> Unit = {},
