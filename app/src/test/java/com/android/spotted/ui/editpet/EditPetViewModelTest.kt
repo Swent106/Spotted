@@ -124,6 +124,41 @@ class EditPetViewModelTest {
         assertFalse(viewModel.uiState.value.canSave)
       }
 
+  // #621: the repository sends only the fields that changed since the pet was loaded, so another
+  // phone's changes to other fields are kept
+  @Test
+  fun save_passesThePetAsLoadedAsTheOriginal() =
+      runTest(testDispatcher) {
+        val loaded = pet().copy(name = "Milo", breed = "Tabby")
+        val viewModel = loadedViewModel(loaded)
+
+        viewModel.onNameChanged("Rex")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(loaded, petRepository.lastOriginal)
+        assertEquals("Rex", petRepository.getPet(loaded.id).getOrThrow().name)
+        assertEquals("Tabby", petRepository.getPet(loaded.id).getOrThrow().breed)
+      }
+
+  @Test
+  fun save_afterAFailedSave_stillSendsThePetAsLoaded() =
+      runTest(testDispatcher) {
+        val loaded = pet().copy(name = "Milo")
+        val viewModel = loadedViewModel(loaded)
+        petRepository.updateFailure = IllegalStateException("refused")
+        viewModel.onNameChanged("Rex")
+        viewModel.save()
+        advanceUntilIdle()
+
+        petRepository.updateFailure = null
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(2, petRepository.updateCalls)
+        assertEquals(loaded, petRepository.lastOriginal)
+      }
+
   // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
   @Test
   fun inputs_overThePetLimits_areCut() =
@@ -1032,11 +1067,14 @@ class EditPetViewModelTest {
     var deleteFailure: Throwable? = null
     var updateCalls = 0
     var deleteCalls = 0
+    /** The `original` of the last update: the pet the save started from. */
+    var lastOriginal: Pet? = null
 
-    override suspend fun updatePet(pet: Pet): Result<Unit> {
+    override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> {
       steps += "update pet"
       updateCalls++
-      return updateFailure?.let { Result.failure(it) } ?: delegate.updatePet(pet)
+      lastOriginal = original
+      return updateFailure?.let { Result.failure(it) } ?: delegate.updatePet(original, updated)
     }
 
     override suspend fun deletePet(id: String): Result<Unit> {

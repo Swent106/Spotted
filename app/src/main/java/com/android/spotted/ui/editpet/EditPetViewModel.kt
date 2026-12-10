@@ -176,7 +176,7 @@ class EditPetViewModel(
               lifestyle = state.details.lifestyle,
               microchipped = state.details.microchipped,
           )
-      if (petRepository.updatePet(updatedPet).isFailure) {
+      if (petRepository.updatePet(pet, updatedPet).isFailure) {
         _uiState.update { it.copy(saving = false, errorMessage = R.string.edit_pet_save_error) }
         return@launch
       }

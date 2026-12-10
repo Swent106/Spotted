@@ -155,7 +155,7 @@ class PetRepositoryFirestoreTest {
     repository.addPet(original).getOrThrow()
     val updated = original.copy(birthYear = null, breedId = null, sex = Sex.UNKNOWN)
 
-    assertTrue(repository.updatePet(updated).isSuccess)
+    assertTrue(repository.updatePet(original, updated).isSuccess)
     assertEquals(updated, repository.getPet(updated.id).getOrThrow())
   }
 
@@ -166,7 +166,7 @@ class PetRepositoryFirestoreTest {
     repository.addPet(original).getOrThrow()
     val updated = original.copy(name = "Updated", note = "New note")
 
-    assertTrue(repository.updatePet(updated).isSuccess)
+    assertTrue(repository.updatePet(original, updated).isSuccess)
     assertEquals(updated, repository.getPet(updated.id).getOrThrow())
   }
 
@@ -176,9 +176,27 @@ class PetRepositoryFirestoreTest {
 
     // It no longer waits for the server, so the refusal comes later, to the reporter. The rules
     // see no pet to check the owner of, so they refuse it before Firestore can say NOT_FOUND
-    assertTrue(repository.updatePet(missing.copy(name = "Updated")).isSuccess)
+    assertTrue(repository.updatePet(missing, missing.copy(name = "Updated")).isSuccess)
 
     rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+  }
+
+  @Test
+  fun updatePet_withNothingChanged_sendsNothing() = runTest {
+    // Even for a missing pet: no write is sent, so the server refuses nothing
+    val missing = pet(id = repository.getNewId(), ownerId = currentUserId())
+
+    assertTrue(repository.updatePet(missing, missing.copy()).isSuccess)
+
+    rejections.assertReported(emptyList(), firestore)
+  }
+
+  @Test
+  fun updatePet_withTwoDifferentPets_failsAtOnce() = runTest {
+    val first = pet(id = repository.getNewId(), ownerId = currentUserId())
+    val second = first.copy(id = repository.getNewId())
+
+    assertTrue(repository.updatePet(first, second).exceptionOrNull() is IllegalArgumentException)
   }
 
   // #621: offline, a save returns as soon as the phone has it, instead of waiting for the server
@@ -208,7 +226,9 @@ class PetRepositoryFirestoreTest {
         val updated = original.copy(name = "Renamed offline", birthYear = 2020)
 
         firestore.whileOffline {
-          assertTrue(returnsWithoutWaitingForServer { repository.updatePet(updated) }.isSuccess)
+          assertTrue(
+              returnsWithoutWaitingForServer { repository.updatePet(original, updated) }.isSuccess
+          )
           assertEquals(updated, repository.getPet(original.id).getOrThrow())
         }
 
@@ -228,7 +248,7 @@ class PetRepositoryFirestoreTest {
       Tasks.await(auth.signInAnonymously())
     }
 
-    assertTrue(repository.updatePet(theirs.copy(name = "Stolen")).isSuccess)
+    assertTrue(repository.updatePet(theirs, theirs.copy(name = "Stolen")).isSuccess)
 
     rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertEquals("Theirs", cached(petDocument(theirs.id)).getString("name"))
@@ -245,7 +265,7 @@ class PetRepositoryFirestoreTest {
     insertedPetIds += original.id
     repository.addPet(original).getOrThrow()
 
-    assertTrue(repository.updatePet(original.copy(photoUrls = emptyList())).isSuccess)
+    assertTrue(repository.updatePet(original, original.copy(photoUrls = emptyList())).isSuccess)
     assertTrue(repository.getPet(original.id).getOrThrow().photoUrls.isEmpty())
   }
 
