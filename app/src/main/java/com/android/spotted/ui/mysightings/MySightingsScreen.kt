@@ -124,7 +124,9 @@ fun MySightingsContent(
 private fun Body(state: MySightingsUiState, nowMillis: Long, onOpen: (String) -> Unit) {
   when {
     state.isLoading ->
-        CircularProgressIndicator(Modifier.size(32.dp).testTag(MySightingsTestTags.LOADING))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          CircularProgressIndicator(Modifier.size(32.dp).testTag(MySightingsTestTags.LOADING))
+        }
     // A failure after a list keeps it on screen, below the message
     state.errorMessage != null && state.sightings.isEmpty() ->
         MessageCard(
@@ -223,6 +225,8 @@ private fun SightingRow(row: MySightingRow, nowMillis: Long, onOpen: (String) ->
       Text(
           outcomeText(row),
           style = jakarta(12, 16f, FontWeight.SemiBold, outcomeColor(row.outcome)),
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
       )
     }
     if (row.isAlertOpen) {

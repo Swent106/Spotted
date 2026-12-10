@@ -2,6 +2,7 @@
 package com.android.spotted.ui.mysightings
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,10 +14,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.R
 import com.android.spotted.model.Location
+import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
@@ -28,6 +31,7 @@ import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -193,6 +197,21 @@ class MySightingsContentTest {
   }
 
   @Test
+  fun longPetName_outcomeStaysOnTwoLines() {
+    val name = "M".repeat(Pet.MAX_NAME_LENGTH)
+    setContent(loaded(milo.copy(petName = name, status = SightingStatus.DISMISSED)))
+
+    val lines = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNodeWithText("Owner says it’s not", substring = true)
+        .fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action!!(lines)
+
+    assertTrue(lines.single().lineCount <= 2)
+  }
+
+  @Test
   fun backButton_callsOnBack() {
     var backs = 0
     composeTestRule.setContent {
@@ -230,9 +249,10 @@ class MySightingsContentTest {
           override suspend fun getAlertById(id: String) =
               Result.success(alert.takeIf { it.id == id })
         }
+    val viewModel = MySightingsViewModel(auth, sightings, alerts)
     composeTestRule.setContent {
       MySightingsScreen(
-          MySightingsViewModel(auth, sightings, alerts),
+          viewModel,
           onOpenAlert = { opened += it },
           now = { now },
       )
