@@ -6,8 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sync.Synced
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -34,7 +35,7 @@ class PetRepositoryFirestoreSyncTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: PetRepositoryFirestore
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
   private val insertedPetIds = mutableListOf<String>()
 
   @Before
@@ -89,7 +90,7 @@ class PetRepositoryFirestoreSyncTest {
         listOf(Synced(renamed, syncPending = false)),
         updates.firstMatching { it.singleOrNull()?.value == renamed && !it.single().syncPending },
     )
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
