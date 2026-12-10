@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +73,7 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.FullScreenPhotos
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.NumberPin
 import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
@@ -276,7 +279,11 @@ private fun NoLongerAvailable(onBack: () -> Unit, modifier: Modifier) {
               .testTag(AlertDetailTestTags.SCREEN),
       verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    SpottedTopBar(title = "Alert", onBack = onBack, backTestTag = AlertDetailTestTags.BACK)
+    SpottedTopBar(
+        title = stringResource(R.string.alert_detail_title),
+        onBack = onBack,
+        backTestTag = AlertDetailTestTags.BACK,
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -298,13 +305,13 @@ private fun NoLongerAvailable(onBack: () -> Unit, modifier: Modifier) {
         )
       }
       Text(
-          "This alert is no longer available",
+          stringResource(R.string.alert_detail_unavailable),
           style = jakarta(18, 24f, 700, SpottedTheme.colors.ink),
           textAlign = TextAlign.Center,
           modifier = Modifier.testTag(AlertDetailTestTags.NOT_FOUND),
       )
       Text(
-          "Its owner deleted it. Thanks for wanting to help!",
+          stringResource(R.string.alert_detail_unavailable_detail),
           style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
           textAlign = TextAlign.Center,
       )
@@ -317,12 +324,18 @@ private fun NoLongerAvailable(onBack: () -> Unit, modifier: Modifier) {
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blueTint),
     ) {
-      Text("Go back", style = jakarta(14, 18f, 600, SpottedTheme.colors.blueText))
+      Text(
+          stringResource(R.string.alert_detail_go_back),
+          style = jakarta(14, 18f, 600, SpottedTheme.colors.blueText),
+      )
     }
   }
 }
 
-/** The map on top, and the sheet over its bottom edge. Only the sheet scrolls: the map pans. */
+/**
+ * The map on top, and the sheet over its bottom edge; in landscape, side by side. Only the sheet
+ * scrolls: the map pans.
+ */
 @Composable
 private fun AlertDetails(
     state: AlertDetailUiState,
@@ -341,56 +354,93 @@ private fun AlertDetails(
               .background(SpottedTheme.colors.screenBackground)
               .testTag(AlertDetailTestTags.SCREEN),
   ) {
-    val mapHeight = maxHeight * MAP_HEIGHT_FRACTION
-    MapHeader(state, alert, onBack, onOpenLocation, Modifier.fillMaxWidth().height(mapHeight))
+    if (maxWidth > maxHeight) {
+      // Landscape: the map on the left and the sheet on the right, both full height, so the
+      // sheet keeps room for the pet (52 % of a short screen would leave it a few lines)
+      val mapWidth = maxWidth * MAP_WIDTH_FRACTION
+      MapHeader(state, alert, onBack, onOpenLocation, Modifier.width(mapWidth).fillMaxHeight())
+      DetailsSheet(
+          state,
+          alert,
+          onReportSighting,
+          onShare,
+          sightings,
+          Modifier.align(Alignment.CenterEnd)
+              .width(maxWidth - mapWidth)
+              .fillMaxHeight()
+              .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)),
+      )
+    } else {
+      val mapHeight = maxHeight * MAP_HEIGHT_FRACTION
+      MapHeader(state, alert, onBack, onOpenLocation, Modifier.fillMaxWidth().height(mapHeight))
+      DetailsSheet(
+          state,
+          alert,
+          onReportSighting,
+          onShare,
+          sightings,
+          Modifier.align(Alignment.BottomCenter)
+              .fillMaxWidth()
+              .height(maxHeight - mapHeight + SHEET_OVERLAP)
+              .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+      )
+    }
+  }
+}
+
+/**
+ * The sheet beside or under the map: the pet, the sightings and the warnings scroll, the actions
+ * stay pinned at the bottom.
+ */
+@Composable
+private fun DetailsSheet(
+    state: AlertDetailUiState,
+    alert: Alert,
+    onReportSighting: () -> Unit,
+    onShare: () -> Unit,
+    sightings: @Composable () -> Unit,
+    modifier: Modifier,
+) {
+  Column(modifier = modifier.background(SpottedTheme.colors.surface)) {
     Column(
         modifier =
-            Modifier.align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(maxHeight - mapHeight + SHEET_OVERLAP)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(SpottedTheme.colors.surface),
+            Modifier.weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Column(
-          modifier =
-              Modifier.weight(1f)
-                  .verticalScroll(rememberScrollState())
-                  .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        if (alert.status == AlertStatus.CLOSED) {
-          Text(
-              text = stringResource(R.string.alert_detail_found_message, alert.petName),
-              style = jakarta(16, 22f, 700, SpottedTheme.colors.blueText),
-              modifier = Modifier.testTag(AlertDetailTestTags.FOUND_MESSAGE),
-          )
-        }
-        PetSummary(alert, state.ageYears, state.distanceText, state.placeName)
-        if (state.likelyArea != null) {
-          Text(
-              likelyAreaExplanation(state.confirmedSightingCount),
-              style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
-              modifier = Modifier.testTag(AlertDetailTestTags.LIKELY_AREA_TEXT),
-          )
-        }
-        sightings()
-        PetWarnings(alert)
-      }
-      BottomActions(
-          canReportSighting = state.canReportSighting,
-          onReportSighting = onReportSighting,
-          onShare = onShare,
-      )
-      state.shareErrorMessage?.let { message ->
+      if (alert.status == AlertStatus.CLOSED) {
         Text(
-            text = message,
-            color = SpottedTheme.colors.error,
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .testTag(AlertDetailTestTags.ERROR),
+            text = stringResource(R.string.alert_detail_found_message, alert.petName),
+            style = jakarta(16, 22f, 700, SpottedTheme.colors.blueText),
+            modifier = Modifier.testTag(AlertDetailTestTags.FOUND_MESSAGE),
         )
       }
+      PetSummary(alert, state.ageYears, state.distanceText, state.placeName)
+      if (state.likelyArea != null) {
+        Text(
+            likelyAreaExplanation(state.confirmedSightingCount),
+            style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
+            modifier = Modifier.testTag(AlertDetailTestTags.LIKELY_AREA_TEXT),
+        )
+      }
+      sightings()
+      PetWarnings(alert)
+    }
+    BottomActions(
+        canReportSighting = state.canReportSighting,
+        onReportSighting = onReportSighting,
+        onShare = onShare,
+    )
+    state.shareErrorMessage?.let { message ->
+      Text(
+          text = message,
+          color = SpottedTheme.colors.error,
+          modifier =
+              Modifier.fillMaxWidth()
+                  .padding(horizontal = 20.dp, vertical = 8.dp)
+                  .testTag(AlertDetailTestTags.ERROR),
+      )
     }
   }
 }
@@ -432,7 +482,7 @@ private fun MapHeader(
                 .background(SpottedTheme.colors.surface)
                 .semantics { contentDescription = OPEN_MAP_DESCRIPTION }
                 .clickable(
-                    onClickLabel = "Open in maps",
+                    onClickLabel = stringResource(R.string.alert_detail_open_in_maps),
                     role = Role.Button,
                     onClick = onOpenLocation,
                 )
@@ -552,7 +602,9 @@ private fun PetThumbnail(alert: Alert) {
           contentScale = ContentScale.Crop,
           modifier =
               Modifier.fillMaxSize()
-                  .clickable(onClickLabel = "Open photo") { showPhotos = true }
+                  .clickable(onClickLabel = stringResource(R.string.alert_detail_open_photo)) {
+                    showPhotos = true
+                  }
                   .testTag(AlertDetailTestTags.PHOTO),
       )
       if (photoUrls.size > 1) {
@@ -575,9 +627,9 @@ private fun PetThumbnail(alert: Alert) {
 }
 
 /** The sentence under the pet, for an area based on [confirmedSightings] confirmed sightings. */
+@Composable
 internal fun likelyAreaExplanation(confirmedSightings: Int): String =
-    "Most likely still inside the marked area, based on $confirmedSightings " +
-        (if (confirmedSightings == 1) "sighting." else "sightings.")
+    pluralStringResource(R.plurals.alert_detail_likely_area, confirmedSightings, confirmedSightings)
 
 @Composable
 private fun PetWarnings(alert: Alert) {
@@ -705,6 +757,8 @@ internal const val OPEN_MAP_DESCRIPTION = "Open the last seen place in your maps
 
 /** Share of the screen's height taken by the map (Figma 07: 470 of 844). */
 private const val MAP_HEIGHT_FRACTION = 0.52f
+/** In landscape, the map's share of the width: the sheet gets the rest, full height. */
+private const val MAP_WIDTH_FRACTION = 0.45f
 
 /** How far the sheet covers the bottom of the map, under its rounded corners. */
 private val SHEET_OVERLAP = 24.dp
@@ -733,7 +787,10 @@ private fun BottomActions(
           shape = RoundedCornerShape(13.dp),
           colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
       ) {
-        Text("Report a sighting", style = jakarta(14, 18f, 700, SpottedTheme.colors.onAccent))
+        Text(
+            stringResource(R.string.alert_detail_report_sighting),
+            style = jakarta(14, 18f, 700, SpottedTheme.colors.onAccent),
+        )
       }
     }
     // Same look as "Share" on My alert
@@ -772,7 +829,10 @@ private fun LatestSightings(
       verticalArrangement = Arrangement.spacedBy(10.dp),
       modifier = Modifier.fillMaxWidth().testTag(AlertDetailTestTags.SIGHTINGS),
   ) {
-    Text("LATEST SIGHTINGS", style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel))
+    Text(
+        stringResource(R.string.alert_detail_latest_sightings),
+        style = jakarta(12, 16f, 700, SpottedTheme.colors.textLabel),
+    )
     when {
       errorMessage != null ->
           Text(
@@ -826,22 +886,8 @@ private fun SightingVoteRow(
               .padding(12.dp)
               .testTag(AlertDetailTestTags.sighting(sighting.id)),
   ) {
-    // Same look as the sighting's pin on the map
-    Box(
-        Modifier.size(30.dp)
-            .clip(CircleShape)
-            .background(SpottedTheme.colors.blue)
-            .padding(2.dp)
-            .clip(CircleShape)
-            .background(SpottedTheme.colors.surface),
-        contentAlignment = Alignment.Center,
-    ) {
-      Text(
-          number?.toString().orEmpty(),
-          style = jakarta(13, 16f, 700, SpottedTheme.colors.blueText),
-          modifier = Modifier.testTag(AlertDetailTestTags.sightingNumber(sighting.id)),
-      )
-    }
+    // Same look as the sighting's pin on the map, and as on My alert
+    number?.let { NumberPin(it, AlertDetailTestTags.sightingNumber(sighting.id)) }
     Spacer(Modifier.width(12.dp))
     Text(
         "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis())} · $place",
@@ -873,7 +919,10 @@ private fun SightingVoteRow(
       val confirmed = sighting.status == SightingStatus.CONFIRMED
       val color = if (confirmed) SpottedTheme.colors.success else SpottedTheme.colors.blueText
       Text(
-          if (confirmed) "Confirmed" else "New",
+          stringResource(
+              if (confirmed) R.string.alert_detail_sighting_confirmed
+              else R.string.alert_detail_sighting_new
+          ),
           style = jakarta(11, 14f, 700, color),
           modifier =
               Modifier.padding(start = 8.dp)

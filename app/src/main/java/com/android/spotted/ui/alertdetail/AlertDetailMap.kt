@@ -1,14 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +20,7 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.ui.components.PIN_TIP_Y
 import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.showLikelyArea
+import com.android.spotted.ui.components.sightingPin
 import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
 import org.osmdroid.util.GeoPoint
@@ -61,10 +55,6 @@ internal fun AlertDetailMap(
   val red = SpottedTheme.colors.lostRed
   val blue = SpottedTheme.colors.blue.toArgb()
   val pinBackground = SpottedTheme.colors.surface.toArgb()
-  val sightingPins =
-      remember(numbers, blue, pinBackground) {
-        numbers.mapValues { (_, number) -> numberedPin(context, number, blue, pinBackground) }
-      }
   // The pet's photo as a round pin, loaded once; the red pin until then, without one, or on failure
   var petPin by remember { mutableStateOf<Drawable?>(null) }
   LaunchedEffect(petPhotoUrl, red) {
@@ -75,27 +65,33 @@ internal fun AlertDetailMap(
       modifier = modifier,
       update = { map ->
         map.showLikelyArea(likelyArea, red)
-        map.showPins(lastSeen, sightings, sightingPins, petPin)
+        map.showPins(lastSeen, sightings, numbers, blue, pinBackground, petPin)
       },
   )
 }
 
-/** Replaces the pins: one per sighting, then the pet's on top: [petPin], or the red pin. */
+/**
+ * Replaces the pins: one per sighting ([sightingPin], as on My alert, with the pet's direction when
+ * known), then the pet's on top: [petPin], or the red pin.
+ */
 private fun MapView.showPins(
     lastSeen: Location,
     sightings: List<Sighting>,
-    sightingPins: Map<String, Drawable>,
+    numbers: Map<String, Int>,
+    blue: Int,
+    fill: Int,
     petPin: Drawable?,
 ) {
   overlays.removeAll { it is Marker }
   sightings.forEach { sighting ->
-    val pin = sightingPins[sighting.id] ?: return@forEach
+    val number = numbers[sighting.id] ?: return@forEach
+    val (icon, anchorU, anchorV) = sightingPin(number, sighting.headingDegrees, blue, fill)
     overlays.add(
         Marker(this).apply {
           id = sightingPinId(sighting.id)
           position = GeoPoint(sighting.location.latitude, sighting.location.longitude)
-          icon = pin
-          setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+          this.icon = icon
+          setAnchor(anchorU, anchorV)
           infoWindow = null
         }
     )
@@ -119,37 +115,6 @@ private fun MapView.showPins(
   invalidate()
 }
 
-/** A sighting's pin (Figma 07): its [number] in [color], in a [background] circle with a ring. */
-private fun numberedPin(context: Context, number: Int, color: Int, background: Int): Drawable {
-  val metrics = context.resources.displayMetrics
-  val sizePx = (PIN_DP * metrics.density).toInt()
-  val radius = sizePx / 2f
-  val pin = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-  val canvas = Canvas(pin)
-  canvas.drawCircle(
-      radius,
-      radius,
-      radius,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color },
-  )
-  canvas.drawCircle(
-      radius,
-      radius,
-      radius - RING_DP * metrics.density,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = background },
-  )
-  val text =
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, metrics)
-      }
-  // Vertically centred: the baseline sits half the text's height below the centre
-  canvas.drawText("$number", radius, radius - (text.descent() + text.ascent()) / 2, text)
-  return BitmapDrawable(context.resources, pin)
-}
-
 /** The id of the pin of the place the pet was last seen, among the map's overlays. */
 internal const val PET_PIN_ID = "pet"
 
@@ -159,6 +124,3 @@ internal fun sightingPinId(sightingId: String) = "sighting_$sightingId"
 private const val ALERT_DETAIL_MAP_ZOOM = 15.0
 /** The same size as the photo pins of the alerts map. */
 internal const val PET_PHOTO_PIN_DP = 44
-private const val PIN_DP = 30
-private const val RING_DP = 2f
-private const val TEXT_SP = 13f

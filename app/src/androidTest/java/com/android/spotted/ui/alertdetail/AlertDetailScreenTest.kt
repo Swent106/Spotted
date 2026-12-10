@@ -2,7 +2,10 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.findRootCoordinates
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
@@ -591,9 +595,34 @@ class AlertDetailScreenTest {
         .performScrollTo()
         .assertTextEquals("Most likely still inside the marked area, based on 1 sighting.")
 
+    // The plural: 3 confirmed sightings
+    val confirmed = (1..3).map { OLDEST.copy(id = "confirmed-$it") }
+    composeTestRule.runOnIdle { state.value = milo().copy(sightings = confirmed) }
+    node(AlertDetailTestTags.LIKELY_AREA_TEXT)
+        .performScrollTo()
+        .assertTextEquals("Most likely still inside the marked area, based on 3 sightings.")
+
     composeTestRule.runOnIdle { state.value = milo(likelyArea = null) }
     node(AlertDetailTestTags.LIKELY_AREA_LEGEND).assertDoesNotExist()
     node(AlertDetailTestTags.LIKELY_AREA_TEXT).assertDoesNotExist()
+  }
+
+  @Test
+  fun inLandscape_theSheetIsBesideTheMap_withThePetAndReportWithoutScrolling() {
+    // Wider than tall, and small enough to fit on the test phone held upright
+    composeTestRule.setContent {
+      Box(Modifier.requiredSize(400.dp, 280.dp)) { AlertDetailContent(state = milo()) }
+    }
+
+    val map = node(AlertDetailTestTags.MAP).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val name = node(AlertDetailTestTags.NAME).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    composeTestRule.onNodeWithText("Report a sighting").assertIsDisplayed()
+    // Beside, not under: the map takes the full height
+    assertTrue("The pet's name is over the map", name.left >= map.right)
+    assertEquals(
+        map.height,
+        node(AlertDetailTestTags.SCREEN).fetchSemanticsNode().boundsInRoot.height,
+    )
   }
 
   @Test
