@@ -72,8 +72,8 @@ class UserRepositoryFirestore(
    * Saves the whole profile. `createdAt` is never changed: the vote rules read it to require an
    * account at least 7 days old, and the Firestore rules require it and never let it change.
    * - A profile this phone already has in its cache is an edit, which may be made offline: it is
-   *   merged without `createdAt` (so the stored one is kept) and returns at once (see
-   *   [startWrite]); a refusal goes to [rejections].
+   *   merged without `createdAt` (so the stored one is kept; an old profile without one gets the
+   *   server time) and returns at once (see [startWrite]); a refusal goes to [rejections].
    * - Otherwise it is the first save, at sign-up, which is online: the server is read once, so
    *   `createdAt` is kept if the profile exists there (saved from another phone) or set to the
    *   server time. Then it waits for the server's answer (see [writeAndWaitBriefly]), so a refused
@@ -86,11 +86,15 @@ class UserRepositoryFirestore(
   override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
     val profile = users.document(user.uid)
     val document = UserProfileDocument.from(user)
+    val cached = cachedOrNull(profile)
     val write =
-        if (isCached(profile)) {
-          startWrite(rejections, profile) {
-            it.set(document, SetOptions.mergeFields(EDITABLE_FIELDS))
-          }
+        if (cached != null) {
+          // Profiles saved before createdAt existed get it now: the null createdAt becomes the
+          // server time (@ServerTimestamp), the only value the rules accept for them
+          val fields =
+              if (cached.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
+              else EDITABLE_FIELDS + CREATED_AT_FIELD
+          startWrite(rejections, profile) { it.set(document, SetOptions.mergeFields(fields)) }
         } else {
           document.createdAt =
               withContext(Dispatchers.IO) {
@@ -104,13 +108,13 @@ class UserRepositoryFirestore(
     write.getOrThrow()
   }
 
-  /** True when the phone's cache holds [profile]. Reads only the cache, so it never waits. */
-  private suspend fun isCached(profile: DocumentReference): Boolean =
+  /** [profile] as the phone's cache holds it, or null. Reads only the cache, so it never waits. */
+  private suspend fun cachedOrNull(profile: DocumentReference): DocumentSnapshot? =
       withContext(Dispatchers.IO) {
         try {
-          Tasks.await(profile.get(Source.CACHE)).exists()
+          Tasks.await(profile.get(Source.CACHE)).takeIf { it.exists() }
         } catch (notInCache: ExecutionException) {
-          false
+          null
         }
       }
 
