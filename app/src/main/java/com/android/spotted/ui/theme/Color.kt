@@ -66,6 +66,12 @@ data class SpottedColors(
     val safeChipBackground: Color,
     val safeChipText: Color,
     val addPetBorder: Color,
+    /** Smart location (AI suggestion): its pin and button border. */
+    val smartAccent: Color,
+    /** Smart location: background of its button and card. */
+    val smartTint: Color,
+    /** Smart location: text and icons on [smartTint]. */
+    val onSmartTint: Color,
 )
 
 /** The light colours of the Figma ("Bleu ciel"). */
@@ -109,6 +115,10 @@ val LightSpottedColors =
         safeChipBackground = Color(0xFFDDF5E6),
         safeChipText = Color(0xFF1B6B42),
         addPetBorder = Color(0xFF8A8F98),
+        // Figma M3 "Smart location": the tertiary purple and its container
+        smartAccent = Color(0xFF7B5CD6),
+        smartTint = Color(0xFFEFEAFD),
+        onSmartTint = Color(0xFF5B3FB8),
     )
 
 /** The dark colours of the Figma: the same roles on near-black backgrounds. */
@@ -152,6 +162,10 @@ val DarkSpottedColors =
         safeChipBackground = Color(0xFF23432C),
         safeChipText = Color(0xFFAEEACB),
         addPetBorder = Color(0xFF7A7E84),
+        // Figma S9 "20h dark": the same purple, lighter on dark
+        smartAccent = Color(0xFFB9A4F5),
+        smartTint = Color(0xFF2D2547),
+        onSmartTint = Color(0xFFCDBDFB),
     )
 
 /**

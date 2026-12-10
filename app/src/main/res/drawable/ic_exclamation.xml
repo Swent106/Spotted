@@ -1,0 +1,16 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- "!" of the "Smart location failed" card. Exported from the Figma (M3). Black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M10 5.83333V10.8333"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10 13C10.3094 13 10.6062 13.1229 10.825 13.3417C11.0438 13.5605 11.1667 13.8572 11.1667 14.1667C11.1667 14.4761 11.0438 14.7728 10.825 14.9916C10.6062 15.2104 10.3094 15.3333 10 15.3333C9.69058 15.3333 9.39384 15.2104 9.17504 14.9916C8.95625 14.7728 8.83333 14.4761 8.83333 14.1667C8.83333 13.8572 8.95625 13.5605 9.17504 13.3417C9.39384 13.1229 9.69058 13 10 13Z" />
+</vector>

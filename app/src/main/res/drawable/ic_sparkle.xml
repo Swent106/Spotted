@@ -1,0 +1,14 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Smart location sparkles. Exported from the Figma (M3, "Button · Smart location"). Black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M7.33333 1.66667L8.6 5.4L12.3333 6.66667L8.6 7.93333L7.33333 11.6667L6.06667 7.93333L2.33333 6.66667L6.06667 5.4L7.33333 1.66667Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.3333 9.66667L12.9333 11.4L14.6667 12L12.9333 12.6L12.3333 14.3333L11.7333 12.6L10 12L11.7333 11.4L12.3333 9.66667Z" />
+</vector>

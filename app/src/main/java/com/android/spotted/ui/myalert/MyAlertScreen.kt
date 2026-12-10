@@ -181,6 +181,7 @@ fun MyAlertScreen(
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
       onMarkFound = onMarkFound,
+      onAskSmartLocation = viewModel::askSmartLocation,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
@@ -208,6 +209,7 @@ fun MyAlertContent(
     onHowFound: () -> Unit = {},
     onSkipFoundNextSteps: () -> Unit = {},
     onShare: () -> Unit = {},
+    onAskSmartLocation: () -> Unit = {},
     map:
         @Composable
         (
@@ -217,7 +219,14 @@ fun MyAlertContent(
             Modifier,
         ) -> Unit =
         { markers, likelyArea, center, modifier ->
-          MyAlertMap(markers, likelyArea, center, modifier, state.alert?.petPhotoUrl)
+          MyAlertMap(
+              markers,
+              likelyArea,
+              center,
+              modifier,
+              state.alert?.petPhotoUrl,
+              smartSpotOf(state),
+          )
         },
 ) {
   var askPetHome by rememberSaveable { mutableStateOf(false) }
@@ -285,6 +294,13 @@ fun MyAlertContent(
             testTag = MyAlertScreenTestTags.BACK_BUTTON,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 52.dp),
         )
+        smartLocationButtonOf(state)?.let {
+          SmartLocationButtonPill(
+              it,
+              onClick = onAskSmartLocation,
+              modifier = Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 52.dp),
+          )
+        }
         state.likelyArea?.let {
           LikelyAreaLegend(
               radiusMeters = it.radiusMeters,
@@ -308,6 +324,14 @@ fun MyAlertContent(
                 .background(SpottedTheme.colors.textSecondary.copy(alpha = 0.3f))
         )
         PetHeader(alert, state.sightings.size, state.nowMillis)
+        // Figma M3 "20 · Smart location": the AI's suggestion, or why it failed
+        when (val smartLocation = state.smartLocation) {
+          is SmartLocationState.Suggested ->
+              SmartLocationCard(smartLocation.suggestion, state.isSmartLocationStale)
+          is SmartLocationState.Failed ->
+              SmartLocationFailedCard(smartLocation.message, onRetry = onAskSmartLocation)
+          else -> Unit
+        }
         // An error with a loaded alert comes from a failed action (confirm, dismiss, pet is home):
         // it is shown above the list, so the owner keeps what they were looking at and can retry
         state.errorMessage?.let { ErrorMessage(it) }
@@ -712,6 +736,7 @@ private fun MyAlertMap(
     center: Location,
     modifier: Modifier = Modifier,
     petPhotoUrl: String? = null,
+    smartSpot: SmartSpot? = null,
 ) {
   val context = LocalContext.current
   val mapView = rememberMapView()
@@ -727,6 +752,13 @@ private fun MyAlertMap(
           fill = SpottedTheme.colors.surface.toArgb(),
           // The same red as the likely area on Alert detail
           area = SpottedTheme.colors.lostRed.toArgb(),
+          smart =
+              SmartPinColors(
+                  accent = SpottedTheme.colors.smartAccent.toArgb(),
+                  onTint = SpottedTheme.colors.onSmartTint.toArgb(),
+                  surface = SpottedTheme.colors.surface.toArgb(),
+                  white = SpottedTheme.colors.onAccent.toArgb(),
+              ),
       )
   // The pet's photo for the likely centre, loaded once; the red-ringed dot until then or without
   var petPin by remember { mutableStateOf<Drawable?>(null) }
@@ -736,19 +768,28 @@ private fun MyAlertMap(
   AndroidView(
       factory = { mapView },
       modifier = modifier,
-      update = { map -> map.showSightings(markers, likelyArea, colors, petPin) },
+      update = { map -> map.showSightings(markers, likelyArea, colors, petPin, smartSpot) },
   )
 }
 
 /** Colours of the pins, read from the theme (osmdroid draws outside of Compose). */
-private data class PinColors(val blue: Int, val fill: Int, val area: Int)
+private data class PinColors(
+    val blue: Int,
+    val fill: Int,
+    val area: Int,
+    val smart: SmartPinColors,
+)
 
-/** Replaces the pins and the likely area (light, with a dashed ring: [showLikelyArea]). */
+/**
+ * Replaces the pins, the likely area (light, with a dashed ring: [showLikelyArea]) and the Smart
+ * location "Likely spot".
+ */
 private fun MapView.showSightings(
     markers: List<SightingMarker>,
     likelyArea: LikelyArea?,
     colors: PinColors,
     petPin: Drawable?,
+    smartSpot: SmartSpot?,
 ) {
   overlays.removeAll { it is Marker }
   showLikelyArea(likelyArea, Color(colors.area))
@@ -760,6 +801,13 @@ private fun MapView.showSightings(
     val point = GeoPoint(marker.location.latitude, marker.location.longitude)
     val (icon, anchorU, anchorV) = sightingPin(marker.number, marker.headingDegrees, colors)
     overlays.add(pin(point, icon, anchorU, anchorV))
+  }
+  // On top: the AI's suggestion, next to the normal centre
+  smartSpot?.let { spot ->
+    val (icon, anchorU, anchorV) = smartSpotPin(spot.isStale, colors.smart)
+    overlays.add(
+        pin(GeoPoint(spot.location.latitude, spot.location.longitude), icon, anchorU, anchorV)
+    )
   }
   invalidate()
 }
