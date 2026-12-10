@@ -56,6 +56,32 @@ class MyAlertViewModel(
     loadAlert()
   }
 
+  /**
+   * Re-reads the alert after the found form and, if it is now closed, shows the optional post-found
+   * celebration. Only the alert's status changed, so the sightings stream already running is kept.
+   */
+  fun reloadAfterFound() {
+    viewModelScope.launch {
+      alertRepository
+          .getAlertById(alertId)
+          .fold(
+              onSuccess = { alert ->
+                if (alert == null) {
+                  _uiState.update { it.copy(errorMessage = ALERT_NOT_FOUND) }
+                } else {
+                  val closed = alert.status == AlertStatus.CLOSED
+                  _uiState.update {
+                    it.copy(alert = alert, isClosed = closed, showFoundNextSteps = closed)
+                  }
+                }
+              },
+              onFailure = { failure ->
+                _uiState.update { it.copy(errorMessage = failure.localizedMessage ?: LOAD_FAILED) }
+              },
+          )
+    }
+  }
+
   private fun loadAlert() {
     viewModelScope.launch {
       alertRepository
