@@ -30,11 +30,13 @@ class LostPetsSectionTest {
       state: HomeUiState,
       onAlertClick: (String) -> Unit = {},
       onRetryClick: () -> Unit = {},
+      onSeenPetClick: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
       HomeScreenContent(
           state = state,
           onAlertClick = onAlertClick,
+          onSeenPetClick = onSeenPetClick,
           onRetryClick = onRetryClick,
       )
     }
@@ -72,6 +74,43 @@ class LostPetsSectionTest {
     composeTestRule.onNodeWithText("Lost yesterday").assertExists()
     node(HomeScreenTestTags.ALERTS_TITLE).assertTextEquals("2 pets missing near you")
     node(HomeScreenTestTags.ALERTS_EMPTY).assertDoesNotExist()
+  }
+
+  @Test
+  fun card_showsTheDistanceAndTheNumberOfSightings() {
+    setContent(
+        HomeUiState(
+            carouselAlerts = HomeSection(listOf(MILO)),
+            distanceTexts = mapOf(MILO.id to "600 m away"),
+            sightingCounts = mapOf(MILO.id to 3),
+            nowMillis = NOW,
+        )
+    )
+
+    scrollToCard(MILO.id)
+    node(HomeScreenTestTags.alertDistance(MILO.id)).assertTextEquals("600 m away · 3 sightings")
+  }
+
+  @Test
+  fun seenPetButton_reportsASightingOfThatAlert_notOpensIt() {
+    val seen = mutableListOf<String>()
+    val opened = mutableListOf<String>()
+    setContent(
+        HomeUiState(carouselAlerts = HomeSection(listOf(MILO, NALA)), nowMillis = NOW),
+        onAlertClick = { opened += it },
+        onSeenPetClick = { seen += it },
+    )
+
+    scrollToCard(MILO.id)
+    // Merged: the button is one node with its label
+    composeTestRule
+        .onNodeWithTag(HomeScreenTestTags.seenPetButton(MILO.id))
+        .assertIsDisplayed()
+        .assertTextEquals(HomeScreenTexts.SEEN_PET)
+        .performClick()
+
+    assertEquals(listOf(MILO.id), seen)
+    assertEquals(emptyList<String>(), opened)
   }
 
   @Test
