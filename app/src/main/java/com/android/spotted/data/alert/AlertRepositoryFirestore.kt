@@ -12,6 +12,7 @@ import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.distanceKm
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -71,7 +72,7 @@ class AlertRepositoryFirestore(
       // that the lock names the new alert and that the alert it named before is not open: of two
       // alerts published offline for the same pet, the first to reach the server wins.
       val alertRef = db.collection(collectionPath).document(alert.id)
-      startWrite(rejections, alertRef) {
+      startWrite(rejections, alertRef, WriteKind.ALERT) {
         db.batch()
             .set(it, alert.toDto())
             .set(lockRef, mapOf(LOCK_ALERT_ID to alert.id, "ownerId" to alert.ownerId))
@@ -127,7 +128,7 @@ class AlertRepositoryFirestore(
       updateOpenAlert(alertId) { ref, _ ->
         // A second close is refused by the rules (a closed alert is frozen), so the first closing
         // time and found details are kept
-        startWrite(rejections, ref) {
+        startWrite(rejections, ref, WriteKind.ALERT) {
           it.update(
               mapOf(
                   "status" to AlertStatus.CLOSED.name,
@@ -155,7 +156,7 @@ class AlertRepositoryFirestore(
           if (isOpen && seenAtMillis > lastSeenAt) {
             // The rules refuse an older time at sync, so a newer sighting confirmed on another
             // phone is not overwritten
-            startWrite(rejections, ref) {
+            startWrite(rejections, ref, WriteKind.ALERT) {
                   it.update(
                       mapOf(
                           "lastKnownLocation" to
@@ -179,7 +180,9 @@ class AlertRepositoryFirestore(
 
   override suspend fun updatePetPhotos(alertId: String, photoUrls: List<String>): Result<Unit> =
       updateOpenAlert(alertId) { ref, _ ->
-        startWrite(rejections, ref) { it.update(mapOf("petPhotoUrls" to photoUrls)) }
+        startWrite(rejections, ref, WriteKind.ALERT) {
+          it.update(mapOf("petPhotoUrls" to photoUrls))
+        }
       }
 
   /**
