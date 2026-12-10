@@ -16,8 +16,14 @@ import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.sync.WriteRejectionReason.PERMISSION_DENIED
+import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.awaitServerAnswers
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source.SERVER
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
@@ -37,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -52,6 +59,7 @@ class AlertRepositoryFirestoreInstrumentedTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var repository: AlertRepositoryFirestore
   private var nowMillis = 0L
+  private val rejections = FakeWriteRejectionReporter()
 
   // Documents created during a test, deleted in tearDown
   private val createdPetIds = mutableListOf<String>()
@@ -61,7 +69,7 @@ class AlertRepositoryFirestoreInstrumentedTest {
   fun setUp() = runBlocking {
     firestore = FirebaseFirestore.getInstance()
     auth = FirebaseAuth.getInstance()
-    repository = AlertRepositoryFirestore(firestore, now = { nowMillis })
+    repository = AlertRepositoryFirestore(firestore, now = { nowMillis }, rejections = rejections)
 
     // Anonymous sign-in so that Firestore rules see an authenticated user
     auth.signInAnonymously().await()
@@ -519,15 +527,46 @@ class AlertRepositoryFirestoreInstrumentedTest {
         listOf(first, second)
             .map { alert -> async(Dispatchers.IO) { repository.publishAlert(alert) } }
             .awaitAll()
+    firestore.awaitServerAnswers()
 
-    assertEquals("Exactly one publish should succeed: $results", 1, results.count { it.isSuccess })
-    val refusal = results.single { it.isFailure }.exceptionOrNull()
+    // The second is refused by the app if it sees the first in the cache, else by the rules.
+    // Online,
+    // either refusal comes back to the caller: none is left to the banner
+    val refused = results.mapNotNull { it.exceptionOrNull() }
+    assertEquals("Exactly one publish should be refused: $results", 1, refused.size)
+    val refusal = refused.single()
     assertTrue(
-        "Expected AlertAlreadyOpenException, got $refusal",
-        refusal is AlertAlreadyOpenException,
+        "Unexpected refusal: $refusal",
+        refusal is AlertAlreadyOpenException ||
+            (refusal as? FirebaseFirestoreException)?.code ==
+                FirebaseFirestoreException.Code.PERMISSION_DENIED,
     )
-    val stored = firestore.collection("alerts").whereEqualTo("petId", petId).limit(10).get().await()
+    rejections.assertReported(emptyList(), firestore)
+    val stored =
+        firestore.collection("alerts").whereEqualTo("petId", petId).limit(10).get(SERVER).await()
     assertEquals(1, stored.size())
+    assertEquals(stored.documents.single().id, lockOnServer(petId))
+  }
+
+  @Test
+  fun publishAlert_refusedByTheRulesOnline_returnsTheRefusalAndStoresNothing() = runBlocking {
+    // Review of #661: the owner must see the refusal on the form, not land on a ghost alert.
+    // No pet document, so the rules refuse the alert (the owner must own the pet)
+    val petId = "missing-pet-${java.util.UUID.randomUUID()}"
+    val alert = alertFor(petId)
+    createdAlertIds += alert.id
+
+    val error = repository.publishAlert(alert).exceptionOrNull()
+
+    assertEquals(
+        FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        (error as? FirebaseFirestoreException)?.code,
+    )
+    rejections.assertReported(emptyList(), firestore)
+    assertFalse(
+        firestore.collection("alerts").document(alert.id).get(SERVER).await().exists(),
+    )
+    assertFalse(firestore.collection("openPetAlerts").document(petId).get(SERVER).await().exists())
   }
 
   @Test
@@ -537,6 +576,8 @@ class AlertRepositoryFirestoreInstrumentedTest {
     val old = alertFor(petId)
     createdAlertIds += old.id
     repository.publishAlert(old).getOrThrow()
+    // On the server before its lock is deleted, or the lock would come back with it
+    firestore.awaitServerAnswers()
     // Alerts opened before this change have no lock. The rules no longer let a client delete the
     // lock of an open alert, so it is deleted as the emulator's admin.
     deleteBypassingRules("openPetAlerts/$petId")
@@ -571,6 +612,10 @@ class AlertRepositoryFirestoreInstrumentedTest {
         }
     assertEquals(HttpURLConnection.HTTP_OK, code)
   }
+
+  /** The alert id that the lock of [petId] names on the server. */
+  private suspend fun lockOnServer(petId: String): String? =
+      firestore.collection("openPetAlerts").document(petId).get(SERVER).await().getString("alertId")
 
   @Test
   fun publishAlert_afterTheOpenAlertIsClosed_succeeds() = runBlocking {
@@ -656,14 +701,21 @@ class AlertRepositoryFirestoreInstrumentedTest {
     val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
     // Two taps (or two phones) closing at the same time, each with its own clock
     val closers =
-        listOf(5_000L, 9_000L).map { time -> AlertRepositoryFirestore(firestore, now = { time }) }
+        listOf(5_000L, 9_000L).map { time ->
+          AlertRepositoryFirestore(firestore, now = { time }, rejections = rejections)
+        }
 
     val results =
         closers.map { closer -> async(Dispatchers.IO) { closer.closeAlert(alert.id) } }.awaitAll()
+    firestore.awaitServerAnswers()
 
-    // The close that loses the race may be refused by the rules (the alert is already closed):
-    // what matters is that one close went through and the alert keeps a single closing time
-    assertTrue("At least one close should succeed: $results", results.any { it.isSuccess })
+    // Neither waits for the server. The close that loses the race either sees the first in the
+    // cache and writes nothing, or is refused by the rules (a closed alert is frozen) and reported
+    assertTrue("Both closes should return success: $results", results.all { it.isSuccess })
+    assertTrue(
+        "At most one rules refusal: ${rejections.reasons}",
+        rejections.reasons in listOf(emptyList(), listOf(PERMISSION_DENIED)),
+    )
     val stored = repository.getAlertById(alert.id).getOrThrow()
     assertEquals(AlertStatus.CLOSED, stored?.status)
     assertTrue(
