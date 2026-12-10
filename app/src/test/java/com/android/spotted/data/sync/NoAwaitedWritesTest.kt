@@ -113,7 +113,7 @@ class NoAwaitedWritesTest {
     val ALLOWED =
         mapOf(
             "PetRepositoryFirestore.kt#deletePet" to
-                "deletes photos first, needs the network: #622",
+                "reads the pet, then deletes it and its photos, needs the network: #622",
             "UserRepositoryFirestore.kt#deleteUser" to "account deletion needs the network: #622",
             "AlertRepositoryFirestore.kt#deleteAlertsByOwner" to "account deletion: #622",
             "PetTagRepositoryFirestore.kt#linkTag" to

@@ -306,9 +306,26 @@ class PetRepositoryFirestoreTest {
   @Test
   fun deletePet_whileItsAlertIsOpen_isRefusedByTheRules() = runTest {
     // #624: a pet reported missing can't be deleted, even if the app's own check is skipped
-    val pet = pet(id = repository.getNewId(), ownerId = currentUserId())
+    val petId = repository.getNewId()
+    val photoIds = listOf(petId, "${petId}_second")
+    val pet =
+        pet(
+            id = petId,
+            ownerId = currentUserId(),
+            photoUrls = photoIds.map(PhotoRepositoryFirestore::photoUrl),
+        )
     insertedPetIds += pet.id
     repository.addPet(pet).getOrThrow()
+    val photos = firestore.collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION)
+    withContext(Dispatchers.IO) {
+      photoIds.forEach { id ->
+        Tasks.await(
+            photos
+                .document(id)
+                .set(mapOf("ownerId" to pet.ownerId, "contentType" to "image/jpeg", "data" to ""))
+        )
+      }
+    }
     val alerts = AlertRepositoryFirestore(firestore)
     val alert = alertFor(pet, alerts.getNewId())
     alerts.publishAlert(alert).getOrThrow()
@@ -316,7 +333,10 @@ class PetRepositoryFirestoreTest {
     try {
       assertTrue(repository.deletePet(pet.id).isFailure)
       assertTrue(onServer(firestore.collection("pets").document(pet.id)).exists())
+      // The alert copied the photos' URLs: finders must still see them
+      photoIds.forEach { id -> assertTrue(id, onServer(photos.document(id)).exists()) }
     } finally {
+      withContext(Dispatchers.IO) { photoIds.forEach { Tasks.await(photos.document(it).delete()) } }
       // The alert first, then its lock, so cleanUp can delete the pet
       withContext(Dispatchers.IO) {
         Tasks.await(firestore.collection("alerts").document(alert.id).delete())
@@ -349,7 +369,7 @@ class PetRepositoryFirestoreTest {
   }
 
   @Test
-  fun deletePet_whenPhotoDeletionFails_returnsFailureAndKeepsThePet() = runTest {
+  fun deletePet_whenPhotoDeletionFails_stillDeletesThePet() = runTest {
     val pet =
         pet(
             id = repository.getNewId(),
@@ -364,12 +384,14 @@ class PetRepositoryFirestoreTest {
 
     val result = failingRepository.deletePet(pet.id)
 
-    assertTrue(result.isFailure)
-    assertEquals(pet, repository.getPet(pet.id).getOrThrow())
+    // The pet goes first: a photo that can't be deleted is only left unused in storage
+    assertTrue(result.isSuccess)
+    insertedPetIds.remove(pet.id)
+    assertFalse(onServer(firestore.collection("pets").document(pet.id)).exists())
   }
 
   @Test
-  fun deletePet_whenAMiddlePhotoDeletionFails_keepsThePetAndItsCover() = runTest {
+  fun deletePet_whenAMiddlePhotoDeletionFails_stillDeletesThePetAndTheOtherPhotos() = runTest {
     val photos = FakePhotoRepository()
     val ownerId = currentUserId()
     val petId = repository.getNewId()
@@ -386,9 +408,11 @@ class PetRepositoryFirestoreTest {
 
     val result = PetRepositoryFirestore(firestore, failingPhotoRepository).deletePet(pet.id)
 
-    assertTrue(result.isFailure)
-    assertEquals(pet, repository.getPet(pet.id).getOrThrow())
-    assertTrue("The cover was deleted", urls.first() in photos.uploadedPhotos)
+    assertTrue(result.isSuccess)
+    insertedPetIds.remove(pet.id)
+    assertFalse(onServer(firestore.collection("pets").document(pet.id)).exists())
+    // One failure doesn't stop the others: only the failing photo is left
+    assertEquals(listOf(urls[1]), urls.filter { it in photos.uploadedPhotos })
   }
 
   @Test
