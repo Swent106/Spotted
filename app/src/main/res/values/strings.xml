@@ -10,6 +10,20 @@
     <string name="alert_detail_found_message">Good news: %1$s has been found</string>
     <string name="alert_detail_photo">Photo of %1$s</string>
     <string name="alert_detail_photo_position">Photo of %1$s, %2$d of %3$d</string>
+    <string name="alert_detail_title">Alert</string>
+    <string name="alert_detail_unavailable">This alert is no longer available</string>
+    <string name="alert_detail_unavailable_detail">Its owner deleted it. Thanks for wanting to help!</string>
+    <string name="alert_detail_go_back">Go back</string>
+    <string name="alert_detail_open_in_maps">Open in maps</string>
+    <string name="alert_detail_open_photo">Open photo</string>
+    <string name="alert_detail_report_sighting">Report a sighting</string>
+    <string name="alert_detail_latest_sightings">LATEST SIGHTINGS</string>
+    <string name="alert_detail_sighting_new">New</string>
+    <string name="alert_detail_sighting_confirmed">Confirmed</string>
+    <plurals name="alert_detail_likely_area">
+        <item quantity="one">Most likely still inside the marked area, based on %d sighting.</item>
+        <item quantity="other">Most likely still inside the marked area, based on %d sightings.</item>
+    </plurals>
     <string name="add_pets_screen_title">Add your pet</string>
     <string name="add_pets_subtitle">Step 1 of 2 · you can edit it later</string>
     <string name="add_pets_skip">Skip</string>
@@ -31,6 +45,8 @@
     <string name="my_sightings_empty_text">When you report a pet you saw, it shows up here with what its owner decided.</string>
     <string name="my_sightings_error_text">Please try again later.</string>
     <string name="my_sightings_privacy_note">Only you see this list. Owners see each sighting on their alert.</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_your_profile">Your profile</string>
     <!-- Pet details shown under the name (age, sex, size) -->
     <string name="pet_sex_male">Male</string>
     <string name="pet_sex_female">Female</string>

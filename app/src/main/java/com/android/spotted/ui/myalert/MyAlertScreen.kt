@@ -6,12 +6,9 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.util.TypedValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,12 +75,14 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.NumberPin
 import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.components.showLikelyArea
+import com.android.spotted.ui.components.sightingPin
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
@@ -569,20 +568,6 @@ private fun HiddenSightingRow(
   }
 }
 
-/** The sighting's number, in the same blue ring as its pin on the map. */
-@Composable
-private fun NumberPin(number: Int) {
-  Box(
-      Modifier.size(30.dp)
-          .clip(CircleShape)
-          .background(SpottedTheme.colors.surface)
-          .border(2.dp, SpottedTheme.colors.blue, CircleShape),
-      contentAlignment = Alignment.Center,
-  ) {
-    Text("$number", style = jakarta(12, 16f, 800, SpottedTheme.colors.blueText))
-  }
-}
-
 /** "↗ NE": where the pet went, the arrow turned to [heading]. */
 @Composable
 private fun DirectionChip(sightingId: String, heading: Int) {
@@ -777,7 +762,8 @@ private fun MapView.showSightings(
   }
   markers.forEach { marker ->
     val point = GeoPoint(marker.location.latitude, marker.location.longitude)
-    val (icon, anchorU, anchorV) = sightingPin(marker.number, marker.headingDegrees, colors)
+    val (icon, anchorU, anchorV) =
+        sightingPin(marker.number, marker.headingDegrees, colors.blue, colors.fill)
     overlays.add(pin(point, icon, anchorU, anchorV))
   }
   invalidate()
@@ -790,64 +776,6 @@ private fun MapView.pin(point: GeoPoint, icon: Drawable, anchorU: Float, anchorV
       setAnchor(anchorU, anchorV)
       infoWindow = null
     }
-
-/**
- * Figma "Pin 1": the number in a white circle with a blue ring, and a blue badge at the top right
- * with an arrow turned to [heading] when it is known. Returns the icon and where its circle's
- * centre is (the point on the map), as fractions of its size.
- */
-private fun MapView.sightingPin(
-    number: Int,
-    heading: Int?,
-    colors: PinColors,
-): Triple<BitmapDrawable, Float, Float> {
-  val dp = resources.displayMetrics.density
-  val radius = PIN_DP / 2 * dp
-  val ring = 2.5f * dp
-  val badgeRadius = BADGE_DP / 2 * dp
-  // The badge sticks out above and to the right of the circle (Figma: x + 28 dp, y - 14 dp)
-  val width = (BADGE_LEFT_DP + BADGE_DP) * dp
-  val height = (BADGE_ABOVE_DP + PIN_DP) * dp
-  val bitmap = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
-  val canvas = Canvas(bitmap)
-  val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  val cx = radius
-  val cy = BADGE_ABOVE_DP * dp + radius
-
-  canvas.drawCircle(cx, cy, radius - ring / 2, paint.apply { color = colors.fill })
-  paint.apply {
-    style = Paint.Style.STROKE
-    strokeWidth = ring
-    color = colors.blue
-  }
-  canvas.drawCircle(cx, cy, radius - ring / 2, paint)
-  paint.apply {
-    style = Paint.Style.FILL
-    textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
-    typeface = Typeface.DEFAULT_BOLD
-    textAlign = Paint.Align.CENTER
-  }
-  canvas.drawText("$number", cx, cy - (paint.descent() + paint.ascent()) / 2, paint)
-
-  heading?.let {
-    val bx = BADGE_LEFT_DP * dp + badgeRadius
-    val by = badgeRadius
-    canvas.drawCircle(bx, by, badgeRadius, paint.apply { color = colors.blue })
-    // An arrow pointing north, then turned to the heading
-    canvas.rotate(it.toFloat(), bx, by)
-    paint.apply {
-      style = Paint.Style.STROKE
-      strokeWidth = 1.5f * dp
-      strokeCap = Paint.Cap.ROUND
-      color = colors.fill
-    }
-    val arm = badgeRadius / 2
-    canvas.drawLine(bx, by + arm, bx, by - arm, paint)
-    canvas.drawLine(bx - arm * 0.6f, by - arm * 0.4f, bx, by - arm, paint)
-    canvas.drawLine(bx + arm * 0.6f, by - arm * 0.4f, bx, by - arm, paint)
-  }
-  return Triple(BitmapDrawable(resources, bitmap), cx / width, cy / height)
-}
 
 /** The likely centre without the pet's photo: a white circle with a red ring and a red dot. */
 private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
@@ -878,10 +806,6 @@ private fun formatPlace(location: Location): String =
 
 private const val MAP_ZOOM = 15.0
 private val MAP_HEIGHT = 470.dp
-private const val PIN_DP = 30f
-private const val BADGE_DP = 20f
-private const val BADGE_LEFT_DP = 28f
-private const val BADGE_ABOVE_DP = 14f
 private const val LIKELY_PIN_DP = 40f
 /** How far the sheet slides over the bottom of the map. */
 private val SHEET_OVERLAP = 24.dp
