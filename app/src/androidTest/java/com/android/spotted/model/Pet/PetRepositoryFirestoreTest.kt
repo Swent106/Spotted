@@ -7,8 +7,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteRejectionReason
+import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.cached
+import com.android.spotted.utils.isCached
+import com.android.spotted.utils.onServer
+import com.android.spotted.utils.returnsWithoutWaitingForServer
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -30,6 +39,7 @@ class PetRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var photoRepository: PhotoRepositoryFirestore
   private lateinit var repository: PetRepositoryFirestore
+  private val rejections = FakeWriteRejectionReporter()
   private val insertedPetIds = mutableListOf<String>()
 
   @Before
@@ -39,7 +49,7 @@ class PetRepositoryFirestoreTest {
       firestore = FirebaseFirestore.getInstance()
       photoRepository =
           PhotoRepositoryFirestore(ApplicationProvider.getApplicationContext<Context>(), firestore)
-      repository = PetRepositoryFirestore(firestore, photoRepository)
+      repository = PetRepositoryFirestore(firestore, photoRepository, rejections)
       Tasks.await(auth.signInAnonymously())
     }
   }
@@ -161,10 +171,67 @@ class PetRepositoryFirestoreTest {
   }
 
   @Test
-  fun updatePet_whenPetDoesNotExist_returnsFailure() = runTest {
-    val result = repository.updatePet(pet(id = repository.getNewId(), ownerId = currentUserId()))
+  fun updatePet_whenPetDoesNotExist_reportsOneRejection() = runTest {
+    val missing = pet(id = repository.getNewId(), ownerId = currentUserId())
 
-    assertTrue(result.isFailure)
+    // It no longer waits for the server, so the refusal comes later, to the reporter. The rules
+    // see no pet to check the owner of, so they refuse it before Firestore can say NOT_FOUND
+    assertTrue(repository.updatePet(missing.copy(name = "Updated")).isSuccess)
+
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+  }
+
+  // #621: offline, a save returns as soon as the phone has it, instead of waiting for the server
+
+  @Test
+  fun addPet_offline_returnsAtOnce_isReadFromTheCache_andReachesTheServerOnReconnect() = runTest {
+    val pet = pet(id = repository.getNewId(), ownerId = currentUserId(), name = "Offline")
+    insertedPetIds += pet.id
+
+    firestore.whileOffline {
+      assertTrue(returnsWithoutWaitingForServer { repository.addPet(pet) }.isSuccess)
+      assertEquals("Offline", cached(petDocument(pet.id)).getString("name"))
+    }
+
+    firestore.awaitServerAnswers()
+    assertEquals("Offline", onServer(petDocument(pet.id)).getString("name"))
+    rejections.assertReported(emptyList(), firestore)
+  }
+
+  @Test
+  fun updatePet_offline_returnsAtOnce_isReadFromTheCache_andReachesTheServerOnReconnect() =
+      runTest {
+        val original = pet(id = repository.getNewId(), ownerId = currentUserId())
+        insertedPetIds += original.id
+        repository.addPet(original).getOrThrow()
+        firestore.awaitServerAnswers()
+        val updated = original.copy(name = "Renamed offline", birthYear = 2020)
+
+        firestore.whileOffline {
+          assertTrue(returnsWithoutWaitingForServer { repository.updatePet(updated) }.isSuccess)
+          assertEquals(updated, repository.getPet(original.id).getOrThrow())
+        }
+
+        firestore.awaitServerAnswers()
+        assertEquals("Renamed offline", onServer(petDocument(original.id)).getString("name"))
+        rejections.assertReported(emptyList(), firestore)
+      }
+
+  @Test
+  fun updatePet_ofSomeoneElsesPet_isReportedOnce_andTheCacheGoesBack() = runTest {
+    val theirs = pet(id = repository.getNewId(), ownerId = currentUserId(), name = "Theirs")
+    repository.addPet(theirs).getOrThrow()
+    firestore.awaitServerAnswers()
+    // Another user now: the pet can't be deleted by them, it stays in the emulator
+    withContext(Dispatchers.IO) {
+      auth.signOut()
+      Tasks.await(auth.signInAnonymously())
+    }
+
+    assertTrue(repository.updatePet(theirs.copy(name = "Stolen")).isSuccess)
+
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+    assertEquals("Theirs", cached(petDocument(theirs.id)).getString("name"))
   }
 
   @Test
@@ -257,10 +324,13 @@ class PetRepositoryFirestoreTest {
   }
 
   @Test
-  fun addPet_whenOwnerDoesNotMatchAuthenticatedUser_returnsFailure() = runTest {
+  fun addPet_whenOwnerDoesNotMatchAuthenticatedUser_reportsOneRejection() = runTest {
     val pet = pet(id = repository.getNewId(), ownerId = "another-owner")
 
-    assertTrue(repository.addPet(pet).isFailure)
+    assertTrue(repository.addPet(pet).isSuccess)
+
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
+    assertFalse(isCached(petDocument(pet.id)))
   }
 
   @Test
@@ -348,6 +418,8 @@ class PetRepositoryFirestoreTest {
 
     assertTrue(result.isFailure)
   }
+
+  private fun petDocument(id: String) = firestore.collection("pets").document(id)
 
   private fun currentUserId(): String =
       requireNotNull(auth.currentUser) { "Test user was not authenticated" }.uid

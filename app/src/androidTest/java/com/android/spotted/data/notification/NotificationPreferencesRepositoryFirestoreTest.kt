@@ -3,9 +3,17 @@ package com.android.spotted.data.notification
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.utils.assertReported
+import com.android.spotted.utils.awaitServerAnswers
+import com.android.spotted.utils.cached
+import com.android.spotted.utils.onServer
+import com.android.spotted.utils.returnsWithoutWaitingForServer
+import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -36,6 +44,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
   private lateinit var repository: NotificationPreferencesRepositoryFirestore
   private lateinit var users: UserRepositoryFirestore
   private lateinit var me: String
+  private val rejections = FakeWriteRejectionReporter()
 
   private val quietNights =
       NotificationPreferences(
@@ -50,7 +59,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
     withContext(Dispatchers.IO) {
       auth = FirebaseAuth.getInstance()
       firestore = FirebaseFirestore.getInstance()
-      repository = NotificationPreferencesRepositoryFirestore(firestore)
+      repository = NotificationPreferencesRepositoryFirestore(firestore, rejections)
       users = UserRepositoryFirestore(firestore)
       me = Tasks.await(auth.signInAnonymously()).user!!.uid
     }
@@ -109,11 +118,32 @@ class NotificationPreferencesRepositoryFirestoreTest {
   }
 
   @Test
-  fun savePreferences_withoutAProfile_fails_andCreatesNothing() = runTest {
+  fun savePreferences_withoutAProfile_reportsOneRejection_andCreatesNothing() = runTest {
     users.deleteUser(me).getOrThrow()
 
-    assertTrue(repository.savePreferences(me, quietNights).isFailure)
+    assertTrue(repository.savePreferences(me, quietNights).isSuccess)
+
+    // The rules refuse it before Firestore can say NOT_FOUND: there is no profile to own
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertTrue(repository.getPreferences(me).exceptionOrNull() is NoSuchElementException)
+  }
+
+  @Test
+  fun savePreferences_offline_returnsAtOnce_isReadFromTheCache_andReachesTheServer() = runTest {
+    firestore.awaitServerAnswers()
+
+    firestore.whileOffline {
+      assertTrue(
+          returnsWithoutWaitingForServer { repository.savePreferences(me, quietNights) }.isSuccess
+      )
+      assertTrue(cached(profileDocument()).contains("notificationPrefs"))
+      assertEquals(quietNights, repository.getPreferences(me).getOrThrow())
+    }
+
+    firestore.awaitServerAnswers()
+    val stored = onServer(profileDocument()).get("notificationPrefs") as Map<*, *>
+    assertEquals(false, stored["lostPetNearHome"])
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
@@ -170,8 +200,9 @@ class NotificationPreferencesRepositoryFirestoreTest {
     val other = "other-${UUID.randomUUID()}"
 
     assertPermissionDenied(repository.getPreferences(other).exceptionOrNull())
-    assertPermissionDenied(repository.savePreferences(other, quietNights).exceptionOrNull())
     assertPermissionDenied(repository.observePreferences(other).first().exceptionOrNull())
+    assertTrue(repository.savePreferences(other, quietNights).isSuccess)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
   }
 
   @Test
