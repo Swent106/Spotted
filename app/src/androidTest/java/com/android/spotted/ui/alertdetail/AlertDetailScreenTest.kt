@@ -4,6 +4,9 @@ package com.android.spotted.ui.alertdetail
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -62,24 +65,24 @@ class AlertDetailScreenTest {
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertIsDisplayed()
 
     val image = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE)
-    val atRest = image.fetchSemanticsNode().boundsInRoot
+    val atRest = image.unclippedBounds()
 
-    // Pinch out: the photo grows past the screen
+    // Pinch out: the photo grows past the screen. Fingers stay on it, whatever the screen size
     image.performTouchInput {
       pinch(
-          center - Offset(10f, 0f),
-          center - Offset(200f, 0f),
-          center + Offset(10f, 0f),
-          center + Offset(200f, 0f),
+          center - Offset(width * 0.05f, 0f),
+          center - Offset(width * 0.4f, 0f),
+          center + Offset(width * 0.05f, 0f),
+          center + Offset(width * 0.4f, 0f),
       )
     }
-    val zoomed = image.fetchSemanticsNode().boundsInRoot
+    val zoomed = image.unclippedBounds()
     assertTrue("$zoomed should be wider than $atRest", zoomed.width > atRest.width)
     assertTrue("$zoomed should start left of $atRest", zoomed.left < atRest.left)
 
     // Double tap: back to the whole photo, centred
     image.performTouchInput { doubleClick() }
-    assertEquals(atRest, image.fetchSemanticsNode().boundsInRoot)
+    assertEquals(atRest, image.unclippedBounds())
 
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.CLOSE).performClick()
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
@@ -513,6 +516,15 @@ class AlertDetailScreenTest {
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
 
+  /**
+   * Where the node is drawn, zoom included, without being cut at the screen's edge: the pager clips
+   * its pages, so `boundsInRoot` of a zoomed photo is never wider than the screen.
+   */
+  private fun SemanticsNodeInteraction.unclippedBounds(): Rect {
+    val coordinates = fetchSemanticsNode().layoutInfo.coordinates
+    return coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
+  }
+
   @Test
   fun mapFirst_showsTheMapThePhotoASightingWithItsPlace_andReportASighting() {
     var reported = false
@@ -560,8 +572,9 @@ class AlertDetailScreenTest {
               OLDEST.id to VoteUiState(alreadyVoted = true, isLoading = false),
           )
     }
-    node(AlertDetailTestTags.vote(NEWEST.id)).assertIsDisplayed()
-    node(AlertDetailTestTags.flagged(OLDEST.id)).assertIsDisplayed()
+    // Scrolled to: on a small screen (as on CI), the sightings are below the fold
+    node(AlertDetailTestTags.vote(NEWEST.id)).performScrollTo().assertIsDisplayed()
+    node(AlertDetailTestTags.flagged(OLDEST.id)).performScrollTo().assertIsDisplayed()
     node(AlertDetailTestTags.sightingStatus(NEWEST.id)).assertDoesNotExist()
     node(AlertDetailTestTags.sightingStatus(OLDEST.id)).assertDoesNotExist()
   }
