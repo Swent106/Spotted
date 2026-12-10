@@ -9,12 +9,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
+import com.android.spotted.data.thanks.ThanksRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.model.thanks.ThanksRepository
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
@@ -25,12 +27,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Helper profile: the signed-in user's name, area and trust level. Signing out and deleting the
- * account live in Settings.
+ * Helper profile: the signed-in user's name, area, trust level and how many times owners thanked
+ * them. Signing out and deleting the account live in Settings.
  *
  * @property userRepository reads the user's profile.
  * @property authRepository gives the signed-in user.
  * @property trustRepository reads the user's trust level; without it, no level is shown.
+ * @property thanksRepository counts the thanks the user received; without it, no count is shown.
  * @property sightingRepository counts the user's sightings; without it, no count is shown.
  */
 class HelperProfileViewModel(
@@ -38,6 +41,7 @@ class HelperProfileViewModel(
     private val authRepository: AuthRepository,
     private val photoRepository: PhotoRepository? = null,
     private val trustRepository: TrustRepository? = null,
+    private val thanksRepository: ThanksRepository? = null,
     private val sightingRepository: SightingRepository? = null,
 ) : ViewModel() {
 
@@ -46,6 +50,9 @@ class HelperProfileViewModel(
 
   /** Id of the latest trust read; an older read finishing after it is ignored. */
   private var trustRequestId = 0L
+
+  /** Id of the latest thanks count read; an older read finishing after it is ignored. */
+  private var thanksRequestId = 0L
 
   /** The live count of the user's sightings; restarted by each [load]. */
   private var sightingsJob: Job? = null
@@ -78,6 +85,7 @@ class HelperProfileViewModel(
           )
     }
     loadTrustLevel(user.uid)
+    loadThanksCount(user.uid)
     observeSightingsCount(user.uid)
   }
 
@@ -95,6 +103,21 @@ class HelperProfileViewModel(
       val trust = repository.getTrust(uid).getOrNull()
       if (requestId == trustRequestId) {
         _uiState.update { it.copy(trust = trust) }
+      }
+    }
+  }
+
+  /**
+   * Reads how many times the user was thanked, apart from the profile and like the trust level: if
+   * the read fails, no count is shown and no error either. Only the latest read updates the state.
+   */
+  private fun loadThanksCount(uid: String) {
+    val repository = thanksRepository ?: return
+    val requestId = ++thanksRequestId
+    viewModelScope.launch {
+      val count = repository.getThanksCount(uid).getOrNull()
+      if (requestId == thanksRequestId) {
+        _uiState.update { it.copy(thanksCount = count) }
       }
     }
   }
@@ -127,6 +150,7 @@ class HelperProfileViewModel(
             authRepository = AuthRepositoryProvider.authRepository,
             photoRepository = photoRepository,
             trustRepository = TrustRepositoryFirestore(),
+            thanksRepository = ThanksRepositoryFirestore(),
             sightingRepository = SightingRepositoryFirestore(),
         )
       }

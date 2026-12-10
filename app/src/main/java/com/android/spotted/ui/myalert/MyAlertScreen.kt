@@ -155,7 +155,8 @@ data class SightingMarker(
 /**
  * "My alert" wired to [viewModel]: shows [MyAlertContent] with its state and sends the owner's
  * actions to the ViewModel. Calls [onBack] on Back, and once the alert is closed ("My pet is
- * home"), since there is nothing left to review.
+ * home"), since there is nothing left to review. Calls [onThankHelpers] from "Thank your helpers"
+ * on the "My pet is home" screen.
  */
 @Composable
 fun MyAlertScreen(
@@ -165,6 +166,7 @@ fun MyAlertScreen(
     reloadAfterFound: Boolean = false,
     /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
     onReloadAfterFoundHandled: () -> Unit = {},
+    onThankHelpers: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -184,6 +186,7 @@ fun MyAlertScreen(
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
       onMarkFound = onMarkFound,
+      onThankHelpers = onThankHelpers,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {

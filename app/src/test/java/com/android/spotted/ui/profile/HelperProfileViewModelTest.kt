@@ -5,8 +5,11 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
+import com.android.spotted.model.fakes.FakeThanksRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.thanks.Thanks
+import com.android.spotted.model.thanks.ThanksRepository
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.trust.TrustScore
@@ -15,6 +18,7 @@ import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -174,6 +178,99 @@ class HelperProfileViewModelTest {
     older.complete(Result.success(TrustScore(0.2, 5)))
 
     assertEquals(TrustLevel.VERY_TRUSTED, viewModel.uiState.value.trustLevel)
+  }
+
+  // ===================== Thanks count =====================
+
+  /** A loaded ViewModel whose thanks are read from [thanksRepository]. */
+  private fun viewModelWith(thanksRepository: ThanksRepository) =
+      HelperProfileViewModel(userRepository, authRepository, thanksRepository = thanksRepository)
+          .apply { load() }
+
+  /** Thanks for [helperId] on the alert [alertId], from another owner. */
+  private fun thanks(alertId: String, helperId: String = uid) =
+      Thanks(
+          alertId = alertId,
+          ownerId = "owner",
+          helperId = helperId,
+          sightingId = "sighting-$alertId",
+          petName = "Milo",
+          thankedAtMillis = 1_000L,
+      )
+
+  @Test
+  fun thanksCount_countsOnlyTheThanksTheUserReceived() = runTest {
+    val thanksRepository = FakeThanksRepository()
+    thanksRepository.thank(thanks("alert-1"))
+    thanksRepository.thank(thanks("alert-2"))
+    thanksRepository.thank(thanks("alert-3", helperId = "someone-else"))
+
+    assertEquals(2, viewModelWith(thanksRepository).uiState.value.thanksCount)
+  }
+
+  @Test
+  fun thanksCount_neverThanked_isZero() {
+    assertEquals(0, viewModelWith(FakeThanksRepository()).uiState.value.thanksCount)
+  }
+
+  @Test
+  fun thanksCount_readFails_profileStillLoads_withoutCountOrError() {
+    val thanksRepository =
+        FakeThanksRepository().apply { failure = IllegalStateException("offline") }
+
+    val state = viewModelWith(thanksRepository).uiState.value
+
+    assertEquals("Rayen", state.name)
+    assertNull(state.thanksCount)
+    assertNull(state.errorMessage)
+  }
+
+  @Test
+  fun thanksCount_withoutThanksRepository_isNull() {
+    assertNull(viewModel().uiState.value.thanksCount)
+  }
+
+  @Test
+  fun thanksCount_isReadAgainOnEachLoad() = runTest {
+    val thanksRepository = FakeThanksRepository()
+    val viewModel = viewModelWith(thanksRepository)
+    assertEquals(0, viewModel.uiState.value.thanksCount)
+
+    thanksRepository.thank(thanks("alert-1"))
+    viewModel.load()
+
+    assertEquals(1, viewModel.uiState.value.thanksCount)
+  }
+
+  @Test
+  fun thanksCount_olderReadFinishingLast_isIgnored() {
+    val thanksRepository = ControlledThanksRepository()
+    val viewModel =
+        HelperProfileViewModel(userRepository, authRepository, thanksRepository = thanksRepository)
+    viewModel.load()
+    viewModel.load()
+    val (older, latest) = thanksRepository.pendingCounts
+
+    latest.complete(Result.success(4))
+    older.complete(Result.success(1))
+
+    assertEquals(4, viewModel.uiState.value.thanksCount)
+  }
+
+  /** [ThanksRepository] whose counts finish only when the test completes them, in any order. */
+  private class ControlledThanksRepository : ThanksRepository {
+    val pendingCounts = mutableListOf<CompletableDeferred<Result<Int>>>()
+
+    override suspend fun getThanksCount(helperId: String): Result<Int> =
+        CompletableDeferred<Result<Int>>().also { pendingCounts += it }.await()
+
+    override suspend fun thank(thanks: Thanks): Result<Unit> = error("Not used by the profile")
+
+    override suspend fun getThanksForAlert(alertId: String): Result<List<Thanks>> =
+        error("Not used by the profile")
+
+    override fun observeThanksReceived(helperId: String): Flow<Result<List<Thanks>>> =
+        error("Not used by the profile")
   }
 
   // ===================== Sightings count =====================

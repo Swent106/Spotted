@@ -62,6 +62,7 @@ object HelperProfileTestTags {
   const val PETS_BROUGHT_HOME = "helperProfile_petsBroughtHome"
   const val TRUST_LEVEL = "helperProfile_trustLevel"
   const val TRUST_JUDGED = "helperProfile_trustJudged"
+  const val THANKS_COUNT = "helperProfile_thanksCount"
   const val EDIT_PROFILE = "helperProfile_editProfile"
   const val MY_SIGHTINGS = "helperProfile_mySightings"
   const val ERROR = "helperProfile_error"
@@ -122,7 +123,7 @@ fun HelperProfileContent(
               modifier = Modifier.testTag(HelperProfileTestTags.ERROR),
           )
         }
-        state.trust?.let { TrustLevelCard(it) }
+        state.trust?.let { TrustLevelCard(it, state.thanksCount) }
         PetsBroughtHome(state.petsBroughtHome)
         Shortcuts(state.sightingsCount, navigation)
         SectionLabel("BADGES")
@@ -195,11 +196,12 @@ private fun Header(state: HelperProfileUiState) {
 }
 
 /**
- * Blue card (Figma "13b · Helper profile · Trust level"): the user's trust level, and how many of
- * their sightings it is based on. Shown only once the trust is loaded.
+ * Blue card (Figma "13b · Helper profile · Trust level"): the user's trust level, how many of their
+ * sightings it is based on, and, once they were thanked, how many times owners thanked them (Figma
+ * "7 · Profile & settings"). Shown only once the trust is loaded.
  */
 @Composable
-private fun TrustLevelCard(trust: TrustScore) {
+private fun TrustLevelCard(trust: TrustScore, thanksCount: Int?) {
   val label =
       when (trust.level) {
         TrustLevel.NEW -> "New"
@@ -230,8 +232,19 @@ private fun TrustLevelCard(trust: TrustScore) {
         style = jakarta(13, 17f, FontWeight.Medium, SpottedTheme.colors.statText),
         modifier = Modifier.testTag(HelperProfileTestTags.TRUST_JUDGED),
     )
+    if (thanksCount != null && thanksCount > 0) {
+      Text(
+          thanksLabel(thanksCount),
+          style = jakarta(15, 20f, FontWeight.Medium, SpottedTheme.colors.onAccent),
+          modifier = Modifier.testTag(HelperProfileTestTags.THANKS_COUNT),
+      )
+    }
   }
 }
+
+/** "♥ Thanked once by owners", or "♥ Thanked 4 times by owners". */
+internal fun thanksLabel(count: Int): String =
+    if (count == 1) "♥ Thanked once by owners" else "♥ Thanked $count times by owners"
 
 /** Blue card: how many pets the user helped bring home. */
 @Composable

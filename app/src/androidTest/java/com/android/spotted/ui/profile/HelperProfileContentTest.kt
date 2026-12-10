@@ -108,6 +108,49 @@ class HelperProfileContentTest {
   }
 
   @Test
+  fun thanksCount_isShownInTheTrustCard() {
+    var thanksCount by mutableStateOf(4)
+    composeTestRule.setContent {
+      HelperProfileContent(
+          state =
+              HelperProfileUiState(
+                  name = "Rayen",
+                  trust = TrustScore(score = 0.5, judged = 9),
+                  thanksCount = thanksCount,
+              )
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(HelperProfileTestTags.THANKS_COUNT)
+        .assertTextEquals("♥ Thanked 4 times by owners")
+    thanksCount = 1
+    composeTestRule
+        .onNodeWithTag(HelperProfileTestTags.THANKS_COUNT)
+        .assertTextEquals("♥ Thanked once by owners")
+  }
+
+  @Test
+  fun thanksCount_zeroOrNotLoaded_isNotShown() {
+    var thanksCount by mutableStateOf<Int?>(0)
+    composeTestRule.setContent {
+      HelperProfileContent(
+          state =
+              HelperProfileUiState(
+                  name = "Rayen",
+                  trust = TrustScore(score = 0.5, judged = 9),
+                  thanksCount = thanksCount,
+              )
+      )
+    }
+
+    composeTestRule.onNodeWithTag(HelperProfileTestTags.THANKS_COUNT).assertDoesNotExist()
+    thanksCount = null
+    composeTestRule.onNodeWithTag(HelperProfileTestTags.THANKS_COUNT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(HelperProfileTestTags.TRUST_LEVEL).assertIsDisplayed()
+  }
+
+  @Test
   fun trustLevel_notLoaded_showsNoTrustCard() {
     setContent(HelperProfileUiState(name = "Rayen", petsBroughtHome = 4))
 
