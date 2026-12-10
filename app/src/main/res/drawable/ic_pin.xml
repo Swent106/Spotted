@@ -1,0 +1,20 @@
+<!-- Portions of this code were generated with the help of Claude (Anthropic). -->
+<!-- Line pin before "600 m away · 3 sightings" on Home's alert cards. Exported from the Figma (S9 Home). The stroke is black: screens tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10.6667dp"
+    android:height="13.6667dp"
+    android:viewportWidth="10.6667"
+    android:viewportHeight="13.6667">
+    <path
+        android:pathData="M5.33333 13C5.33333 13 0.666667 8.86667 0.666667 5.33333C0.666667 4.09566 1.15833 2.90867 2.0335 2.0335C2.90867 1.15833 4.09566 0.666667 5.33333 0.666667C6.57101 0.666667 7.758 1.15833 8.63316 2.0335C9.50833 2.90867 10 4.09566 10 5.33333C10 8.86667 5.33333 13 5.33333 13Z"
+        android:strokeWidth="1.33333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7 5.33333C7 6.25381 6.25381 7 5.33333 7C4.41286 7 3.66667 6.25381 3.66667 5.33333C3.66667 4.41286 4.41286 3.66667 5.33333 3.66667C6.25381 3.66667 7 4.41286 7 5.33333Z"
+        android:strokeWidth="1.33333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

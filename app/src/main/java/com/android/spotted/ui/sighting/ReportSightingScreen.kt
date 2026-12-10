@@ -53,6 +53,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.sighting.AnimalActivity
+import com.android.spotted.model.sighting.AnimalCondition
+import com.android.spotted.model.sighting.AnimalReaction
+import com.android.spotted.model.sighting.CollarStatus
+import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
@@ -100,6 +105,11 @@ fun ReportSightingContent(
     onSavedOfflineDone: () -> Unit = {},
     onCameraUnavailable: () -> Unit = {},
     canTakePhoto: Boolean = rememberDeviceHasCamera(),
+    onActivityToggled: (AnimalActivity) -> Unit = {},
+    onConditionToggled: (AnimalCondition) -> Unit = {},
+    onReactionToggled: (AnimalReaction) -> Unit = {},
+    onPlaceTypeSelected: (PlaceType) -> Unit = {},
+    onCollarSelected: (CollarStatus) -> Unit = {},
 ) {
   val photoPickerActions =
       rememberPhotoPickerActions(
@@ -395,6 +405,15 @@ fun ReportSightingContent(
           onDirectionSelected = onDirectionSelected,
       )
 
+      SightingDetailsSection(
+          state = state,
+          onActivityToggled = onActivityToggled,
+          onConditionToggled = onConditionToggled,
+          onReactionToggled = onReactionToggled,
+          onPlaceTypeSelected = onPlaceTypeSelected,
+          onCollarSelected = onCollarSelected,
+      )
+
       // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
       // app-wide banner says the phone is offline; this says what happens to the sighting
       if (state.isOffline) {
@@ -679,5 +698,10 @@ fun ReportSightingScreen(
       // The sighting is queued: the form is done, as after an online send
       onSavedOfflineDone = onSubmitted,
       onCameraUnavailable = viewModel::onCameraUnavailable,
+      onActivityToggled = viewModel::toggleActivity,
+      onConditionToggled = viewModel::toggleCondition,
+      onReactionToggled = viewModel::toggleReaction,
+      onPlaceTypeSelected = viewModel::selectPlaceType,
+      onCollarSelected = viewModel::selectCollar,
   )
 }

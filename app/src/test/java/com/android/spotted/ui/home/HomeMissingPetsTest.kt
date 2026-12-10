@@ -1,6 +1,9 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -72,7 +75,10 @@ class HomeMissingPetsTest {
     composeTestRule
         .onNodeWithTag(HomeScreenTestTags.missingBadge(LUNA.id), useUnmergedTree = true)
         .assertDoesNotExist()
-    composeTestRule.onNodeWithText("Lost 2 h ago", useUnmergedTree = true).assertIsDisplayed()
+    // The bubble only shows "Missing"; TalkBack also says since when
+    composeTestRule
+        .onNodeWithTag(HomeScreenTestTags.petCard(MILO.id))
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Lost 2 h ago"))
     composeTestRule.onNodeWithText("Safe", useUnmergedTree = true).assertIsDisplayed()
   }
 

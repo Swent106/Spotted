@@ -33,10 +33,15 @@ import com.android.spotted.model.notification.NotificationRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sighting.PendingSighting
 import com.android.spotted.model.sighting.PendingSightingRepository
+import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
 import java.util.Locale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,6 +80,8 @@ import kotlinx.coroutines.launch
  * @property pendingSightingRepository the sightings made offline and waiting to be sent; null shows
  *   none.
  * @property notificationRepository counts the new sightings for the bell's badge; null shows none.
+ * @property sightingRepository counts the sightings of each alert card ("3 sightings"); null shows
+ *   no count.
  */
 class HomeViewModel(
     private val authRepository: AuthRepository,
@@ -90,6 +97,7 @@ class HomeViewModel(
     private val pendingSightingRepository: PendingSightingRepository? = null,
     private val notificationRepository: NotificationRepository? = null,
     private val blockRepository: BlockRepository? = null,
+    private val sightingRepository: SightingRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(HomeUiState())
@@ -159,8 +167,13 @@ class HomeViewModel(
         val radius = profile?.alertRadiusKm?.toDouble() ?: radiusKm
         val home = homePositionOf(profile)
         val distanceOrigin = locationRepository?.getCurrentLocation()?.getOrNull() ?: home
-        val alerts = loadLostPetsNearby(uid, home ?: searchCenter, radius, distanceOrigin)
-        if (alerts != null) loadDistances(uid, alerts, distanceOrigin)
+        val nearby = loadLostPetsNearby(uid, home ?: searchCenter, radius, distanceOrigin)
+        if (nearby != null) {
+          loadDistances(uid, nearby.alerts, distanceOrigin)
+          // Counted for the cards just loaded: when the carousel fails, the old cards keep their
+          // old counts
+          nearby.carousel?.let { loadSightingCounts(uid, it) }
+        }
       }
     }
   }
@@ -201,18 +214,47 @@ class HomeViewModel(
     updateFor(uid) { it.copy(distanceTexts = texts) }
   }
 
+  /**
+   * Counts the sightings of each card of [carousel], in parallel. Only public sightings count (see
+   * [isPublic]), and at most [SightingRepository.MAX_RESULTS] of them can be read, so the card says
+   * "100+" at that cap. An alert whose count fails shows none; the others keep theirs.
+   */
+  private suspend fun loadSightingCounts(uid: String, carousel: List<Alert>) {
+    val repository = sightingRepository ?: return
+    val counts = coroutineScope {
+      carousel
+          .map { alert ->
+            async {
+              repository.getSightingsForAlert(alert.id).getOrNull()?.let { sightings ->
+                alert.id to sightings.count { it.status.isPublic() }
+              }
+            }
+          }
+          .awaitAll()
+          .filterNotNull()
+          .toMap()
+    }
+    updateFor(uid) { it.copy(sightingCounts = counts) }
+  }
+
   private suspend fun loadPets(uid: String) {
     val result = petRepository.getPetsByOwner(uid)
     updateFor(uid) { it.copy(pets = it.pets.after(result, PETS_LOAD_FAILED)) }
   }
 
-  /** Loads "Lost near you" and returns the alerts, or null if they can't be loaded. */
+  /**
+   * The alerts of "Lost near you" ([alerts]) and the cards of its carousel ([carousel]), null when
+   * the carousel failed and kept its old cards.
+   */
+  private data class NearbyAlerts(val alerts: List<Alert>, val carousel: List<Alert>?)
+
+  /** Loads "Lost near you" and returns its alerts, or null if they can't be loaded. */
   private suspend fun loadLostPetsNearby(
       uid: String,
       center: Location,
       radiusKm: Double,
       distanceOrigin: Location?,
-  ): List<Alert>? {
+  ): NearbyAlerts? {
     // The user's own lost pets are not "near you" for them: they are loaded apart, for the map.
     // Sorted here, not in the screen, so the newest alert is featured whatever the repository
     // returns
@@ -266,7 +308,7 @@ class HomeViewModel(
           isOffline = usingCache,
       )
     }
-    return displayedResult.getOrNull()
+    return displayedResult.getOrNull()?.let { NearbyAlerts(it, carouselResult.getOrNull()) }
   }
 
   private fun sortNearbyAlerts(alerts: List<Alert>, uid: String): List<Alert> =
@@ -420,6 +462,7 @@ class HomeViewModel(
             requireNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
         val photoRepository = PhotoRepositoryFirestore(application)
         val alertRepository = AlertRepositoryFirestore()
+        val sightingRepository = SightingRepositoryFirestore()
         HomeViewModel(
             authRepository = AuthRepositoryProvider.authRepository,
             userRepository = UserRepositoryFirestore(),
@@ -430,8 +473,9 @@ class HomeViewModel(
             locationRepository = LocationRepositoryProvider.create(application),
             pendingSightingRepository = PendingSightingRepositoryProvider.get(application),
             notificationRepository =
-                NotificationRepositoryDefault(alertRepository, SightingRepositoryFirestore()),
+                NotificationRepositoryDefault(alertRepository, sightingRepository),
             blockRepository = BlockRepositoryFirestore(),
+            sightingRepository = sightingRepository,
         )
       }
     }

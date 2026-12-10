@@ -137,9 +137,12 @@ How the pieces fit:
   (e.g. one open alert per pet, vote limits), so a modified client can't bypass them.
 
 The full diagram is in [`docs/architecture/Full Diagram.svg`](docs/architecture/Full%20Diagram.svg).
-Its editable source is [`architecture.excalidraw`](docs/architecture/architecture.excalidraw): open
-it in https://excalidraw.com, update it when a feature is merged, then export the SVG again. The
-rules every contribution follows are in [`AGENTS.md`](AGENTS.md).
+It shows `main`, the open PRs (dashed boxes, with their number) and the tasks planned on the
+board (pink), so it also shows what comes next. Its editable source is
+[`architecture.excalidraw`](docs/architecture/architecture.excalidraw): open it in
+https://excalidraw.com, update it when a PR changes a screen, a ViewModel or a repository (the PR
+template asks), then export the SVG again. The rules every contribution follows are in
+[`AGENTS.md`](AGENTS.md).
 
 ## Key components
 
@@ -204,6 +207,14 @@ The APK to install on a phone is on the [Releases](https://github.com/Swent106/S
 page. It is built by GitHub Actions, never on a laptop. Every push to `main` also builds a debug
 APK, available as an artifact of the
 [Build APK](https://github.com/Swent106/Spotted/actions/workflows/apk.yml) workflow.
+
+To publish a release, tag `main` and push the tag; the same workflow attaches the APK it builds
+(`spotted-<tag>.apk`) to a new release:
+
+```
+git tag v1.0-m3
+git push origin v1.0-m3
+```
 
 ## Contributing
 

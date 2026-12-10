@@ -20,6 +20,17 @@
     <string name="add_pets_species_cat">Cat</string>
     <string name="add_pets_species_other">Other</string>
 
+    <!-- My sightings (Figma 13f to 13h) -->
+    <string name="my_sightings_title">My sightings</string>
+    <string name="my_sightings_subtitle">Pets you reported, newest first</string>
+    <string name="my_sightings_count">YOUR SIGHTINGS · %1$d</string>
+    <string name="my_sightings_seen">%1$s · %2$s</string>
+    <string name="my_sightings_no_alert">No matching alert</string>
+    <string name="my_sightings_alert_unavailable">Alert no longer available</string>
+    <string name="my_sightings_empty_title">No sightings yet</string>
+    <string name="my_sightings_empty_text">When you report a pet you saw, it shows up here with what its owner decided.</string>
+    <string name="my_sightings_error_text">Please try again later.</string>
+    <string name="my_sightings_privacy_note">Only you see this list. Owners see each sighting on their alert.</string>
     <!-- Pet details shown under the name (age, sex, size) -->
     <string name="pet_sex_male">Male</string>
     <string name="pet_sex_female">Female</string>
@@ -95,6 +106,7 @@
     <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
+    <string name="edit_pet_delete_offline">Needs a connection: deleting a pet checks its alerts and photos online</string>
     <string name="edit_pet_open_alert_error">Close this pet\'s open alert before deleting it</string>
     <string name="edit_pet_title">Edit %1$s</string>
     <string name="edit_pet_subtitle">Changes are saved to %1$s’s profile</string>
@@ -118,7 +130,13 @@
     <string name="personal_info_edit_subtitle">Changes are saved to your profile</string>
     <string name="personal_info_username_section">USERNAME</string>
     <string name="personal_info_username_placeholder">\@username</string>
-    <string name="personal_info_username_hint">Choose a username</string>
+    <string name="personal_info_required_legend">* Required</string>
+    <string name="personal_info_required_label">%1$s, required</string>
+    <string name="personal_info_username_missing">Choose a username</string>
+    <string name="personal_info_first_name_missing">Enter your first name</string>
+    <string name="personal_info_name_too_long">Your first and last name can be at most %1$d characters together</string>
+    <string name="personal_info_home_missing">Enter your neighbourhood or city</string>
+    <string name="personal_info_home_too_long">The area can be at most %1$d characters</string>
     <string name="personal_info_first_name_section">FIRST NAME</string>
     <string name="personal_info_first_name_placeholder">First name</string>
     <string name="personal_info_last_name_section">LAST NAME</string>
@@ -150,6 +168,57 @@
     <string name="sighting_photo_gallery">Gallery</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
+    <!-- Report sighting: optional details (chips) -->
+    <string name="sighting_details_title">What was it doing?</string>
+    <string name="sighting_details_subtitle">All optional · tap what you saw</string>
+    <string name="sighting_details_activity">ACTIVITY</string>
+    <string name="sighting_details_condition">CONDITION</string>
+    <string name="sighting_details_reaction">REACTION</string>
+    <string name="sighting_details_place">PLACE</string>
+    <string name="sighting_details_collar">COLLAR</string>
+    <string name="sighting_activity_walking">Walking</string>
+    <string name="sighting_activity_running">Running</string>
+    <string name="sighting_activity_crossing_road">Crossing a road</string>
+    <string name="sighting_activity_resting">Resting</string>
+    <string name="sighting_activity_sleeping">Sleeping</string>
+    <string name="sighting_activity_hiding">Hiding</string>
+    <string name="sighting_activity_eating">Eating</string>
+    <string name="sighting_activity_drinking">Drinking</string>
+    <string name="sighting_activity_scavenging">Searching bins</string>
+    <string name="sighting_activity_hunting">Hunting</string>
+    <string name="sighting_activity_sniffing_exploring">Sniffing around</string>
+    <string name="sighting_activity_following_people">Following people</string>
+    <string name="sighting_activity_playing_with_people">Playing with people</string>
+    <string name="sighting_activity_with_other_animals">With other animals</string>
+    <string name="sighting_activity_fighting">Fighting</string>
+    <string name="sighting_activity_vocalizing">Barking or meowing</string>
+    <string name="sighting_condition_looks_fine">Looks fine</string>
+    <string name="sighting_condition_injured">Injured</string>
+    <string name="sighting_condition_limping">Limping</string>
+    <string name="sighting_condition_bleeding">Bleeding</string>
+    <string name="sighting_condition_thin">Thin</string>
+    <string name="sighting_condition_looks_sick">Looks sick</string>
+    <string name="sighting_condition_exhausted">Exhausted</string>
+    <string name="sighting_condition_dirty">Dirty</string>
+    <string name="sighting_condition_wet">Wet</string>
+    <string name="sighting_reaction_came_closer">Came closer</string>
+    <string name="sighting_reaction_followed_me">Followed me</string>
+    <string name="sighting_reaction_let_itself_be_touched">Let me touch it</string>
+    <string name="sighting_reaction_accepted_food">Took food</string>
+    <string name="sighting_reaction_ignored_me">Ignored me</string>
+    <string name="sighting_reaction_kept_its_distance">Kept its distance</string>
+    <string name="sighting_reaction_ran_away">Ran away</string>
+    <string name="sighting_reaction_hid">Hid</string>
+    <string name="sighting_reaction_growled_or_hissed">Growled or hissed</string>
+    <string name="sighting_reaction_snapped_or_attacked">Snapped or bit</string>
+    <string name="sighting_place_street">Street</string>
+    <string name="sighting_place_park">Park</string>
+    <string name="sighting_place_garden">Garden</string>
+    <string name="sighting_place_field">Field</string>
+    <string name="sighting_place_forest">Forest</string>
+    <string name="sighting_place_inside_building">Building</string>
+    <string name="sighting_collar_wore_collar">Wore a collar</string>
+    <string name="sighting_collar_no_collar">No collar</string>
     <string name="sighting_no_missing_pet_matches_nearby">No missing pet matches nearby</string>
     <string name="sighting_offline_text">Saved on your phone, sent when signal is back</string>
     <string name="sighting_saved_offline_title">Saved on your phone</string>
@@ -174,6 +243,22 @@
     <string name="home_waiting_keep">Keep it</string>
     <string name="home_sighting_sent_pet">Your sighting of %1$s was sent</string>
     <string name="home_sighting_sent">Your sighting was sent</string>
+    <!-- Home: the "Your pets" row and the lost pet cards -->
+    <string name="home_pet_missing">Missing</string>
+    <string name="home_pet_safe">Safe</string>
+    <string name="home_pet_add">Add</string>
+    <!-- Short age on a lost pet card: "Cat · 3 yrs · Male" -->
+    <string name="pet_age_under_one_year_short">&lt; 1 yr</string>
+    <plurals name="pet_age_years_short">
+        <item quantity="one">%d yr</item>
+        <item quantity="other">%d yrs</item>
+    </plurals>
+    <plurals name="home_alert_sightings">
+        <item quantity="one">%d sighting</item>
+        <item quantity="other">%d sightings</item>
+    </plurals>
+    <!-- Shown when an alert has at least as many sightings as can be read at once -->
+    <string name="home_alert_sightings_at_least">%d+ sightings</string>
     <string name="notification_channel_sightings">Sightings</string>
     <string name="notification_channel_nearby_alerts">Nearby alerts</string>
     <string name="notification_sighting_title">Someone saw %1$s</string>
@@ -208,6 +293,11 @@
     <string name="link_tag_chip_writing">Writing to the tag</string>
     <string name="link_tag_chip_linked">✓ Tag linked</string>
     <string name="link_tag_start">Link tag</string>
+    <string name="vote_offline">Needs a connection: votes are counted on the server</string>
+    <string name="my_alert_offline">Needs a connection: confirming a sighting updates the trust score</string>
+    <string name="thanks_offline">Needs a connection: thanks are sent to the server right away</string>
+    <string name="link_tag_offline">Needs a connection: the server checks that the tag is free</string>
+    <string name="link_tag_offline_error">You went offline before the tag was saved. Nothing was linked: try again once you\'re back online.</string>
     <string name="link_tag_retry">Try again</string>
     <string name="link_tag_done">Done</string>
     <string name="link_tag_cancel">Cancel</string>
@@ -257,4 +347,13 @@
     <!-- Map picker: the preview in a form opens the map in full screen (Figma 04 and 04b) -->
     <string name="map_picker_open_full_screen">Open the map in full screen</string>
     <string name="map_picker_done">Done</string>
+    <!-- My sightings: what became of each sighting (Figma 13f) -->
+    <string name="my_sightings_stray">Saved as a stray you saw</string>
+    <string name="my_sightings_unavailable">It was removed or couldn’t be loaded</string>
+    <string name="my_sightings_waiting">Waiting for the owner to check</string>
+    <string name="my_sightings_confirmed">Owner confirmed it’s %1$s</string>
+    <string name="my_sightings_home">Owner confirmed · %1$s is home</string>
+    <string name="my_sightings_not_checked">Not checked · %1$s is home</string>
+    <string name="my_sightings_not_their_pet">Owner says it’s not %1$s</string>
+    <string name="my_sightings_hidden">Hidden after other helpers’ votes</string>
 </resources>

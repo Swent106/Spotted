@@ -7,6 +7,7 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.fakes.FakePetTagRepository
 import com.android.spotted.model.fakes.FakeTagWriter
 import com.android.spotted.model.tag.PetTag
@@ -76,8 +77,9 @@ class LinkTagViewModelTest {
   private fun TestScope.loadedViewModel(
       tagRepository: PetTagRepository = tags,
       petId: String = PET_ID,
+      network: FakeNetworkMonitor? = null,
   ): LinkTagViewModel {
-    val viewModel = LinkTagViewModel(petId, tagRepository, pets, users, auth)
+    val viewModel = LinkTagViewModel(petId, tagRepository, pets, users, auth, network)
     advanceUntilIdle()
     return viewModel
   }
@@ -101,6 +103,93 @@ class LinkTagViewModelTest {
         assertEquals("Rex", viewModel.uiState.value.petName)
         assertEquals(LinkTagStep.Idle, viewModel.uiState.value.step)
         assertTrue(viewModel.uiState.value.canStart)
+      }
+
+  @Test
+  fun offlineCannotStartSaysWhyAndWritesNothingOnTheTag() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(network = FakeNetworkMonitor(online = false))
+
+        assertEquals("Rex", viewModel.uiState.value.petName)
+        assertFalse(viewModel.uiState.value.canStart)
+        assertEquals(R.string.link_tag_offline, viewModel.uiState.value.offlineReason)
+
+        linkWith(viewModel)
+
+        assertEquals(LinkTagStep.Idle, viewModel.uiState.value.step)
+        assertTrue(writer.writtenIds.isEmpty())
+        assertTrue(tags.linkedTags.isEmpty())
+      }
+
+  @Test
+  fun backOnlineLinksTheTagWithoutANewViewModel() =
+      runTest(testDispatcher) {
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = loadedViewModel(network = network)
+
+        network.online = true
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canStart)
+        assertNull(viewModel.uiState.value.offlineReason)
+        linkWith(viewModel)
+
+        assertEquals(LinkTagStep.Success, viewModel.uiState.value.step)
+        assertEquals(PET_ID, tags.linkedTags.single().petId)
+      }
+
+  @Test
+  fun offlineAfterAnErrorCannotRetryAndSaysWhy_butNotOnceLinked() =
+      runTest(testDispatcher) {
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = loadedViewModel(network = network)
+        tags.failure = IllegalStateException("refused")
+        linkWith(viewModel)
+        assertEquals(LinkTagStep.Error, viewModel.uiState.value.step)
+
+        network.online = false
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.canStart)
+        assertEquals(R.string.link_tag_offline, viewModel.uiState.value.offlineReason)
+
+        // A linked tag needs nothing more: no reason is shown
+        network.online = true
+        tags.failure = null
+        advanceUntilIdle()
+        linkWith(viewModel)
+        network.online = false
+        advanceUntilIdle()
+        assertEquals(LinkTagStep.Success, viewModel.uiState.value.step)
+        assertNull(viewModel.uiState.value.offlineReason)
+      }
+
+  @Test
+  fun connectionLostBeforeTheTagIsSavedSaysSoAndCannotRetryOffline() =
+      runTest(testDispatcher) {
+        val network = FakeNetworkMonitor(online = true)
+        val viewModel = loadedViewModel(network = network)
+        // Offline, the link transaction can't reach the server
+        tags.failure = IllegalStateException("unavailable")
+
+        viewModel.start(writer)
+        network.online = false
+        advanceUntilIdle()
+
+        assertEquals(LinkTagStep.Error, viewModel.uiState.value.step)
+        assertEquals(R.string.link_tag_offline_error, viewModel.uiState.value.errorMessage)
+        assertTrue(tags.linkedTags.isEmpty())
+        assertFalse(viewModel.uiState.value.canStart)
+        assertEquals(R.string.link_tag_offline, viewModel.uiState.value.offlineReason)
+      }
+
+  @Test
+  fun sameFailureOnlineKeepsTheSaveError() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(network = FakeNetworkMonitor(online = true))
+        tags.failure = IllegalStateException("refused")
+
+        linkWith(viewModel)
+
+        viewModel.assertErrorWith(R.string.link_tag_save_error)
       }
 
   @Test
