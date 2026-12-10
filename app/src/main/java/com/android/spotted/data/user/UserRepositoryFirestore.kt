@@ -3,6 +3,7 @@ package com.android.spotted.data.user
 
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
+import com.android.spotted.data.sync.writeAndWaitBriefly
 import com.android.spotted.model.Location
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.user.UserProfile
@@ -16,6 +17,7 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import java.lang.reflect.Modifier
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,14 +69,15 @@ class UserRepositoryFirestore(
   }
 
   /**
-   * Saves the whole profile without waiting for the server (see [startWrite]), so an edit made
-   * offline returns at once; a refusal goes to [rejections].
-   *
-   * `createdAt` is never changed: the vote rules read it to require an account at least 7 days old,
-   * and the Firestore rules require it and never let it change. A profile this phone already has in
-   * its cache is an edit: it is merged without `createdAt`, so the stored one is kept. Otherwise it
-   * is the first save, at sign-up, which is online: the server is read once, and `createdAt` is
-   * kept if the profile exists there (saved from another phone) or set to the server time.
+   * Saves the whole profile. `createdAt` is never changed: the vote rules read it to require an
+   * account at least 7 days old, and the Firestore rules require it and never let it change.
+   * - A profile this phone already has in its cache is an edit, which may be made offline: it is
+   *   merged without `createdAt` (so the stored one is kept) and returns at once (see
+   *   [startWrite]); a refusal goes to [rejections].
+   * - Otherwise it is the first save, at sign-up, which is online: the server is read once, so
+   *   `createdAt` is kept if the profile exists there (saved from another phone) or set to the
+   *   server time. Then it waits for the server's answer (see [writeAndWaitBriefly]), so a refused
+   *   profile fails here and the form says so, instead of entering the app without a profile.
    *
    * Merged, so fields that aren't part of [UserProfile] (`notificationPrefs`, saved by
    * NotificationPreferencesRepositoryFirestore) are kept. Merge never deletes keys: removing a
@@ -85,14 +88,18 @@ class UserRepositoryFirestore(
     val document = UserProfileDocument.from(user)
     val write =
         if (isCached(profile)) {
-          startWrite(rejections) { profile.set(document.toEditFields(), SetOptions.merge()) }
+          startWrite(rejections, profile) {
+            it.set(document, SetOptions.mergeFields(EDITABLE_FIELDS))
+          }
         } else {
-          val createdAt =
+          document.createdAt =
               withContext(Dispatchers.IO) {
                 Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
               }
-          document.createdAt = createdAt
-          startWrite(rejections) { profile.set(document, SetOptions.merge()) }
+          // On IO, so the time limit is real time whatever the caller's dispatcher
+          withContext(Dispatchers.IO) {
+            writeAndWaitBriefly(rejections, profile) { it.set(document, SetOptions.merge()) }
+          }
         }
     write.getOrThrow()
   }
@@ -140,20 +147,6 @@ class UserRepositoryFirestore(
     // When the account was created; null is written as the server time
     @ServerTimestamp var createdAt: Timestamp? = null
 
-    /** Every field but `createdAt`: merging these keeps the stored `createdAt`. */
-    fun toEditFields(): Map<String, Any?> =
-        mapOf(
-            "uid" to uid,
-            "name" to name,
-            "phone" to phone,
-            "email" to email,
-            "homeArea" to homeArea,
-            "homeLatitude" to homeLatitude,
-            "homeLongitude" to homeLongitude,
-            "alertRadiusKm" to alertRadiusKm,
-            "username" to username,
-        )
-
     fun toUserProfile() =
         UserProfile(
             uid = uid,
@@ -186,5 +179,17 @@ class UserRepositoryFirestore(
   private companion object {
     const val USERS_COLLECTION = "users"
     const val CREATED_AT_FIELD = "createdAt"
+
+    /**
+     * Every field of the profile document but `createdAt`, read from [UserProfileDocument] itself
+     * so a field added there is also saved by an edit.
+     */
+    val EDITABLE_FIELDS: List<String> =
+        UserProfileDocument::class
+            .java
+            .declaredFields
+            .filterNot { Modifier.isStatic(it.modifiers) }
+            .map { it.name }
+            .filterNot { it == CREATED_AT_FIELD }
   }
 }

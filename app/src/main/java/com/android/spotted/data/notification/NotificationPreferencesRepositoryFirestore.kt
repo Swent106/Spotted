@@ -62,7 +62,9 @@ class NotificationPreferencesRepositoryFirestore(
       uid: String,
       preferences: NotificationPreferences,
   ): Result<Unit> =
-      startWrite(rejections) { users.document(uid).update(PREFERENCES_FIELD, preferences.toMap()) }
+      startWrite(rejections, users.document(uid)) {
+        it.update(PREFERENCES_FIELD, preferences.toMap())
+      }
 
   private fun DocumentSnapshot.toPreferences(uid: String): NotificationPreferences {
     if (!exists()) {

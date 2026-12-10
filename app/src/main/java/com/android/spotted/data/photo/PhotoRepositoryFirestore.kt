@@ -76,7 +76,7 @@ class PhotoRepositoryFirestore(
             !snapshot.exists() -> Result.success(Unit)
             snapshot.getString("ownerId") != ownerId ->
                 Result.failure(SecurityException("Photo $photoId belongs to another owner"))
-            else -> startWrite(rejections) { photo.delete() }
+            else -> startWrite(rejections, photo) { it.delete() }
           }
         }
       } catch (exception: CancellationException) {
@@ -98,8 +98,8 @@ class PhotoRepositoryFirestore(
                   "contentType" to CONTENT_TYPE,
                   "data" to Base64.encodeToString(jpeg, Base64.NO_WRAP),
               )
-          startWrite(rejections) {
-                firestore.collection(PHOTOS_COLLECTION).document(photoId).set(document)
+          startWrite(rejections, firestore.collection(PHOTOS_COLLECTION).document(photoId)) {
+                it.set(document)
               }
               .map { photoUrl(photoId) }
         }

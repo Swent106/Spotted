@@ -50,13 +50,13 @@ class BlockRepositoryFirestore(
     if (userId == blockedUserId) {
       return Result.failure(IllegalArgumentException("A user can't block themselves"))
     }
-    return startWrite(rejections) {
-      blocks(userId).document(blockedUserId).set(mapOf(BLOCKED_UID_FIELD to blockedUserId))
+    return startWrite(rejections, blocks(userId).document(blockedUserId)) {
+      it.set(mapOf(BLOCKED_UID_FIELD to blockedUserId))
     }
   }
 
   override suspend fun unblock(userId: String, blockedUserId: String): Result<Unit> =
-      startWrite(rejections) { blocks(userId).document(blockedUserId).delete() }
+      startWrite(rejections, blocks(userId).document(blockedUserId)) { it.delete() }
 
   private companion object {
     const val USERS_COLLECTION = "users"

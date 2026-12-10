@@ -42,10 +42,12 @@ class PetRepositoryFirestore(
   }
 
   override suspend fun addPet(pet: Pet): Result<Unit> =
-      startWrite(rejections) { pets.document(pet.id).set(PetDocument.from(pet)) }
+      startWrite(rejections, pets.document(pet.id)) { it.set(PetDocument.from(pet)) }
 
   override suspend fun updatePet(pet: Pet): Result<Unit> =
-      startWrite(rejections) { pets.document(pet.id).update(PetDocument.from(pet).toUpdateMap()) }
+      startWrite(rejections, pets.document(pet.id)) {
+        it.update(PetDocument.from(pet).toUpdateMap())
+      }
 
   override suspend fun getPet(id: String): Result<Pet> = firestoreResult {
     withContext(Dispatchers.IO) {

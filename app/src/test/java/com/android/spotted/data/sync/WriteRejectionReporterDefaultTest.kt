@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.sync
 
+import com.android.spotted.model.sync.WriteRejection
 import com.android.spotted.model.sync.WriteRejectionReason
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -12,33 +13,44 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WriteRejectionReporterDefaultTest {
+  private val denied = WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/milo")
+  private val missing = WriteRejection(WriteRejectionReason.NOT_FOUND, "users/u1")
+  private val other = WriteRejection(WriteRejectionReason.OTHER, "reports/r1")
 
   @Test
-  fun aCollector_getsEachReportOnce_inOrder() =
+  fun aCollector_getsEachRefusalOnce_inOrder() =
       runTest(UnconfinedTestDispatcher()) {
         val reporter = WriteRejectionReporterDefault()
         val collected =
             async(start = CoroutineStart.UNDISPATCHED) { reporter.rejections.take(2).toList() }
 
-        reporter.report(WriteRejectionReason.PERMISSION_DENIED)
-        reporter.report(WriteRejectionReason.NOT_FOUND)
+        reporter.report(denied)
+        reporter.report(missing)
 
-        assertEquals(
-            listOf(WriteRejectionReason.PERMISSION_DENIED, WriteRejectionReason.NOT_FOUND),
-            collected.await(),
-        )
+        assertEquals(listOf(denied, missing), collected.await())
       }
 
   @Test
-  fun aReportMadeBeforeCollecting_isNotReplayed() =
+  fun refusalsMadeWhileNobodyCollects_areKeptUntilSomeoneDoes() =
       runTest(UnconfinedTestDispatcher()) {
+        // Before #623's collector starts (e.g. a refusal arriving while the app starts)
         val reporter = WriteRejectionReporterDefault()
-        reporter.report(WriteRejectionReason.OTHER)
+        reporter.report(denied)
+        reporter.report(missing)
 
-        val collected =
-            async(start = CoroutineStart.UNDISPATCHED) { reporter.rejections.take(1).toList() }
-        reporter.report(WriteRejectionReason.NOT_FOUND)
+        assertEquals(listOf(denied, missing), reporter.rejections.take(2).toList())
+      }
 
-        assertEquals(listOf(WriteRejectionReason.NOT_FOUND), collected.await())
+  @Test
+  fun aRefusalAlreadyCollected_isNotSeenAgainByTheNextCollector() =
+      runTest(UnconfinedTestDispatcher()) {
+        // A screen collecting again (e.g. back from the background) doesn't show it twice
+        val reporter = WriteRejectionReporterDefault()
+        reporter.report(denied)
+        reporter.rejections.take(1).toList()
+
+        reporter.report(other)
+
+        assertEquals(listOf(other), reporter.rejections.take(1).toList())
       }
 }

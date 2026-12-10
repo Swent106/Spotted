@@ -16,6 +16,12 @@ enum class WriteRejectionReason {
 }
 
 /**
+ * A write the server refused: [reason], and [documentPath], the path of the document it wrote (e.g.
+ * `pets/abc123`), so a message can say what wasn't saved.
+ */
+data class WriteRejection(val reason: WriteRejectionReason, val documentPath: String)
+
+/**
  * Collects the writes the server refuses after the repository returned. Saves don't wait for the
  * server (offline, it would never answer), so a refusal arrives later and is reported here, once
  * per write.
@@ -24,8 +30,11 @@ enum class WriteRejectionReason {
  * listens for its answer any more, so a refusal of it is not reported.
  */
 interface WriteRejectionReporter {
-  /** Each refusal once, as it arrives. Not replayed: a refusal nobody collects is dropped. */
-  val rejections: Flow<WriteRejectionReason>
+  /**
+   * Each refusal once, to one collector. Refusals made while nobody collects are kept (a few) until
+   * someone does.
+   */
+  val rejections: Flow<WriteRejection>
 
-  fun report(reason: WriteRejectionReason)
+  fun report(rejection: WriteRejection)
 }

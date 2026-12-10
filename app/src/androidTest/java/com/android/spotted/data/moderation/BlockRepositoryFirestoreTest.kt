@@ -2,10 +2,11 @@
 package com.android.spotted.data.moderation
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sync.WriteRejectionReason
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
-import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -28,7 +29,7 @@ class BlockRepositoryFirestoreTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: BlockRepositoryFirestore
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
   private lateinit var me: String
   private val spammer = "spammer-${UUID.randomUUID()}"
   private val troll = "troll-${UUID.randomUUID()}"
@@ -90,21 +91,23 @@ class BlockRepositoryFirestoreTest {
     assertTrue(repository.observeBlocked(other).first().isFailure)
     // Writes are refused later, each reported once
     assertTrue(repository.block(other, spammer).isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
-    rejections.reported.clear()
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertTrue(repository.unblock(other, spammer).isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(
+        listOf(WriteRejectionReason.PERMISSION_DENIED, WriteRejectionReason.PERMISSION_DENIED),
+        firestore,
+    )
   }
 
   @Test
   fun blockAndUnblock_offline_returnAtOnce_andTheListFollowsFromTheCache() = runTest {
     firestore.whileOffline {
-      assertTrue(returnsWithinASecond { repository.block(me, spammer) }.isSuccess)
+      assertTrue(returnsWithoutWaitingForServer { repository.block(me, spammer) }.isSuccess)
       assertEquals(setOf(spammer), blocked())
-      assertTrue(returnsWithinASecond { repository.unblock(me, spammer) }.isSuccess)
+      assertTrue(returnsWithoutWaitingForServer { repository.unblock(me, spammer) }.isSuccess)
       assertEquals(emptySet<String>(), blocked())
     }
 
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 }

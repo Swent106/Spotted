@@ -2,8 +2,10 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.data.sighting
 
+import com.android.spotted.data.sync.SERVER_ANSWER_TIMEOUT_MILLIS
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
+import com.android.spotted.data.sync.writeAndWaitBriefly
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.sighting.AnimalActivity
@@ -32,6 +34,8 @@ import kotlinx.coroutines.withContext
 class SightingRepositoryFirestore(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
+    /** How long [reportSighting] waits for the server's answer. */
+    private val serverAnswerTimeoutMillis: Long = SERVER_ANSWER_TIMEOUT_MILLIS,
 ) : SightingRepository {
   private val sightings = firestore.collection(SIGHTINGS_COLLECTION)
 
@@ -39,10 +43,22 @@ class SightingRepositoryFirestore(
     return sightings.document().id
   }
 
-  /** Returns once the phone has it (see [startWrite]); a refusal goes to [rejections]. */
+  /**
+   * Sent only online (offline, sightings wait in the pending queue), so this waits for the server's
+   * answer, at most [serverAnswerTimeoutMillis]: a refusal is returned as a failure, which the form
+   * shows and the queue counts as dropped. If the network drops before the answer, it returns
+   * success: Firestore sends the sighting later, and a refusal then goes to [rejections].
+   */
   override suspend fun reportSighting(sighting: Sighting): Result<Unit> =
-      startWrite(rejections) {
-        sightings.document(sighting.id).set(SightingDocument.from(sighting))
+      // On IO, so the time limit is real time whatever the caller's dispatcher
+      withContext(Dispatchers.IO) {
+        writeAndWaitBriefly(
+            rejections,
+            sightings.document(sighting.id),
+            serverAnswerTimeoutMillis,
+        ) {
+          it.set(SightingDocument.from(sighting))
+        }
       }
 
   override suspend fun getSightingsForAlert(alertId: String): Result<List<Sighting>> =
@@ -89,8 +105,8 @@ class SightingRepositoryFirestore(
     }
     // Only the status is sent: the rules let the alert owner change nothing else. Returns once the
     // phone has it (see [startWrite]); a refusal goes to [rejections]
-    return startWrite(rejections) {
-      sightings.document(sightingId).update(STATUS_FIELD, status.name)
+    return startWrite(rejections, sightings.document(sightingId)) {
+      it.update(STATUS_FIELD, status.name)
     }
   }
 

@@ -3,13 +3,14 @@ package com.android.spotted.data.trust
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.trust.SightingNotFoundException
 import com.android.spotted.model.trust.SightingNotHiddenException
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.model.trust.Verdict
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -37,8 +38,8 @@ class TrustRepositoryFirestoreTest {
   private lateinit var auth: FirebaseAuth
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: TrustRepositoryFirestore
+  private val rejections = FakeWriteRejectionReporter()
   // The app's path for dismissing (and re-confirming) a sighting: a status-only write
-  private val rejections = RecordingWriteRejectionReporter()
   private lateinit var sightingRepository: SightingRepositoryFirestore
   private val seededUids = mutableListOf<String>()
   private val seededDocuments = mutableListOf<String>()
@@ -411,7 +412,7 @@ class TrustRepositoryFirestoreTest {
     val result = sightingRepository.setSightingStatus(sightingId, SightingStatus.PENDING)
 
     assertTrue(result.isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertEquals("VOTED_FALSE", sightingField(sightingId, "status"))
     assertNull(sightingField(sightingId, "penaltyCancelled"))
   }

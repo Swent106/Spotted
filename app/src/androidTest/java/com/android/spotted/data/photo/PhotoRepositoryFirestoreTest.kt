@@ -11,10 +11,11 @@ import android.net.Uri
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.sync.WriteRejectionReason
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.isCached
-import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -40,7 +41,7 @@ class PhotoRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: PhotoRepositoryFirestore
   private lateinit var ownerId: String
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
   private val savedPhotoIds = mutableListOf<String>()
   private val localFiles = mutableListOf<File>()
 
@@ -186,7 +187,7 @@ class PhotoRepositoryFirestoreTest {
     val result = repository.uploadPetPhoto("someone-else", photoId, jpeg(width = 50, height = 50))
 
     assertTrue(result.isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertFalse(isCached(photoDocument(photoId)))
   }
 
@@ -198,17 +199,18 @@ class PhotoRepositoryFirestoreTest {
     val image = jpeg(width = 64, height = 64)
 
     firestore.whileOffline {
-      val url = returnsWithinASecond { repository.uploadPetPhoto(ownerId, petId, image) }
+      val url = returnsWithoutWaitingForServer { repository.uploadPetPhoto(ownerId, petId, image) }
       assertEquals("firestore://photos/$petId", url.getOrThrow())
       assertTrue(isCached(photoDocument(petId)))
 
       assertTrue(
-          returnsWithinASecond { repository.deletePetPhoto(ownerId, url.getOrThrow()) }.isSuccess
+          returnsWithoutWaitingForServer { repository.deletePetPhoto(ownerId, url.getOrThrow()) }
+              .isSuccess
       )
       assertFalse(isCached(photoDocument(petId)))
     }
 
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test

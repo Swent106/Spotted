@@ -7,15 +7,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sync.WriteRejectionReason
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
 import com.android.spotted.utils.cached
 import com.android.spotted.utils.isCached
 import com.android.spotted.utils.onServer
-import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -38,7 +39,7 @@ class PetRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var photoRepository: PhotoRepositoryFirestore
   private lateinit var repository: PetRepositoryFirestore
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
   private val insertedPetIds = mutableListOf<String>()
 
   @Before
@@ -177,7 +178,7 @@ class PetRepositoryFirestoreTest {
     // see no pet to check the owner of, so they refuse it before Firestore can say NOT_FOUND
     assertTrue(repository.updatePet(missing.copy(name = "Updated")).isSuccess)
 
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
   }
 
   // #621: offline, a save returns as soon as the phone has it, instead of waiting for the server
@@ -188,13 +189,13 @@ class PetRepositoryFirestoreTest {
     insertedPetIds += pet.id
 
     firestore.whileOffline {
-      assertTrue(returnsWithinASecond { repository.addPet(pet) }.isSuccess)
+      assertTrue(returnsWithoutWaitingForServer { repository.addPet(pet) }.isSuccess)
       assertEquals("Offline", cached(petDocument(pet.id)).getString("name"))
     }
 
     firestore.awaitServerAnswers()
     assertEquals("Offline", onServer(petDocument(pet.id)).getString("name"))
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
@@ -207,13 +208,13 @@ class PetRepositoryFirestoreTest {
         val updated = original.copy(name = "Renamed offline", birthYear = 2020)
 
         firestore.whileOffline {
-          assertTrue(returnsWithinASecond { repository.updatePet(updated) }.isSuccess)
+          assertTrue(returnsWithoutWaitingForServer { repository.updatePet(updated) }.isSuccess)
           assertEquals(updated, repository.getPet(original.id).getOrThrow())
         }
 
         firestore.awaitServerAnswers()
         assertEquals("Renamed offline", onServer(petDocument(original.id)).getString("name"))
-        rejections.assertNone(firestore)
+        rejections.assertReported(emptyList(), firestore)
       }
 
   @Test
@@ -229,7 +230,7 @@ class PetRepositoryFirestoreTest {
 
     assertTrue(repository.updatePet(theirs.copy(name = "Stolen")).isSuccess)
 
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertEquals("Theirs", cached(petDocument(theirs.id)).getString("name"))
   }
 
@@ -328,7 +329,7 @@ class PetRepositoryFirestoreTest {
 
     assertTrue(repository.addPet(pet).isSuccess)
 
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertFalse(isCached(petDocument(pet.id)))
   }
 

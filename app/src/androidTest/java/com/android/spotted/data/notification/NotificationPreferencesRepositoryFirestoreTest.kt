@@ -3,15 +3,16 @@ package com.android.spotted.data.notification
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.model.user.UserProfile
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
 import com.android.spotted.utils.cached
 import com.android.spotted.utils.onServer
-import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -43,7 +44,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
   private lateinit var repository: NotificationPreferencesRepositoryFirestore
   private lateinit var users: UserRepositoryFirestore
   private lateinit var me: String
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
 
   private val quietNights =
       NotificationPreferences(
@@ -123,7 +124,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
     assertTrue(repository.savePreferences(me, quietNights).isSuccess)
 
     // The rules refuse it before Firestore can say NOT_FOUND: there is no profile to own
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertTrue(repository.getPreferences(me).exceptionOrNull() is NoSuchElementException)
   }
 
@@ -132,7 +133,9 @@ class NotificationPreferencesRepositoryFirestoreTest {
     firestore.awaitServerAnswers()
 
     firestore.whileOffline {
-      assertTrue(returnsWithinASecond { repository.savePreferences(me, quietNights) }.isSuccess)
+      assertTrue(
+          returnsWithoutWaitingForServer { repository.savePreferences(me, quietNights) }.isSuccess
+      )
       assertTrue(cached(profileDocument()).contains("notificationPrefs"))
       assertEquals(quietNights, repository.getPreferences(me).getOrThrow())
     }
@@ -140,7 +143,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
     firestore.awaitServerAnswers()
     val stored = onServer(profileDocument()).get("notificationPrefs") as Map<*, *>
     assertEquals(false, stored["lostPetNearHome"])
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
@@ -199,7 +202,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
     assertPermissionDenied(repository.getPreferences(other).exceptionOrNull())
     assertPermissionDenied(repository.observePreferences(other).first().exceptionOrNull())
     assertTrue(repository.savePreferences(other, quietNights).isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
   }
 
   @Test

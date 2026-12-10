@@ -2,12 +2,13 @@
 package com.android.spotted.data.moderation
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.UserReport
 import com.android.spotted.model.sync.WriteRejectionReason
-import com.android.spotted.utils.RecordingWriteRejectionReporter
+import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
-import com.android.spotted.utils.returnsWithinASecond
+import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -32,7 +33,7 @@ class ReportRepositoryFirestoreTest {
   private lateinit var firestore: FirebaseFirestore
   private lateinit var repository: ReportRepositoryFirestore
   private lateinit var me: String
-  private val rejections = RecordingWriteRejectionReporter()
+  private val rejections = FakeWriteRejectionReporter()
   private val spammer = "spammer-${UUID.randomUUID()}"
 
   @Before
@@ -86,16 +87,16 @@ class ReportRepositoryFirestoreTest {
 
     // A second report would overwrite the first: the rules refuse it, later, to the reporter
     assertTrue(repository.report(report.copy(reason = ReportReason.SPAM)).isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
   }
 
   @Test
   fun report_offline_returnsAtOnce_andIsAcceptedOnReconnect() = runTest {
     firestore.whileOffline {
-      assertTrue(returnsWithinASecond { repository.report(reportOf()) }.isSuccess)
+      assertTrue(returnsWithoutWaitingForServer { repository.report(reportOf()) }.isSuccess)
     }
 
-    rejections.assertNone(firestore)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test
@@ -110,7 +111,7 @@ class ReportRepositoryFirestoreTest {
     val report = reportOf(reporterId = "other-${UUID.randomUUID()}")
 
     assertTrue(repository.report(report).isSuccess)
-    rejections.assertExactlyOne(WriteRejectionReason.PERMISSION_DENIED, firestore)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
   }
 
   @Test
