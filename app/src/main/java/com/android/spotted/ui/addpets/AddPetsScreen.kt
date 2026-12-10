@@ -3,7 +3,6 @@ package com.android.spotted.ui.addpets
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,8 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,11 +38,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,11 +75,15 @@ object AddPetsScreenTestTags {
   const val DETAILS_TAG_PREFIX = "addPets"
   const val ADD_ANOTHER_BUTTON = "addPets_addAnotherButton"
   const val LOADER = "addPets_loader"
+  const val STEP_BAR = "addPets_stepBar"
 
   fun speciesChip(species: Species) = "addPets_speciesChip_${species.name}"
 
   fun behaviorChip(behavior: Behavior) = "addPets_behaviorChip_${behavior.name}"
 }
+
+/** Pages of the form: the pet, then its details. */
+private const val STEP_COUNT = 2
 
 /** Resource label shown for each [Species] chip. */
 internal fun Species.labelRes(): Int =
@@ -115,8 +118,8 @@ private val fieldCounterStyle: TextStyle
  *
  * The form scrolls, and the footer stays pinned at the bottom. On the first page, "Save & continue"
  * goes on to the details (or ends the step if nothing was typed); on the details page, "Save pet"
- * saves it and ends the step. "+" saves the pet and clears the form for another one. "Skip" stays
- * on the first page, so users without a pet are never blocked.
+ * saves it and ends the step. "Save and add another pet" saves it and clears the form for the next
+ * one. "Skip" stays on the first page, so users without a pet are never blocked.
  */
 @Composable
 fun AddPetsContent(
@@ -145,13 +148,6 @@ fun AddPetsContent(
           .background(SpottedTheme.colors.screenBackground)
           .testTag(AddPetsScreenTestTags.SCREEN)
   ) {
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alpha = 0.4f,
-        modifier = Modifier.fillMaxSize(),
-    )
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, top = 52.dp, end = 20.dp, bottom = 34.dp)
     ) {
@@ -168,6 +164,7 @@ fun AddPetsContent(
               onBackClick = onBackToBasicsClick,
               onSkipClick = onSkipClick,
           )
+          StepBar(step = 2)
           PetDetailsSection(
               species = state.species,
               breedId = state.breedId,
@@ -183,13 +180,13 @@ fun AddPetsContent(
         } else {
           AddPetsHeader(
               title = stringResource(R.string.add_pets_screen_title),
-              subtitle =
-                  if (isOnboarding) stringResource(R.string.add_pets_onboarding_step) else null,
+              subtitle = stringResource(R.string.add_pets_subtitle),
               showSkip = isOnboarding,
               isSaving = state.isSaving,
               onBackClick = onBackClick,
               onSkipClick = onSkipClick,
           )
+          StepBar(step = 1)
           BasicsPage(
               state,
               onNameChange,
@@ -328,13 +325,13 @@ private fun BasicsPage(
 }
 
 /**
- * Back, [title], the [subtitle] if any, and "Skip" when [showSkip] (during onboarding, on the first
- * page). Opened from Home, Back is enough to leave without adding a pet.
+ * Back, [title], the [subtitle], and "Skip" when [showSkip] (during onboarding, on the first page).
+ * Opened from Home, Back is enough to leave without adding a pet.
  */
 @Composable
 private fun AddPetsHeader(
     title: String,
-    subtitle: String?,
+    subtitle: String,
     showSkip: Boolean,
     isSaving: Boolean,
     onBackClick: () -> Unit,
@@ -348,17 +345,43 @@ private fun AddPetsHeader(
     SpottedBackButton(onClick = onBackClick, testTag = AddPetsScreenTestTags.BACK_BUTTON)
     Column(Modifier.weight(1f)) {
       Text(title, style = jakarta(23, 31f, 800, SpottedTheme.colors.ink))
-      subtitle?.let { Text(it, style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary)) }
+      Text(subtitle, style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary))
     }
     if (showSkip) {
       Text(
           stringResource(R.string.add_pets_skip),
-          style = jakarta(14, 18f, 700, SpottedTheme.colors.blue),
+          style = jakarta(14, 18f, 700, SpottedTheme.colors.blueText),
           modifier =
               Modifier.clip(RoundedCornerShape(10.dp))
                   .clickable(enabled = !isSaving, role = Role.Button, onClick = onSkipClick)
                   .padding(horizontal = 8.dp, vertical = 6.dp)
                   .testTag(AddPetsScreenTestTags.SKIP_BUTTON),
+      )
+    }
+  }
+}
+
+/** The pages of the form as a bar in [STEP_COUNT] parts, filled up to [step] (1 is the first). */
+@Composable
+private fun StepBar(step: Int) {
+  Row(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      modifier =
+          Modifier.fillMaxWidth()
+              .semantics {
+                progressBarRangeInfo =
+                    ProgressBarRangeInfo(step.toFloat(), 0f..STEP_COUNT.toFloat())
+              }
+              .testTag(AddPetsScreenTestTags.STEP_BAR),
+  ) {
+    repeat(STEP_COUNT) { index ->
+      Box(
+          Modifier.weight(1f)
+              .height(4.dp)
+              .clip(RoundedCornerShape(2.dp))
+              .background(
+                  if (index < step) SpottedTheme.colors.blue else SpottedTheme.colors.greyTint
+              )
       )
     }
   }
@@ -418,7 +441,7 @@ internal fun FormChip(
   Text(
       text,
       style =
-          if (selected) jakarta(13, 16f, 700, SpottedTheme.colors.blue)
+          if (selected) jakarta(13, 16f, 700, SpottedTheme.colors.blueText)
           else jakarta(13, 16f, 600, SpottedTheme.colors.inkSoft),
       modifier =
           Modifier.clip(shape)
@@ -510,7 +533,7 @@ private fun FormTextField(
 
 /**
  * The main button ([primaryText], "Save & continue" by default), enabled by [primaryEnabled], and
- * "+" for another pet.
+ * "Save and add another pet" under it.
  */
 @Composable
 private fun AddPetsFooter(
@@ -521,9 +544,8 @@ private fun AddPetsFooter(
     @StringRes primaryText: Int = R.string.add_pets_save_and_continue,
     primaryTestTag: String = AddPetsScreenTestTags.SAVE_AND_CONTINUE_BUTTON,
 ) {
-  Row(
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically,
+  Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
       modifier = Modifier.fillMaxWidth(),
   ) {
     Button(
@@ -537,7 +559,7 @@ private fun AddPetsFooter(
                 disabledContainerColor = SpottedTheme.colors.blue.copy(alpha = 0.4f),
                 disabledContentColor = SpottedTheme.colors.onAccent,
             ),
-        modifier = Modifier.weight(1f).height(52.dp).testTag(primaryTestTag),
+        modifier = Modifier.fillMaxWidth().height(52.dp).testTag(primaryTestTag),
     ) {
       if (state.isSaving) {
         CircularProgressIndicator(
@@ -552,31 +574,13 @@ private fun AddPetsFooter(
         )
       }
     }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier.size(52.dp)
-                .clip(CircleShape)
-                .background(SpottedTheme.colors.surface)
-                .border(
-                    2.dp,
-                    SpottedTheme.colors.blue.copy(alpha = if (state.canSave) 1f else 0.4f),
-                    CircleShape,
-                )
-                .clickable(
-                    enabled = state.canSave,
-                    onClickLabel = stringResource(R.string.add_pets_add_another),
-                    role = Role.Button,
-                    onClick = onAddAnotherClick,
-                )
-                .testTag(AddPetsScreenTestTags.ADD_ANOTHER_BUTTON),
+    TextButton(
+        onClick = onAddAnotherClick,
+        enabled = state.canSave,
+        modifier = Modifier.testTag(AddPetsScreenTestTags.ADD_ANOTHER_BUTTON),
     ) {
-      Icon(
-          painterResource(R.drawable.ic_plus),
-          contentDescription = null,
-          tint = SpottedTheme.colors.blue.copy(alpha = if (state.canSave) 1f else 0.4f),
-          modifier = Modifier.size(22.dp),
-      )
+      val color = SpottedTheme.colors.blueText.copy(alpha = if (state.canSave) 1f else 0.4f)
+      Text(stringResource(R.string.add_pets_add_another), style = jakarta(15, 20f, 600, color))
     }
   }
 }

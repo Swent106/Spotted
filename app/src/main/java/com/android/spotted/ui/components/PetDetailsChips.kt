@@ -58,6 +58,6 @@ fun PetDetailsChips(ageYears: Int?, sex: Sex, size: PetSize, testTagPrefix: Stri
 }
 
 @Composable
-private fun ageLabel(years: Int): String =
+internal fun ageLabel(years: Int): String =
     if (years == 0) stringResource(R.string.pet_age_under_one_year)
     else pluralStringResource(R.plurals.pet_age_years, years, years)

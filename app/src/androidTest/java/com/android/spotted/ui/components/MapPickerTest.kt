@@ -1,6 +1,8 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -14,11 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -38,6 +42,7 @@ import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.android.spotted.model.Location
+import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +50,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 
 class MapPickerTest {
 
@@ -55,6 +62,7 @@ class MapPickerTest {
       location: Location?,
       radiusKm: Int = 3,
       onLocationChange: (Location) -> Unit = {},
+      pinOnly: Boolean = false,
   ) {
     composeTestRule.setContent {
       MapPicker(
@@ -63,6 +71,7 @@ class MapPickerTest {
           onLocationChange = onLocationChange,
           title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
+          pinOnly = pinOnly,
       )
     }
   }
@@ -101,6 +110,23 @@ class MapPickerTest {
     composeTestRule
         .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
         .assertDoesNotExist()
+  }
+
+  @Test
+  fun withoutRadius_showsPinPickerHint_andASinglePinWithoutACircle() {
+    setContent(location = DefaultMapCenter, radiusKm = 0, pinOnly = true)
+
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
+        .assertTextEquals("Tap the map to place a pin")
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.RADIUS_LABEL, useUnmergedTree = true)
+        .assertDoesNotExist()
+    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
+    composeTestRule.runOnIdle {
+      assertTrue("No circle should be drawn", map.overlays.none { it is Polygon })
+      assertEquals(1, map.overlays.count { it is Marker })
+    }
   }
 
   @Test
@@ -149,6 +175,36 @@ class MapPickerTest {
   }
 
   @Test
+  fun dragOnThePinOnlyPreview_scrollsThePage_andLeavesTheMapAndPinStill() {
+    lateinit var scroll: ScrollState
+    var tapped: Location? = null
+    composeTestRule.setContent {
+      scroll = rememberScrollState()
+      Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        MapPicker(
+            location = DefaultMapCenter,
+            radiusKm = 0,
+            onLocationChange = { tapped = it },
+            title = TITLE,
+            modifier = Modifier.fillMaxWidth().height(118.dp),
+            pinOnly = true,
+        )
+        Spacer(Modifier.height(2000.dp))
+      }
+    }
+    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
+    val before = composeTestRule.runOnIdle { map.mapCenter.latitude }
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performTouchInput { swipeUp() }
+    composeTestRule.waitForIdle()
+
+    // #540 in pin-only mode: a drag is not a tap, so it only scrolls the page
+    assertTrue("The page should scroll", scroll.value > 0)
+    assertEquals(before, composeTestRule.runOnIdle { map.mapCenter.latitude }, 0.0)
+    assertEquals("A drag should not move the pin", null, tapped)
+  }
+
+  @Test
   fun tappingThePreview_opensTheMapInFullScreen_withItsTexts() {
     setContent(location = DefaultMapCenter, radiusKm = 3)
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
@@ -179,6 +235,26 @@ class MapPickerTest {
     // The click lands on the centre of the map, which shows DefaultMapCenter when no location is
     // set. The tolerance (~1 km) covers rounding to the nearest pixel.
     val location = tapped!!
+    assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
+    assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
+
+  @Test
+  fun tappingPinOnlyMap_reportsTheTappedLocation() {
+    var tapped: Location? = null
+    setContent(
+        location = null,
+        radiusKm = 0,
+        onLocationChange = { tapped = it },
+        pinOnly = true,
+    )
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
+
+    // In pin-only mode a tap places the pin; it doesn't open the full-screen map
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    val location = tapped ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
     assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
   }
@@ -246,7 +322,7 @@ class MapPickerTest {
     lateinit var mapView: MapView
     composeTestRule.setContent {
       AndroidView(
-          factory = { context -> createMapView(context).also { mapView = it } },
+          factory = { context -> createMapView(context, darkTheme = false).also { mapView = it } },
           modifier = Modifier.size(300.dp),
       )
     }
@@ -266,7 +342,77 @@ class MapPickerTest {
     }
   }
 
-  /** The only MapView under [view]: the preview's, while the full-screen map is closed. */
+  @Test
+  fun mapTiles_areDarkInDarkTheme_andUnchangedInLightTheme() {
+    var darkTheme by mutableStateOf(false)
+    composeTestRule.setContent {
+      SpottedTheme(darkTheme = darkTheme) {
+        // A new map for each theme, as when the screen is opened
+        key(darkTheme) {
+          MapPicker(
+              location = null,
+              radiusKm = 3,
+              onLocationChange = {},
+              title = TITLE,
+              modifier = Modifier.fillMaxWidth().height(200.dp),
+          )
+        }
+      }
+    }
+
+    assertMapIsLight("preview", previewMap())
+    openFullScreen()
+    assertMapIsLight("full screen", fullScreenMap())
+
+    // The new key also closes the full-screen map
+    darkTheme = true
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    assertMapIsDark("preview", previewMap())
+    openFullScreen()
+    assertMapIsDark("full screen", fullScreenMap())
+  }
+
+  private fun assertMapIsLight(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in light theme: $brightness", brightness > 0.6f)
+  }
+
+  private fun assertMapIsDark(name: String, map: MapView) {
+    val brightness = brightness(map)
+    assertTrue("$name in dark theme: $brightness", brightness < 0.4f)
+  }
+
+  /**
+   * Average brightness (0 black, 1 white) of the middle of [map], away from the labels. The tiles
+   * may not be loaded: osmdroid then draws a light placeholder, which goes through the same filter.
+   */
+  private fun brightness(map: MapView): Float {
+    val bitmap = composeTestRule.runOnIdle {
+      Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888).also {
+        map.draw(Canvas(it))
+      }
+    }
+    val middle =
+        (bitmap.width / 4 until bitmap.width * 3 / 4 step 8).flatMap { x ->
+          (bitmap.height / 4 until bitmap.height * 3 / 4 step 8).map { y ->
+            Color(bitmap.getPixel(x, y)).run { (red + green + blue) / 3 }
+          }
+        }
+    return middle.average().toFloat()
+  }
+
+  private fun previewMap(): MapView = composeTestRule.runOnIdle {
+    findMapView(composeTestRule.activity.window.decorView)
+  }
+
+  /** The map of the full-screen dialog, which has its own window. */
+  private fun fullScreenMap(): MapView {
+    lateinit var map: MapView
+    onView(isRoot()).inRoot(isDialog()).check { root, _ -> map = findMapView(root) }
+    return map
+  }
+
+  /** The only MapView under [view]. */
   private fun findMapView(view: View): MapView =
       checkNotNull(findMapViewOrNull(view)) { "No MapView on the screen" }
 

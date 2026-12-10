@@ -3,7 +3,6 @@
 package com.android.spotted.ui.petprofile
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +53,8 @@ import com.android.spotted.ui.addpets.FormCard
 import com.android.spotted.ui.addpets.SectionLabel
 import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.InfoChip
+import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.editpet.EditPetViewModel
@@ -80,6 +80,7 @@ object PetProfileScreenTestTags {
   const val DELETE_BUTTON = "petProfile_deleteButton"
   const val LINK_TAG_BUTTON = "pet_profile_link_tag_button"
   const val DELETE_ERROR = "petProfile_deleteError"
+  const val OFFLINE_REASON = "petProfile_offlineReason"
   const val DELETE_DIALOG = "petProfile_deleteDialog"
   const val DELETE_CONFIRM = "petProfile_deleteConfirm"
   const val DELETE_CANCEL = "petProfile_deleteCancel"
@@ -132,8 +133,9 @@ fun PetProfileScreen(
       modifier = modifier,
       showDeleteDialog = showDeleteDialog,
       showRefusedDialog = showRefusedDialog,
-      // Without the pet, delete() would do nothing: disable it (the load error says why)
-      canDelete = !deleteState.isLoading && !deleteState.loadFailed,
+      // Disabled without the pet (the load error says why) or offline (the reason says why)
+      canDelete = deleteState.canDelete,
+      deleteOfflineReason = deleteState.deleteOfflineReason,
       isDeleting = deleteState.saving,
       // The open alert error has its own dialog; the others would leave Delete doing nothing
       deleteError =
@@ -167,6 +169,7 @@ fun PetProfileContent(
     canDelete: Boolean = true,
     isDeleting: Boolean = false,
     @StringRes deleteError: Int? = null,
+    @StringRes deleteOfflineReason: Int? = null,
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onLinkTag: () -> Unit = {},
@@ -179,7 +182,6 @@ fun PetProfileContent(
   LaunchedEffect(state.pet?.id, state.pet?.photoUrl) { isPhotoViewerOpen = false }
 
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
-    TexturedBackground()
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, top = 52.dp, end = 20.dp, bottom = 34.dp)
     ) {
@@ -218,7 +220,16 @@ fun PetProfileContent(
         }
       }
       state.pet?.let { pet ->
-        PetProfileFooter(pet.name, canDelete, isDeleting, deleteError, onEdit, onLinkTag, onDelete)
+        PetProfileFooter(
+            pet.name,
+            canDelete,
+            isDeleting,
+            deleteError,
+            deleteOfflineReason,
+            onEdit,
+            onLinkTag,
+            onDelete,
+        )
       }
     }
   }
@@ -265,7 +276,7 @@ fun PetProfileContent(
     ) {
       DialogButton(
           text = stringResource(R.string.pet_profile_delete, name),
-          containerColor = SpottedTheme.colors.error,
+          containerColor = SpottedTheme.colors.lostRed,
           contentColor = SpottedTheme.colors.onAccent,
           testTag = PetProfileScreenTestTags.DELETE_CONFIRM,
           onClick = onConfirmDelete,
@@ -295,18 +306,6 @@ fun PetProfileContent(
       )
     }
   }
-}
-
-/** The app's paw-print texture, faded over the screen background. */
-@Composable
-internal fun TexturedBackground() {
-  Image(
-      painterResource(R.drawable.background_textures),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      alpha = 0.4f,
-      modifier = Modifier.fillMaxSize(),
-  )
 }
 
 @Composable
@@ -358,7 +357,7 @@ private fun PetDetails(pet: Pet, ageYears: Int?, onPhotoClick: () -> Unit) {
             style = jakarta(13, 16f, 600, SpottedTheme.colors.inkSoft),
             modifier =
                 Modifier.clip(RoundedCornerShape(100.dp))
-                    .background(SpottedTheme.colors.inputBackground)
+                    .background(SpottedTheme.colors.greyTint)
                     .padding(horizontal = 12.dp, vertical = 7.dp)
                     .testTag(PetProfileScreenTestTags.SPECIES),
         )
@@ -379,18 +378,7 @@ private fun PetDetails(pet: Pet, ageYears: Int?, onPhotoClick: () -> Unit) {
       if (pet.behaviors.isNotEmpty()) {
         SectionLabel(R.string.add_pets_characteristics_section)
         ChipFlow {
-          pet.behaviors.forEach { behavior ->
-            val shape = RoundedCornerShape(100.dp)
-            Text(
-                stringResource(behavior.labelRes()),
-                style = jakarta(13, 16f, 700, SpottedTheme.colors.blue),
-                modifier =
-                    Modifier.clip(shape)
-                        .background(SpottedTheme.colors.blueTint)
-                        .border(1.5.dp, SpottedTheme.colors.blue, shape)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-            )
-          }
+          pet.behaviors.forEach { behavior -> InfoChip(stringResource(behavior.labelRes())) }
         }
       }
       if (pet.allergies.isNotEmpty()) {
@@ -411,11 +399,19 @@ private fun PetProfileFooter(
     canDelete: Boolean,
     isDeleting: Boolean,
     @StringRes deleteError: Int?,
+    @StringRes deleteOfflineReason: Int?,
     onEdit: () -> Unit,
     onLinkTag: () -> Unit,
     onDelete: () -> Unit,
 ) {
   Spacer(Modifier.height(12.dp))
+  deleteOfflineReason?.let {
+    OfflineReason(
+        stringResource(it),
+        PetProfileScreenTestTags.OFFLINE_REASON,
+        Modifier.padding(bottom = 8.dp),
+    )
+  }
   deleteError?.let { error ->
     Text(
         stringResource(error),
@@ -440,7 +436,7 @@ private fun PetProfileFooter(
   ) {
     Text(
         stringResource(R.string.pet_profile_link_tag),
-        style = jakarta(15, 20f, 700, SpottedTheme.colors.blue),
+        style = jakarta(15, 20f, 700, SpottedTheme.colors.blueText),
     )
   }
   Spacer(Modifier.height(10.dp))
@@ -469,7 +465,7 @@ private fun PetProfileFooter(
               .height(51.dp)
               .clip(shape)
               .background(SpottedTheme.colors.surface)
-              .border(1.dp, SpottedTheme.colors.error, shape)
+              .border(1.dp, SpottedTheme.colors.lostRed, shape)
               .clickable(enabled = canDelete && !isDeleting, role = Role.Button, onClick = onDelete)
               .testTag(PetProfileScreenTestTags.DELETE_BUTTON),
   ) {

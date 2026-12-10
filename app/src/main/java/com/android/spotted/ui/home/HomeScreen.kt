@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -44,7 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -53,7 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -66,6 +68,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +93,7 @@ import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
+import java.text.BreakIterator
 
 /** Test tags of the Home screen (`<feature>_<element>`). */
 object HomeScreenTestTags {
@@ -133,6 +138,9 @@ object HomeScreenTestTags {
 
   fun petCard(petId: String) = "home_pet_$petId"
 
+  /** "I have seen this pet" on the card of the alert [alertId]. */
+  fun seenPetButton(alertId: String) = "home_seenPet_$alertId"
+
   fun missingBadge(petId: String) = "home_missingBadge_$petId"
 
   fun alertCard(alertId: String) = "home_alert_$alertId"
@@ -153,6 +161,7 @@ object HomeScreenTexts {
   /** The app-wide banner already says the phone is offline: this only says which alerts show. */
   const val OFFLINE_ALERTS = "Showing the last 5 alerts"
   const val ADD_PET = "Add a pet"
+  const val SEEN_PET = "I have seen this pet"
   const val REPORT_MISSING = "Report my pet missing"
   /** Read by accessibility services for the NFC button of the header. */
   const val SCAN_TAG = "Scan a pet’s tag"
@@ -166,6 +175,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
+    /** "I have seen this pet" on an alert card: reports a sighting of that pet. */
+    onSeenPetClick: (alertId: String) -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
     onMissingPetClick: (alertId: String) -> Unit = {},
@@ -194,6 +205,7 @@ fun HomeScreen(
       onProfileClick = onProfileClick,
       onScanTagClick = onScanTagClick,
       onAlertClick = onAlertClick,
+      onSeenPetClick = onSeenPetClick,
       onRetryClick = viewModel::refresh,
       onNotificationsClick = onNotificationsClick,
       onWaitingBannerClick = viewModel::openWaitingSheet,
@@ -212,6 +224,7 @@ fun HomeScreenContent(
     state: HomeUiState,
     onReportMissingClick: () -> Unit = {},
     onAlertClick: (alertId: String) -> Unit = {},
+    onSeenPetClick: (alertId: String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onAddPetClick: () -> Unit = {},
     onPetClick: (petId: String) -> Unit = {},
@@ -252,17 +265,9 @@ fun HomeScreenContent(
 
   Box(
       Modifier.fillMaxSize()
-          .background(SpottedTheme.colors.homeBackground)
+          .background(SpottedTheme.colors.screenBackground)
           .testTag(HomeScreenTestTags.SCREEN)
   ) {
-    // Background texture
-    Image(
-        painterResource(R.drawable.background_textures),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.matchParentSize().alpha(0.4f),
-    )
-
     // The tab bar is the Scaffold's bottom bar, so the list ends above it: no item can be
     // hidden behind the tab bar, whatever the screen size or the number of items
     Scaffold(
@@ -283,6 +288,7 @@ fun HomeScreenContent(
           state = state,
           onReportMissingClick = onReportMissingClick,
           onAlertClick = onAlertClick,
+          onSeenPetClick = onSeenPetClick,
           onRetryClick = onRetryClick,
           onAddPetClick = onAddPetClick,
           onPetClick = { petId ->
@@ -326,6 +332,7 @@ private fun HomeList(
     state: HomeUiState,
     onReportMissingClick: () -> Unit,
     onAlertClick: (alertId: String) -> Unit,
+    onSeenPetClick: (alertId: String) -> Unit,
     onRetryClick: () -> Unit,
     onAddPetClick: () -> Unit,
     onPetClick: (petId: String) -> Unit,
@@ -359,18 +366,18 @@ private fun HomeList(
 
     waitingBanner(state, onWaitingBannerClick)
 
-    lostPetsSection(state, onAlertClick, onRetryClick)
+    lostPetsSection(state, onAlertClick, onSeenPetClick, onRetryClick)
   }
 }
 
 /** Space between the screen's sides and Home's content, as in the Figma. */
-private val LIST_SIDE_PADDING = 20.dp
+internal val LIST_SIDE_PADDING = 20.dp
 
 /**
  * Lets an item of a list padded by [sidePadding] on each side span the whole width anyway, like the
  * light blue header of the Figma, while the other items keep the padding.
  */
-private fun Modifier.fullBleed(sidePadding: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.fullBleed(sidePadding: Dp): Modifier = layout { measurable, constraints ->
   val extra = (sidePadding * 2).roundToPx()
   val width = constraints.maxWidth + extra
   val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
@@ -396,33 +403,111 @@ private fun HomeHeader(
     onScanTagClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  Column(
-      modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-          .background(SpottedTheme.colors.blueTint)
-          .padding(start = LIST_SIDE_PADDING, end = LIST_SIDE_PADDING, top = 12.dp, bottom = 20.dp)
-  ) {
-    Header(
-        state.userName,
-        state.userPhotoUrl,
-        state.pendingSightings,
-        onScanTagClick,
-        onSettingsClick,
-        onNotificationsClick,
-    )
-    state.errorMessage?.let { message ->
-      Spacer(Modifier.height(8.dp))
-      Text(
-          message,
-          style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
-          modifier = Modifier.testTag(HomeScreenTestTags.ERROR_MESSAGE),
+  val headerColor = SpottedTheme.colors.blueTint
+  Column(modifier.fillMaxWidth()) {
+    HeaderBlock(headerColor) {
+      Header(
+          state.userName,
+          state.userPhotoUrl,
+          state.pendingSightings,
+          onScanTagClick,
+          onSettingsClick,
+          onNotificationsClick,
       )
+      state.errorMessage?.let { message ->
+        Spacer(Modifier.height(8.dp))
+        Text(
+            message,
+            style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
+            modifier = Modifier.testTag(HomeScreenTestTags.ERROR_MESSAGE),
+        )
+      }
+      PetsSection(state, onRetryClick, onAddPetClick, onPetClick, onMissingPetClick)
+      Spacer(Modifier.height(16.dp))
+      ReportMissingButton(onReportMissingClick)
     }
-    PetsSection(state, onRetryClick, onAddPetClick, onPetClick, onMissingPetClick)
-    Spacer(Modifier.height(16.dp))
-    ReportMissingButton(onReportMissingClick)
+    // The drips hang in their own space under the block, inside the header item: they scroll
+    // with it and never cover what comes next
+    Canvas(Modifier.fillMaxWidth().height(Drips.SPACE)) { drawDrips(headerColor) }
   }
+}
+
+/** The light blue block with rounded bottom corners that holds the header's [content]. */
+@Composable
+private fun HeaderBlock(color: Color, content: @Composable ColumnScope.() -> Unit) {
+  Column(
+      Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+          .background(color)
+          .padding(start = LIST_SIDE_PADDING, end = LIST_SIDE_PADDING, top = 12.dp, bottom = 20.dp),
+      content = content,
+  )
+}
+
+/** Shape of the two drips under the header, measured on the Figma. */
+private object Drips {
+  /** Height kept under the header for the drips: the long one and its drop end above it. */
+  val SPACE = 60.dp
+
+  /** The short drip, a rounded tail: its centre, as a fraction of the width, and its size. */
+  const val SHORT_X_FRACTION = 0.38f
+  val SHORT_WIDTH = 26.dp
+  val SHORT_LENGTH = 14.dp
+  /** How far from the centre the tail's curves bend, so its tip is round. */
+  val SHORT_TIP_BEND = 6.dp
+
+  /** The long drip, a rounded bar that starts inside the header, then a drop under it. */
+  const val LONG_X_FRACTION = 0.845f
+  val LONG_WIDTH = 16.dp
+  val LONG_OVERLAP = 16.dp
+  val LONG_LENGTH = 56.dp
+  val DROP_OFFSET = 54.dp
+  val DROP_RADIUS = 5.dp
+
+  /** Starts the drips one pixel inside the header, so no seam shows between the two. */
+  const val SEAM_PX = 1f
+}
+
+/**
+ * The two decorative drips under the header, from the Figma, drawn from the top of their own space:
+ * a short one at about 38 % of the width, and a long one near the right edge with a drop under it.
+ */
+private fun DrawScope.drawDrips(color: Color) {
+  // Short drip: a rounded tail
+  val shortX = size.width * Drips.SHORT_X_FRACTION
+  val shortWidth = Drips.SHORT_WIDTH.toPx()
+  val tipY = Drips.SHORT_LENGTH.toPx()
+  val bend = Drips.SHORT_TIP_BEND.toPx()
+  drawPath(
+      Path().apply {
+        moveTo(shortX - shortWidth / 2, -Drips.SEAM_PX)
+        cubicTo(shortX - shortWidth / 4, 0f, shortX - bend, tipY, shortX, tipY)
+        cubicTo(
+            shortX + bend,
+            tipY,
+            shortX + shortWidth / 4,
+            0f,
+            shortX + shortWidth / 2,
+            -Drips.SEAM_PX,
+        )
+        close()
+      },
+      color,
+  )
+  // Long drip and its drop
+  val longX = size.width * Drips.LONG_X_FRACTION
+  val longWidth = Drips.LONG_WIDTH.toPx()
+  drawRoundRect(
+      color,
+      topLeft = Offset(longX - longWidth / 2, -Drips.LONG_OVERLAP.toPx()),
+      size = Size(longWidth, Drips.LONG_LENGTH.toPx()),
+      cornerRadius = CornerRadius(longWidth / 2),
+  )
+  drawCircle(
+      color,
+      radius = Drips.DROP_RADIUS.toPx(),
+      center = Offset(longX, Drips.DROP_OFFSET.toPx()),
+  )
 }
 
 /** "Report my pet missing": the only filled red button of Home, its most important action. */
@@ -461,6 +546,17 @@ private fun ReportMissingButton(onClick: () -> Unit) {
 internal fun firstName(userName: String): String = userName.trim().split(Regex("\\s+")).first()
 
 /**
+ * The first character of [name] as the user sees it, in upper case: a whole emoji or accented
+ * letter, never half of one. Empty for an empty name.
+ */
+internal fun avatarInitial(name: String): String {
+  if (name.isEmpty()) return ""
+  val iterator = BreakIterator.getCharacterInstance()
+  iterator.setText(name)
+  return name.substring(0, iterator.next()).uppercase()
+}
+
+/**
  * "Hey Rayen" (just "Hey" while there is no name), then the scan a tag, settings and notifications
  * buttons.
  */
@@ -475,15 +571,25 @@ private fun Header(
 ) {
   val firstName = firstName(userName)
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-    // Avatar: the profile photo, or the default one while there is none
-    PetPhoto(
-        photoUrl,
-        Modifier.size(44.dp)
-            .clip(CircleShape)
-            .background(SpottedTheme.colors.avatarBackground)
-            .testTag(HomeScreenTestTags.AVATAR),
-        kind = AvatarKind.USER,
-    )
+    // Avatar: the profile photo; else the initial on blue, as in the Figma; else the default one
+    val avatarModifier = Modifier.size(44.dp).clip(CircleShape).testTag(HomeScreenTestTags.AVATAR)
+    if (photoUrl == null && firstName.isNotEmpty()) {
+      Box(
+          contentAlignment = Alignment.Center,
+          modifier = avatarModifier.background(SpottedTheme.colors.blue),
+      ) {
+        Text(
+            avatarInitial(firstName),
+            style = jakarta(18, 22f, FontWeight.Bold, SpottedTheme.colors.onAccent),
+        )
+      }
+    } else {
+      PetPhoto(
+          photoUrl,
+          avatarModifier.background(SpottedTheme.colors.avatarBackground),
+          kind = AvatarKind.USER,
+      )
+    }
     Spacer(Modifier.width(12.dp))
     Text(
         if (firstName.isEmpty()) stringResource(R.string.home_greeting)
@@ -553,17 +659,21 @@ private fun HeaderButton(
       }
     }
     if (badgeCount > 0) {
+      // Fully rounded: the corners are half its height
+      val badgeShape = RoundedCornerShape(BADGE_SIZE / 2)
       Text(
           if (badgeCount > 9) "9+" else "$badgeCount",
           style = jakarta(10, 12f, FontWeight.Bold, SpottedTheme.colors.onAccent),
           textAlign = TextAlign.Center,
           modifier =
+              // An 18 dp pill with a white ring, overlapping the top right of the circle (Figma)
               Modifier.align(Alignment.TopEnd)
-                  .padding(top = 4.dp, end = 4.dp)
-                  .defaultMinSize(minWidth = 16.dp)
-                  .clip(RoundedCornerShape(8.dp))
-                  .background(SpottedTheme.colors.error)
-                  .padding(horizontal = 4.dp, vertical = 2.dp)
+                  .padding(end = 2.dp)
+                  .defaultMinSize(minWidth = BADGE_SIZE, minHeight = BADGE_SIZE)
+                  .clip(badgeShape)
+                  .background(SpottedTheme.colors.lostRed)
+                  .border(2.dp, SpottedTheme.colors.surface, badgeShape)
+                  .padding(horizontal = 5.dp, vertical = 3.dp)
                   .testTag(HomeScreenTestTags.NOTIFICATIONS_BADGE),
       )
     }
@@ -571,10 +681,10 @@ private fun HeaderButton(
 }
 
 /**
- * "Your pets · N", from the Figma frame "05 · Home · Near you": one white card with a horizontal
- * carousel of the user's pets, ending with "Add a pet" so pets can still be added after skipping
- * that onboarding step. A missing pet's card is red and opens its alert; the others open their
- * profile. The card has its own loading, error and empty state.
+ * "Your pets · N", from the Figma frame "05 · Home": a row of round photos, each with its name and
+ * a "Missing" or "Safe" pill, ending with "Add" so pets can still be added after skipping that
+ * onboarding step. A missing pet opens its alert; the others open their profile. The row scrolls
+ * past four pets, edge to edge, and has its own loading, error and empty state.
  */
 @Composable
 private fun PetsSection(
@@ -586,56 +696,50 @@ private fun PetsSection(
 ) {
   val pets = state.pets
   val error = pets.errorMessage
+  val titleStyle = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.textSecondary)
   Column(
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-      modifier =
-          Modifier.padding(top = 18.dp)
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(22.dp))
-              .background(SpottedTheme.colors.surface)
-              .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+      modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
   ) {
     // "Your pets" keeps its own node, so it can still be found by its exact text
     Row {
       Text(
           HomeScreenTexts.PETS_TITLE,
-          style = jakarta(15, 19f, FontWeight.Bold, SpottedTheme.colors.ink),
+          style = titleStyle,
           modifier = Modifier.testTag(HomeScreenTestTags.PETS_TITLE),
       )
-      if (pets.items.isNotEmpty()) {
-        Text(
-            " · ${pets.items.size}",
-            style = jakarta(15, 19f, FontWeight.Bold, SpottedTheme.colors.ink),
-        )
-      }
+      if (pets.items.isNotEmpty()) Text(" · ${pets.items.size}", style = titleStyle)
     }
-    Column(Modifier.padding(end = 14.dp)) {
-      when {
-        pets.isLoading && pets.items.isEmpty() -> SectionLoader(HomeScreenTestTags.PETS_LOADER)
-        error != null && pets.items.isEmpty() -> PetsError(error, onRetryClick)
-        pets.isEmpty ->
-            SectionMessage(
-                HomeScreenTexts.NO_PETS,
-                SpottedTheme.colors.textSecondary,
-                HomeScreenTestTags.PETS_EMPTY,
-            )
-      }
+    when {
+      pets.isLoading && pets.items.isEmpty() -> SectionLoader(HomeScreenTestTags.PETS_LOADER)
+      error != null && pets.items.isEmpty() -> PetsError(error, onRetryClick)
+      pets.isEmpty ->
+          SectionMessage(
+              HomeScreenTexts.NO_PETS,
+              SpottedTheme.colors.textSecondary,
+              HomeScreenTestTags.PETS_EMPTY,
+          )
     }
     if (!(pets.isLoading && pets.items.isEmpty())) {
       LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          contentPadding = PaddingValues(end = 14.dp),
-          modifier = Modifier.fillMaxWidth().testTag(HomeScreenTestTags.PETS_CAROUSEL),
+          horizontalArrangement = Arrangement.spacedBy(18.dp),
+          // Edge to edge, so a scrolled row isn't cut 20 dp before the screen edge; the top padding
+          // leaves room for the photos' shadow
+          contentPadding = PaddingValues(horizontal = LIST_SIDE_PADDING, vertical = 4.dp),
+          modifier =
+              Modifier.fullBleed(LIST_SIDE_PADDING)
+                  .fillMaxWidth()
+                  .testTag(HomeScreenTestTags.PETS_CAROUSEL),
       ) {
         items(pets.items, key = { "pet_${it.id}" }) { pet ->
           val alert = state.alertByPetId[pet.id]
-          PetCard(pet.id, pet.name, pet.photoUrl, pet.species, alert, state.nowMillis) {
+          PetBubble(pet.id, pet.name, pet.photoUrl, pet.species, alert, state.nowMillis) {
             if (alert != null) onMissingPetClick(alert.id) else onPetClick(pet.id)
           }
         }
-        // A missing pet whose profile is not loaded still gets its card, drawn from its alert
+        // A missing pet whose profile is not loaded still gets its bubble, drawn from its alert
         items(state.lostPetsNotListed, key = { "lost_${it.id}" }) { alert ->
-          PetCard(
+          PetBubble(
               alert.petId,
               alert.petName,
               alert.petPhotoUrl,
@@ -646,13 +750,11 @@ private fun PetsSection(
             onMissingPetClick(alert.id)
           }
         }
-        item(key = "addPet") { AddPetCard(onAddPetClick) }
+        item(key = "addPet") { AddPetBubble(onAddPetClick) }
       }
     }
     // A refresh that failed keeps the pets and shows the error under them
-    if (error != null && pets.items.isNotEmpty()) {
-      Column(Modifier.padding(end = 14.dp)) { PetsError(error, onRetryClick) }
-    }
+    if (error != null && pets.items.isNotEmpty()) PetsError(error, onRetryClick)
   }
 }
 
@@ -674,18 +776,18 @@ internal fun SectionError(
     TextButton(onClick = onRetryClick, modifier = Modifier.testTag(retryTag)) {
       Text(
           HomeScreenTexts.RETRY,
-          style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.tabSelected),
+          style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.blueText),
       )
     }
   }
 }
 
 /**
- * One pet of the carousel: photo, name, status and a chip. A pet with an open [alert] is red, says
- * since when it is lost and has a "Missing" chip; the others are "Profile ready" and "Safe".
+ * One pet of the row: its round photo, its name and a pill. A pet with an open [alert] has a red
+ * "Missing" pill, and TalkBack says since when it is lost; the others are "Safe".
  */
 @Composable
-private fun PetCard(
+private fun PetBubble(
     petId: String,
     name: String,
     photoUrl: String?,
@@ -694,61 +796,67 @@ private fun PetCard(
     nowMillis: Long,
     onClick: () -> Unit,
 ) {
-  val missing = alert != null
   val colors = SpottedTheme.colors
-  val shape = RoundedCornerShape(16.dp)
-  Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+  Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
       modifier =
-          Modifier.clip(shape)
-              .background(if (missing) colors.missingCardBackground else colors.petCardBackground)
-              .border(
-                  if (missing) 2.dp else 1.dp,
-                  if (missing) colors.lostRed else colors.petCardBorder,
-                  shape,
-              )
+          Modifier.width(PET_BUBBLE_SIZE)
               .clickable(
-                  onClickLabel = if (missing) "See ${name}'s alert" else "See ${name}'s profile",
+                  onClickLabel =
+                      if (alert != null) "See ${name}'s alert" else "See ${name}'s profile",
                   onClick = onClick,
               )
-              .padding(start = 10.dp, top = 10.dp, end = 12.dp, bottom = 10.dp)
+              .semantics {
+                if (alert != null) stateDescription = missingDetail(alert.lostAtMillis, nowMillis)
+              }
               .testTag(HomeScreenTestTags.petCard(petId)),
   ) {
-    PetPhoto(
-        photoUrl,
-        Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(colors.avatarBackground),
-        kind = species.avatarKind(),
+    // A white ring around the photo, with a soft shadow
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.size(PET_BUBBLE_SIZE)
+                .shadow(4.dp, CircleShape, ambientColor = BUBBLE_SHADOW, spotColor = BUBBLE_SHADOW)
+                .background(colors.surface, CircleShape),
+    ) {
+      PetPhoto(
+          photoUrl,
+          Modifier.size(PET_BUBBLE_SIZE - PET_BUBBLE_RING * 2)
+              .clip(CircleShape)
+              .background(colors.avatarBackground),
+          kind = species.avatarKind(),
+      )
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        name,
+        style = jakarta(13, 17f, FontWeight.SemiBold, colors.ink),
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth(),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      Text(
-          name,
-          style = jakarta(14, 18f, FontWeight.Bold, colors.ink),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.widthIn(max = 140.dp),
+    Spacer(Modifier.height(3.dp))
+    if (alert != null) {
+      StatusPill(
+          stringResource(R.string.home_pet_missing),
+          colors.missingChipBackground,
+          colors.missingChipText,
+          Modifier.testTag(HomeScreenTestTags.missingBadge(petId)),
       )
-      Text(
-          if (alert != null) missingDetail(alert.lostAtMillis, nowMillis) else "Profile ready",
-          style = jakarta(11, 14f, FontWeight.Medium, colors.textSecondary),
+    } else {
+      StatusPill(
+          stringResource(R.string.home_pet_safe),
+          colors.safeChipBackground,
+          colors.safeChipText,
       )
-      if (missing) {
-        PetChip(
-            "Missing",
-            colors.missingChipBackground,
-            colors.missingChipText,
-            Modifier.testTag(HomeScreenTestTags.missingBadge(petId)),
-        )
-      } else {
-        PetChip("Safe", colors.safeChipBackground, colors.safeChipText)
-      }
     }
   }
 }
 
-/** "Missing" or "Safe" under a pet's name. */
+/** "Missing", "Safe" or "Lost 2 h ago": a small rounded pill. */
 @Composable
-private fun PetChip(
+internal fun StatusPill(
     label: String,
     background: Color,
     textColor: Color,
@@ -757,40 +865,23 @@ private fun PetChip(
   Text(
       label,
       style = jakarta(11, 14f, FontWeight.SemiBold, textColor),
+      maxLines = 1,
       modifier =
           modifier
-              .clip(RoundedCornerShape(8.dp))
+              .clip(RoundedCornerShape(99.dp))
               .background(background)
-              .padding(horizontal = 7.dp, vertical = 2.dp),
+              .padding(horizontal = 10.dp, vertical = 3.dp),
   )
 }
 
-/** "+ Add" at the end of the carousel, in a dashed box as tall as a pet card. */
+/** "+" in a dashed blue circle, then "Add": the last bubble of the row. */
 @Composable
-private fun AddPetCard(onClick: () -> Unit) {
-  val borderColor = SpottedTheme.colors.addPetBorder
+private fun AddPetBubble(onClick: () -> Unit) {
   val blue = SpottedTheme.colors.blue
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
       modifier =
-          Modifier.height(72.dp)
-              .clip(RoundedCornerShape(16.dp))
-              .drawBehind {
-                val stroke = 1.dp.toPx()
-                drawRoundRect(
-                    color = borderColor,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(16.dp.toPx() - stroke / 2),
-                    style =
-                        Stroke(
-                            width = stroke,
-                            pathEffect =
-                                PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-                        ),
-                )
-              }
+          Modifier.width(PET_BUBBLE_SIZE)
               .testTag(HomeScreenTestTags.ADD_PET_BUTTON)
               .clickable(onClick = onClick)
               // Read as one "Add a pet" button, not as "+" and "Add"
@@ -801,13 +892,51 @@ private fun AddPetCard(onClick: () -> Unit) {
                   onClick()
                   true
                 }
-              }
-              .padding(horizontal = 16.dp),
+              },
   ) {
-    Text("+", style = jakarta(20, 25f, FontWeight.ExtraBold, blue))
-    Text("Add", style = jakarta(11, 14f, FontWeight.SemiBold, blue))
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.size(PET_BUBBLE_SIZE).drawBehind {
+              val stroke = 2.dp.toPx()
+              drawCircle(
+                  color = blue,
+                  radius = (size.minDimension - stroke) / 2,
+                  style =
+                      Stroke(
+                          width = stroke,
+                          pathEffect =
+                              PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                      ),
+              )
+            },
+    ) {
+      Image(
+          painterResource(R.drawable.ic_plus),
+          contentDescription = null,
+          colorFilter = ColorFilter.tint(blue),
+          modifier = Modifier.size(26.dp),
+      )
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        stringResource(R.string.home_pet_add),
+        style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.ink),
+    )
   }
 }
+
+/** Size of a pet's round photo, with its white ring, in "Your pets". */
+private val PET_BUBBLE_SIZE = 72.dp
+
+/** Width of the white ring around a pet's photo, inside [PET_BUBBLE_SIZE]. */
+private val PET_BUBBLE_RING = 3.dp
+
+/** Height of the notification badge, and its minimum width. */
+private val BADGE_SIZE = 18.dp
+
+/** Shadow of the pets' photos: the Figma's rgba(20, 22, 26, 0.12). */
+private val BUBBLE_SHADOW = Color(0x1F14161A)
 
 @Composable
 internal fun SectionLoader(tag: String) {

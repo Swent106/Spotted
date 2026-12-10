@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
 import com.android.spotted.model.Location
@@ -84,6 +85,7 @@ class FoundFormViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.isClosed)
+        assertTrue(state.sent)
         val closed = alerts.getAlertById(ALERT_ID).getOrThrow()
         assertEquals(FoundHow.APP_SIGHTING, closed?.found?.how)
         assertEquals(FoundCondition.FINE, closed?.found?.condition)
@@ -116,6 +118,7 @@ class FoundFormViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isClosed)
+        assertTrue(viewModel.uiState.value.sent)
         val closed = alerts.getAlertById(ALERT_ID).getOrThrow()
         assertEquals(FoundDetails(), closed?.found)
       }
@@ -177,6 +180,8 @@ class FoundFormViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isClosed)
+        // Closed before the form opened: not sent from here, so no celebration
+        assertFalse(viewModel.uiState.value.sent)
         assertFalse(viewModel.uiState.value.canSubmit)
         assertFalse(viewModel.uiState.value.canSkip)
         viewModel.submit()

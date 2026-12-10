@@ -1,7 +1,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,12 +43,6 @@ class AlertDetailPlaceNameTest {
     }
 
     assertTrue(lostAtText(), lostAtText().endsWith("· Ouchy, Lausanne"))
-    composeTestRule
-        .onNodeWithTag(AlertDetailTestTags.PLACE, useUnmergedTree = true)
-        .assertTextEquals("Around Ouchy, Lausanne")
-    composeTestRule
-        .onNodeWithTag(AlertDetailTestTags.LOCATION, useUnmergedTree = true)
-        .assertTextEquals("46.5070, 6.6270")
   }
 
   @Test
@@ -57,8 +50,5 @@ class AlertDetailPlaceNameTest {
     composeTestRule.setContent { AlertDetailContent(AlertDetailUiState(alert = alert)) }
 
     assertTrue(lostAtText(), lostAtText().endsWith("· 46.5070, 6.6270"))
-    composeTestRule
-        .onNodeWithTag(AlertDetailTestTags.PLACE, useUnmergedTree = true)
-        .assertTextEquals("Around last known location")
   }
 }

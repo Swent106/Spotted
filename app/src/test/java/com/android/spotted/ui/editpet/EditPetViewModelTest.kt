@@ -19,6 +19,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
@@ -122,6 +123,41 @@ class EditPetViewModelTest {
         assertEquals(R.string.edit_pet_load_error, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isLoading)
         assertFalse(viewModel.uiState.value.canSave)
+      }
+
+  // #621: the repository sends only the fields that changed since the pet was loaded, so another
+  // phone's changes to other fields are kept
+  @Test
+  fun save_passesThePetAsLoadedAsTheOriginal() =
+      runTest(testDispatcher) {
+        val loaded = pet().copy(name = "Milo", breed = "Tabby")
+        val viewModel = loadedViewModel(loaded)
+
+        viewModel.onNameChanged("Rex")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(loaded, petRepository.lastOriginal)
+        assertEquals("Rex", petRepository.getPet(loaded.id).getOrThrow().name)
+        assertEquals("Tabby", petRepository.getPet(loaded.id).getOrThrow().breed)
+      }
+
+  @Test
+  fun save_afterAFailedSave_stillSendsThePetAsLoaded() =
+      runTest(testDispatcher) {
+        val loaded = pet().copy(name = "Milo")
+        val viewModel = loadedViewModel(loaded)
+        petRepository.updateFailure = IllegalStateException("refused")
+        viewModel.onNameChanged("Rex")
+        viewModel.save()
+        advanceUntilIdle()
+
+        petRepository.updateFailure = null
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(2, petRepository.updateCalls)
+        assertEquals(loaded, petRepository.lastOriginal)
       }
 
   // Pet limits (#533): the same as the Firestore rules, so a saved pet can always be published
@@ -940,9 +976,70 @@ class EditPetViewModelTest {
         assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
       }
 
-  private suspend fun TestScope.loadedViewModel(pet: Pet): EditPetViewModel {
+  @Test
+  fun offline_deleteIsDisabledWithReasonAndDeletesNothing_butSaveStillWorks() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val viewModel = loadedViewModel(pet, FakeNetworkMonitor(online = false))
+
+        assertFalse(viewModel.uiState.value.canDelete)
+        assertEquals(R.string.edit_pet_delete_offline, viewModel.uiState.value.deleteOfflineReason)
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(0, petRepository.deleteCalls)
+        assertFalse(viewModel.uiState.value.deleted)
+        assertFalse(viewModel.uiState.value.saving)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
+
+        // Saving is a plain write, sent once the network is back: it stays possible
+        viewModel.onNameChanged("Max")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals("Max", localPetRepository.getPet(pet.id).getOrThrow().name)
+      }
+
+  @Test
+  fun backOnline_deleteWorks_withoutANewViewModel() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val network = FakeNetworkMonitor(online = false)
+        val viewModel = loadedViewModel(pet, network)
+
+        network.online = true
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canDelete)
+        assertNull(viewModel.uiState.value.deleteOfflineReason)
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.deleted)
+        assertTrue(localPetRepository.getPet(pet.id).isFailure)
+      }
+
+  @Test
+  fun deleteOfflineReason_onlyWhenThereIsAPetToDelete() {
+    val loaded = EditPetUiState(isLoading = false, isOffline = true)
+
+    assertEquals(R.string.edit_pet_delete_offline, loaded.deleteOfflineReason)
+    assertNull(loaded.copy(isOffline = false).deleteOfflineReason)
+    assertNull(loaded.copy(isLoading = true).deleteOfflineReason)
+    assertNull(loaded.copy(loadFailed = true).deleteOfflineReason)
+    assertNull(loaded.copy(deleted = true).deleteOfflineReason)
+    assertTrue(loaded.copy(isOffline = false).canDelete)
+    assertFalse(loaded.copy(isOffline = false, saving = true).canDelete)
+  }
+
+  private suspend fun TestScope.loadedViewModel(
+      pet: Pet,
+      network: FakeNetworkMonitor? = null,
+  ): EditPetViewModel {
     localPetRepository.addPet(pet).getOrThrow()
-    val viewModel = EditPetViewModel(pet.id, petRepository, alerts, photos) { nowMillis }
+    val viewModel = EditPetViewModel(pet.id, petRepository, alerts, photos, network) { nowMillis }
     advanceUntilIdle()
     return viewModel
   }
@@ -1032,11 +1129,14 @@ class EditPetViewModelTest {
     var deleteFailure: Throwable? = null
     var updateCalls = 0
     var deleteCalls = 0
+    /** The `original` of the last update: the pet the save started from. */
+    var lastOriginal: Pet? = null
 
-    override suspend fun updatePet(pet: Pet): Result<Unit> {
+    override suspend fun updatePet(original: Pet, updated: Pet): Result<Unit> {
       steps += "update pet"
       updateCalls++
-      return updateFailure?.let { Result.failure(it) } ?: delegate.updatePet(pet)
+      lastOriginal = original
+      return updateFailure?.let { Result.failure(it) } ?: delegate.updatePet(original, updated)
     }
 
     override suspend fun deletePet(id: String): Result<Unit> {

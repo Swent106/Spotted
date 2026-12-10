@@ -148,7 +148,7 @@ internal fun WaitingSightingsSheet(
       if (errorMessage != null) {
         Text(
             errorMessage,
-            style = jakarta(13, 16f, 600, SpottedTheme.colors.lostRed),
+            style = jakarta(13, 16f, 600, SpottedTheme.colors.error),
             modifier = Modifier.testTag(HomeScreenTestTags.WAITING_ERROR),
         )
       }
@@ -220,7 +220,7 @@ private fun WaitingRow(
     }
     Text(
         stringResource(R.string.home_waiting_delete),
-        style = jakarta(13, 16f, 700, SpottedTheme.colors.lostRed),
+        style = jakarta(13, 16f, 700, SpottedTheme.colors.error),
         modifier =
             Modifier.clip(RoundedCornerShape(100.dp))
                 .background(SpottedTheme.colors.errorTint)
@@ -327,7 +327,7 @@ internal fun SentSnackbar(message: String) {
 private fun CheckCircle() {
   // Read before drawing: the Canvas lambda is not composable
   val circle = SpottedTheme.colors.success
-  val tick = SpottedTheme.colors.onAccent
+  val tick = SpottedTheme.colors.surface
   Canvas(Modifier.size(20.dp)) {
     val unit = size.width / 20f
     drawCircle(circle, radius = 9f * unit)
