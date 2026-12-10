@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.settings.SettingsRepositoryDataStore
 import com.android.spotted.data.settings.settingsDataStore
+import com.android.spotted.data.sighting.PendingSightingRepositoryProvider
+import com.android.spotted.data.sync.SyncStatusRepositoryFirestore
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
@@ -15,13 +17,19 @@ import com.android.spotted.model.auth.User
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
+import com.android.spotted.model.sync.FakeSyncStatusRepository
+import com.android.spotted.model.sync.SyncStatusRepository
 import com.android.spotted.model.user.UserRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,11 +39,13 @@ import kotlinx.coroutines.launch
  *
  * @property settingsRepository gives the theme picked in Settings, and every later change to it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val networkMonitor: NetworkMonitor,
     private val settingsRepository: SettingsRepository,
+    private val syncStatus: SyncStatusRepository = FakeSyncStatusRepository(),
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MainUiState())
@@ -43,6 +53,9 @@ class MainViewModel(
 
   /** Collects [NetworkMonitor.onlineChanges] while the app is in the foreground; null otherwise. */
   private var networkJob: Job? = null
+
+  /** Hides a refusal after a few seconds. */
+  private var rejectionJob: Job? = null
 
   init {
     // combine waits for both first values: the destination stays LOADING until the theme is read
@@ -59,6 +72,22 @@ class MainViewModel(
           .collect { (destination, themeMode) ->
             _uiState.update { it.copy(destination = destination, themeMode = themeMode) }
           }
+    }
+    viewModelScope.launch {
+      authRepository.currentUser
+          .flatMapLatest { user -> user?.let { syncStatus.pendingChanges(it.uid) } ?: flowOf(0) }
+          .catch { emit(0) }
+          .collect { count -> _uiState.update { it.copy(pendingChanges = count) } }
+    }
+    viewModelScope.launch {
+      syncStatus.rejections.collect { rejection ->
+        _uiState.update { it.copy(rejection = rejection) }
+        rejectionJob?.cancel()
+        rejectionJob = launch {
+          delay(REFUSAL_MILLIS)
+          _uiState.update { it.copy(rejection = null) }
+        }
+      }
     }
   }
 
@@ -93,6 +122,9 @@ class MainViewModel(
   }
 
   companion object {
+    /** How long a refusal stays in the banner. */
+    const val REFUSAL_MILLIS = 6_000L
+
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
           @Suppress("UNCHECKED_CAST")
@@ -104,6 +136,10 @@ class MainViewModel(
                 networkMonitor = NetworkMonitorAndroid(application),
                 // The app's single DataStore, shared with SettingsViewModel
                 settingsRepository = SettingsRepositoryDataStore(application.settingsDataStore),
+                syncStatus =
+                    SyncStatusRepositoryFirestore(
+                        PendingSightingRepositoryProvider.get(application)
+                    ),
             )
                 as T
           }

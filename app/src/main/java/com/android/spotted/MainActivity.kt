@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import com.android.spotted.resources.C
 import com.android.spotted.ui.MainViewModel
 import com.android.spotted.ui.NearbyAlertsViewModel
 import com.android.spotted.ui.StartDestination
+import com.android.spotted.ui.SyncBanner
 import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
@@ -263,7 +266,8 @@ fun SpottedApp(
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
   // Added here once, so every screen gets it without adding it itself
-  WithAppOfflineBanner(state.isOnline, navController, modifier) { contentModifier ->
+  WithAppOfflineBanner(state.isOnline, navController, modifier, syncBannerText(state.syncBanner)) {
+      contentModifier ->
     AppNavHost(navController, contentModifier)
   }
 }
@@ -314,16 +318,23 @@ fun WithAppOfflineBanner(
     isOnline: Boolean,
     navController: NavController,
     modifier: Modifier = Modifier,
+    syncText: String? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
-  val showsBanner = showsAppOfflineBanner(isOnline, route)
+  // The sync status (#623) also shows online: what is being sent, or a refused change
+  val showsBanner =
+      showsAppOfflineBanner(isOnline, route) ||
+          (syncText != null && showsAppOfflineBanner(isOnline = false, route))
   // The screens' background behind the banner, so the strip above the screen looks like part of it
   // in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
     Column(Modifier.fillMaxSize()) {
       if (showsBanner) {
-        OfflineBanner(Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp))
+        val bannerModifier =
+            Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp)
+        if (syncText != null) OfflineBanner(bannerModifier, syncText)
+        else OfflineBanner(bannerModifier)
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =
@@ -332,6 +343,31 @@ fun WithAppOfflineBanner(
     }
   }
 }
+
+/** The app-wide banner's words for [banner], or null to keep the plain "You're offline". */
+@Composable
+private fun syncBannerText(banner: SyncBanner?): String? =
+    when (banner) {
+      null -> null
+      is SyncBanner.Waiting ->
+          pluralStringResource(R.plurals.sync_banner_waiting, banner.count, banner.count)
+      is SyncBanner.Sending ->
+          pluralStringResource(R.plurals.sync_banner_sending, banner.count, banner.count)
+      is SyncBanner.Refused ->
+          stringResource(
+              R.string.sync_banner_refused,
+              stringResource(
+                  when (banner.documentPath.substringBefore('/')) {
+                    "pets" -> R.string.sync_what_pet
+                    "alerts",
+                    "openPetAlerts" -> R.string.sync_what_alert
+                    "users" -> R.string.sync_what_profile
+                    "photos" -> R.string.sync_what_photo
+                    else -> R.string.sync_what_other
+                  }
+              ),
+          )
+    }
 
 /**
  * Opens the screen for [destination] whenever it changes, clearing the back stack. The last
