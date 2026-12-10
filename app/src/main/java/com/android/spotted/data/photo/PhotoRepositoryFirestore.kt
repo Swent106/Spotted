@@ -12,6 +12,7 @@ import android.util.Base64
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FirebaseFirestore
@@ -76,7 +77,7 @@ class PhotoRepositoryFirestore(
             !snapshot.exists() -> Result.success(Unit)
             snapshot.getString("ownerId") != ownerId ->
                 Result.failure(SecurityException("Photo $photoId belongs to another owner"))
-            else -> startWrite(rejections, photo) { it.delete() }
+            else -> startWrite(rejections, photo, WriteKind.PHOTO) { it.delete() }
           }
         }
       } catch (exception: CancellationException) {
@@ -98,7 +99,11 @@ class PhotoRepositoryFirestore(
                   "contentType" to CONTENT_TYPE,
                   "data" to Base64.encodeToString(jpeg, Base64.NO_WRAP),
               )
-          startWrite(rejections, firestore.collection(PHOTOS_COLLECTION).document(photoId)) {
+          startWrite(
+                  rejections,
+                  firestore.collection(PHOTOS_COLLECTION).document(photoId),
+                  WriteKind.PHOTO,
+              ) {
                 it.set(document)
               }
               .map { photoUrl(photoId) }

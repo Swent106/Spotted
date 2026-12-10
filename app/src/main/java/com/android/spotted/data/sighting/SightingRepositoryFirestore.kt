@@ -16,6 +16,7 @@ import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FieldPath
@@ -55,6 +56,7 @@ class SightingRepositoryFirestore(
         writeAndWaitBriefly(
             rejections,
             sightings.document(sighting.id),
+            WriteKind.SIGHTING,
             serverAnswerTimeoutMillis,
         ) {
           it.set(SightingDocument.from(sighting))
@@ -105,7 +107,7 @@ class SightingRepositoryFirestore(
     }
     // Only the status is sent: the rules let the alert owner change nothing else. Returns once the
     // phone has it (see [startWrite]); a refusal goes to [rejections]
-    return startWrite(rejections, sightings.document(sightingId)) {
+    return startWrite(rejections, sightings.document(sightingId), WriteKind.SIGHTING) {
       it.update(STATUS_FIELD, status.name)
     }
   }

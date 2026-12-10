@@ -5,6 +5,7 @@ import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.moderation.ReportRepository
 import com.android.spotted.model.moderation.UserReport
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -28,7 +29,9 @@ class ReportRepositoryFirestore(
     if (report.reporterId == report.reportedUserId) {
       return Result.failure(IllegalArgumentException("A user can't report themselves"))
     }
-    return startWrite(rejections, reports.document(idOf(report))) { it.set(toDocument(report)) }
+    return startWrite(rejections, reports.document(idOf(report)), WriteKind.REPORT) {
+      it.set(toDocument(report))
+    }
   }
 
   private fun idOf(report: UserReport) = "${report.reporterId}_${report.targetId}"

@@ -2,15 +2,22 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildAt
@@ -23,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
@@ -35,8 +43,11 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
+import com.android.spotted.model.sighting.LikelyArea
+import com.android.spotted.model.sighting.Sighting
+import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.ui.components.FullScreenPhotoTestTags
-import com.android.spotted.ui.components.PetDetailsChipsTestTags
+import com.android.spotted.ui.vote.VoteUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,24 +69,24 @@ class AlertDetailScreenTest {
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertIsDisplayed()
 
     val image = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.IMAGE)
-    val atRest = image.fetchSemanticsNode().boundsInRoot
+    val atRest = image.unclippedBounds()
 
-    // Pinch out: the photo grows past the screen
+    // Pinch out: the photo grows past the screen. Fingers stay on it, whatever the screen size
     image.performTouchInput {
       pinch(
-          center - Offset(10f, 0f),
-          center - Offset(200f, 0f),
-          center + Offset(10f, 0f),
-          center + Offset(200f, 0f),
+          center - Offset(width * 0.05f, 0f),
+          center - Offset(width * 0.4f, 0f),
+          center + Offset(width * 0.05f, 0f),
+          center + Offset(width * 0.4f, 0f),
       )
     }
-    val zoomed = image.fetchSemanticsNode().boundsInRoot
+    val zoomed = image.unclippedBounds()
     assertTrue("$zoomed should be wider than $atRest", zoomed.width > atRest.width)
     assertTrue("$zoomed should start left of $atRest", zoomed.left < atRest.left)
 
     // Double tap: back to the whole photo, centred
     image.performTouchInput { doubleClick() }
-    assertEquals(atRest, image.fetchSemanticsNode().boundsInRoot)
+    assertEquals(atRest, image.unclippedBounds())
 
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.CLOSE).performClick()
     composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.SCREEN).assertDoesNotExist()
@@ -134,8 +145,7 @@ class AlertDetailScreenTest {
     composeTestRule.onNodeWithTag(AlertDetailTestTags.NAME).assertTextEquals("Luna")
     composeTestRule.onNodeWithTag(AlertDetailTestTags.SPECIES).assertTextEquals("Cat")
     composeTestRule.onNodeWithTag(AlertDetailTestTags.LOST_AT).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.LOCATION).assertTextEquals("46.5197, 6.6323")
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).assertIsDisplayed()
     composeTestRule
         .onNodeWithTag("${AlertDetailTestTags.ALLERGY_PREFIX}0")
         .performScrollTo()
@@ -181,56 +191,61 @@ class AlertDetailScreenTest {
     composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
   }
 
-  private fun photo(page: Int) =
-      composeTestRule.onNodeWithTag("${AlertDetailTestTags.PHOTO_PREFIX}$page")
+  // The thumbnail has the first photo's description too: only look in the full screen
+  private fun fullScreenPhoto(description: String) =
+      composeTestRule.onNode(
+          hasTestTag(FullScreenPhotoTestTags.IMAGE) and hasContentDescription(description)
+      )
 
   @Test
-  fun photoSlider_swipeLeftThenRight_showsSecondPhotoThenFirst() {
-    showAlertWithPhotos("fake://1", "fake://2", "fake://3")
-    val slider = composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO)
-
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertIsDisplayed()
-    photo(0).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna, 1 of 3")
-
-    slider.performTouchInput { swipeLeft() }
-    photo(1).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna, 2 of 3")
-    photo(0).assertIsNotDisplayed()
-
-    slider.performTouchInput { swipeRight() }
-    photo(0).assertIsDisplayed()
-  }
-
-  @Test
-  fun photoSlider_tappingTheSecondPhoto_opensItFullScreen() {
+  fun severalPhotos_thumbnailShowsTheCount_andOpensThemFullScreenToSwipe() {
     showAlertWithPhotos("fake://1", "fake://2", "fake://3")
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).performTouchInput { swipeLeft() }
-    photo(1).performClick()
-
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertTextEquals("3")
     composeTestRule
-        .onNodeWithTag(FullScreenPhotoTestTags.IMAGE)
-        .assertContentDescriptionEquals("Photo of Luna, 2 of 3")
+        .onNodeWithTag(AlertDetailTestTags.PHOTO)
+        .assertContentDescriptionEquals("Photo of Luna, 1 of 3")
+        .performClick()
+
+    val pager = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.PAGER)
+    val position = composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.POSITION)
+    fullScreenPhoto("Photo of Luna, 1 of 3").assertIsDisplayed()
+    position.assertTextEquals("1 / 3")
+
+    pager.performTouchInput { swipeLeft() }
+    fullScreenPhoto("Photo of Luna, 2 of 3").assertIsDisplayed()
+    position.assertTextEquals("2 / 3")
+
+    pager.performTouchInput { swipeRight() }
+    fullScreenPhoto("Photo of Luna, 1 of 3").assertIsDisplayed()
+    position.assertTextEquals("1 / 3")
   }
 
   @Test
-  fun photoSlider_singlePhoto_hidesDots() {
+  fun singlePhoto_hasNoCount_andOpensWithoutAPosition() {
     showAlertWithPhotos("fake://1")
 
-    photo(0).assertIsDisplayed().assertContentDescriptionEquals("Photo of Luna")
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.PHOTO)
+        .assertContentDescriptionEquals("Photo of Luna")
+        .performClick()
+
+    fullScreenPhoto("Photo of Luna").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(FullScreenPhotoTestTags.POSITION).assertDoesNotExist()
   }
 
   @Test
-  fun photoSlider_noPhoto_showsPlaceholderOnly() {
+  fun noPhoto_showsPlaceholderOnly() {
     showAlertWithPhotos()
 
     composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_PLACEHOLDER).assertIsDisplayed()
     composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_DOTS).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_COUNT).assertDoesNotExist()
   }
 
   @Test
-  fun tappingTheLastSeenMap_opensTheLastKnownLocation() {
+  fun tappingOpenInMaps_opensTheLastKnownLocation() {
     var opened: Location? = null
     val alert =
         Alert(
@@ -250,7 +265,6 @@ class AlertDetailScreenTest {
       )
     }
 
-    composeTestRule.onNodeWithTag(AlertDetailTestTags.MAP).performScrollTo()
     // Named for TalkBack, and the target of the tap
     composeTestRule
         .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
@@ -412,22 +426,32 @@ class AlertDetailScreenTest {
     val state = mutableStateOf(AlertDetailUiState(alert = lostDog, ageYears = 1))
     composeTestRule.setContent { AlertDetailContent(state = state.value) }
 
-    detail(PetDetailsChipsTestTags::age).assertTextEquals("1 year")
-    detail(PetDetailsChipsTestTags::sex).assertTextEquals("Male")
-    detail(PetDetailsChipsTestTags::size).assertTextEquals("Large")
+    // Figma 07: one line under the name
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.SPECIES)
+        .assertIsDisplayed()
+        .assertTextEquals("Dog · 1 year · Male · Large")
 
-    // An alert published before these details were copied: nothing to show
+    composeTestRule.runOnIdle { state.value = AlertDetailUiState(alert = lostDog, ageYears = 0) }
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.SPECIES)
+        .assertTextEquals("Dog · Under 1 year · Male · Large")
+
+    // Only the known details are kept, without an empty "·"
+    composeTestRule.runOnIdle {
+      state.value = AlertDetailUiState(alert = lostDog.copy(petSex = Sex.UNKNOWN), ageYears = 3)
+    }
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.SPECIES)
+        .assertTextEquals("Dog · 3 years · Large")
+
+    // An alert published before these details were copied: only the species
     composeTestRule.runOnIdle {
       state.value =
           AlertDetailUiState(alert = lostDog.copy(petSex = Sex.UNKNOWN, petSize = PetSize.UNKNOWN))
     }
-    detail(PetDetailsChipsTestTags::age).assertDoesNotExist()
-    detail(PetDetailsChipsTestTags::sex).assertDoesNotExist()
-    detail(PetDetailsChipsTestTags::size).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.SPECIES).assertTextEquals("Dog")
   }
-
-  private fun detail(tag: (String) -> String) =
-      composeTestRule.onNodeWithTag(tag(AlertDetailTestTags.DETAILS_PREFIX))
 
   @Test
   fun lossSummary_bothKnown_showsTwoChips() {
@@ -472,5 +496,172 @@ class AlertDetailScreenTest {
             lossEnvironment = environment,
         )
     composeTestRule.setContent { AlertDetailContent(state = AlertDetailUiState(alert = alert)) }
+  }
+
+  // Figma 07: map first (#591)
+
+  private fun milo(likelyArea: LikelyArea? = AREA, places: Map<String, String> = PLACES) =
+      AlertDetailUiState(
+          alert =
+              Alert(
+                  id = "alert-milo",
+                  petId = "pet-milo",
+                  ownerId = "owner-1",
+                  lastKnownLocation = Location(46.1850, 6.1600),
+                  lostAtMillis = NOW - 2 * 60 * MINUTE,
+                  petName = "Milo",
+                  petSpecies = Species.CAT,
+                  petPhotoUrls = listOf("https://example.com/milo.jpg"),
+              ),
+          sightings = listOf(NEWEST, OLDEST),
+          sightingPlaces = places,
+          likelyArea = likelyArea,
+      )
+
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+
+  /**
+   * Where the node is drawn, zoom included, without being cut at the screen's edge: the pager clips
+   * its pages, so `boundsInRoot` of a zoomed photo is never wider than the screen.
+   */
+  private fun SemanticsNodeInteraction.unclippedBounds(): Rect {
+    val coordinates = fetchSemanticsNode().layoutInfo.coordinates
+    return coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
+  }
+
+  @Test
+  fun mapFirst_showsTheMapThePhotoASightingWithItsPlace_andReportASighting() {
+    var reported = false
+    composeTestRule.setContent {
+      AlertDetailContent(state = milo(), onReportSighting = { reported = true })
+    }
+
+    node(AlertDetailTestTags.MAP).assertIsDisplayed()
+    node(AlertDetailTestTags.PHOTO).assertIsDisplayed()
+    node(AlertDetailTestTags.sightingPlace(NEWEST.id))
+        .performScrollTo()
+        .assertTextEquals("20 min ago · Veyrier, Geneva")
+    composeTestRule.onNodeWithText("Report a sighting").assertIsDisplayed().performClick()
+    assertTrue(reported)
+  }
+
+  @Test
+  fun sightings_areNumberedFromTheOldest_andShowTheirCoordinatesUntilTheirPlaceIsNamed() {
+    val state = mutableStateOf(milo(places = emptyMap()))
+    composeTestRule.setContent { AlertDetailContent(state = state.value) }
+
+    node(AlertDetailTestTags.sightingNumber(NEWEST.id)).performScrollTo().assertTextEquals("2")
+    node(AlertDetailTestTags.sightingNumber(OLDEST.id)).assertTextEquals("1")
+    node(AlertDetailTestTags.sightingPlace(NEWEST.id))
+        .assertTextEquals("20 min ago · 46.1820, 6.1650")
+
+    composeTestRule.runOnIdle { state.value = milo() }
+    node(AlertDetailTestTags.sightingPlace(NEWEST.id))
+        .assertTextEquals("20 min ago · Veyrier, Geneva")
+  }
+
+  @Test
+  fun eachSighting_showsNewOrConfirmed_unlessTheUserCanFlagIt() {
+    val votes = mutableStateOf(emptyMap<String, VoteUiState>())
+    composeTestRule.setContent { AlertDetailContent(state = milo(), voteStates = votes.value) }
+
+    node(AlertDetailTestTags.sightingStatus(NEWEST.id)).performScrollTo().assertTextEquals("New")
+    node(AlertDetailTestTags.sightingStatus(OLDEST.id)).assertTextEquals("Confirmed")
+
+    // Figma 07b: the vote chip takes the place of the status
+    composeTestRule.runOnIdle {
+      votes.value =
+          mapOf(
+              NEWEST.id to VoteUiState(canVote = true, isLoading = false),
+              OLDEST.id to VoteUiState(alreadyVoted = true, isLoading = false),
+          )
+    }
+    // Scrolled to: on a small screen (as on CI), the sightings are below the fold
+    node(AlertDetailTestTags.vote(NEWEST.id)).performScrollTo().assertIsDisplayed()
+    node(AlertDetailTestTags.flagged(OLDEST.id)).performScrollTo().assertIsDisplayed()
+    node(AlertDetailTestTags.sightingStatus(NEWEST.id)).assertDoesNotExist()
+    node(AlertDetailTestTags.sightingStatus(OLDEST.id)).assertDoesNotExist()
+  }
+
+  @Test
+  fun theLikelyArea_hasItsLegendAndItsSentence_whichAreGoneWithoutIt() {
+    val state = mutableStateOf(milo())
+    composeTestRule.setContent { AlertDetailContent(state = state.value) }
+
+    node(AlertDetailTestTags.LIKELY_AREA_LEGEND)
+        .assertIsDisplayed()
+        .assertTextEquals("Most likely area · 400 m")
+    node(AlertDetailTestTags.LIKELY_AREA_TEXT)
+        .performScrollTo()
+        .assertTextEquals("Most likely still inside the marked area, based on 1 sighting.")
+
+    // The plural: 3 confirmed sightings
+    val confirmed = (1..3).map { OLDEST.copy(id = "confirmed-$it") }
+    composeTestRule.runOnIdle { state.value = milo().copy(sightings = confirmed) }
+    node(AlertDetailTestTags.LIKELY_AREA_TEXT)
+        .performScrollTo()
+        .assertTextEquals("Most likely still inside the marked area, based on 3 sightings.")
+
+    composeTestRule.runOnIdle { state.value = milo(likelyArea = null) }
+    node(AlertDetailTestTags.LIKELY_AREA_LEGEND).assertDoesNotExist()
+    node(AlertDetailTestTags.LIKELY_AREA_TEXT).assertDoesNotExist()
+  }
+
+  @Test
+  fun inLandscape_theSheetIsBesideTheMap_withThePetAndReportWithoutScrolling() {
+    // Wider than tall, and small enough to fit on the test phone held upright
+    composeTestRule.setContent {
+      Box(Modifier.requiredSize(400.dp, 280.dp)) { AlertDetailContent(state = milo()) }
+    }
+
+    val map = node(AlertDetailTestTags.MAP).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val name = node(AlertDetailTestTags.NAME).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    composeTestRule.onNodeWithText("Report a sighting").assertIsDisplayed()
+    // Beside, not under: the map takes the full height
+    assertTrue("The pet's name is over the map", name.left >= map.right)
+    assertEquals(
+        map.height,
+        node(AlertDetailTestTags.SCREEN).fetchSemanticsNode().boundsInRoot.height,
+    )
+  }
+
+  @Test
+  fun aDeletedAlert_saysSo_andGoBackLeaves() {
+    // Figma 07d
+    var backs = 0
+    composeTestRule.setContent {
+      AlertDetailContent(state = AlertDetailUiState(notFound = true), onBack = { backs++ })
+    }
+
+    node(AlertDetailTestTags.NOT_FOUND).assertTextEquals("This alert is no longer available")
+    composeTestRule
+        .onNodeWithText("Its owner deleted it. Thanks for wanting to help!")
+        .assertIsDisplayed()
+    node(AlertDetailTestTags.NOT_FOUND_BACK).performClick()
+    node(AlertDetailTestTags.BACK).performClick()
+    assertEquals(2, backs)
+  }
+
+  private companion object {
+    const val MINUTE = 60_000L
+    val NOW = System.currentTimeMillis()
+    // Half a minute more, so the minute shown can't change during the test
+    val NEWEST =
+        Sighting(
+            "newest",
+            "r1",
+            Location(46.1820, 6.1650),
+            NOW - 20 * MINUTE - MINUTE / 2,
+            Species.CAT,
+        )
+    val OLDEST =
+        NEWEST.copy(
+            id = "oldest",
+            location = Location(46.1890, 6.1580),
+            seenAtMillis = NOW - 70 * MINUTE,
+            status = SightingStatus.CONFIRMED,
+        )
+    val PLACES = mapOf(NEWEST.id to "Veyrier, Geneva", OLDEST.id to "Peschier, Geneva")
+    val AREA = LikelyArea(Location(46.1860, 6.1610), 400.0)
   }
 }

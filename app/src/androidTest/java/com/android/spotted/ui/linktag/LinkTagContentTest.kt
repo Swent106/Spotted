@@ -30,7 +30,7 @@ class LinkTagContentTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  private val idle = LinkTagUiState(petName = "Luna")
+  private val idle = LinkTagUiState(petName = "Luna", ownerPhone = "+41 79 000 00 00")
   private val calls = mutableListOf<String>()
 
   private fun show(
@@ -206,6 +206,24 @@ class LinkTagContentTest {
     click(LinkTagScreenTestTags.EMAIL_SWITCH)
 
     assertEquals(listOf("phone=false", "email=true"), calls)
+  }
+
+  @Test
+  fun phoneRowShowsTheOwnersNumber() {
+    show(idle)
+
+    composeTestRule.onNodeWithText("+41 79 000 00 00").assertIsDisplayed()
+  }
+
+  @Test
+  fun ownerWithNoPhone_thePhoneSwitchIsOffAndDisabled() {
+    show(idle.copy(ownerPhone = ""))
+
+    node(LinkTagScreenTestTags.PHONE_SWITCH).assertIsOff().assertIsNotEnabled()
+    composeTestRule.onNodeWithText("No number yet · add it in Edit profile").assertIsDisplayed()
+    click(LinkTagScreenTestTags.PHONE_SWITCH)
+    assertEquals(emptyList<String>(), calls)
+    node(LinkTagScreenTestTags.EMAIL_SWITCH).assertIsOn().assertIsEnabled()
   }
 
   @Test

@@ -35,7 +35,15 @@ object FirebaseEmulators {
   /** Points [app], a second app standing in for another phone, at the same emulators. */
   fun configure(app: FirebaseApp) {
     FirebaseAuth.getInstance(app).useEmulator(HOST, AUTH_PORT)
-    FirebaseFirestore.getInstance(app).useEmulator(HOST, FIRESTORE_PORT)
+    configure(FirebaseFirestore.getInstance(app))
+  }
+
+  /**
+   * Points [firestore] at the emulator. For an instance made after `terminate()`, as when the app
+   * restarts: it would otherwise talk to the real project.
+   */
+  fun configure(firestore: FirebaseFirestore) {
+    firestore.useEmulator(HOST, FIRESTORE_PORT)
   }
 
   private fun awaitFirestore() {

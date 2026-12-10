@@ -14,20 +14,32 @@ class TagLinker(private val petTagRepository: PetTagRepository) {
   fun newTagId(): String = petTagRepository.getNewId()
 
   /**
-   * Links the tag described by [write] to [petId]. A failed [write] links nothing and its failure
-   * is returned as is. A tag already linked, to any pet, fails with [TagAlreadyLinkedException].
+   * Links the tag described by [write] to [petId], showing finders the contacts chosen by
+   * [showPhone] and [showEmail], in one write. A failed [write] links nothing and its failure is
+   * returned as is. A tag already linked, to any pet, fails with [TagAlreadyLinkedException].
    */
-  suspend fun link(write: Result<TagWriteOutcome>, petId: String): Result<Unit> {
+  suspend fun link(
+      write: Result<TagWriteOutcome>,
+      petId: String,
+      showPhone: Boolean,
+      showEmail: Boolean,
+  ): Result<Unit> {
     val outcome = write.getOrElse {
       return Result.failure(it)
     }
     return when (outcome) {
-      is TagWriteOutcome.Written -> petTagRepository.linkTag(outcome.tagId, petId)
-      is TagWriteOutcome.AlreadySpotted -> linkIfFree(outcome.tagId, petId)
+      is TagWriteOutcome.Written ->
+          petTagRepository.linkTag(outcome.tagId, petId, showPhone, showEmail)
+      is TagWriteOutcome.AlreadySpotted -> linkIfFree(outcome.tagId, petId, showPhone, showEmail)
     }
   }
 
-  private suspend fun linkIfFree(tagId: String, petId: String): Result<Unit> {
+  private suspend fun linkIfFree(
+      tagId: String,
+      petId: String,
+      showPhone: Boolean,
+      showEmail: Boolean,
+  ): Result<Unit> {
     // A TagWriter rewrites such tags; refuse here too rather than get a permission error.
     if (!PetTag.isValidId(tagId)) {
       return Result.failure(TagWriteException(TagWriteError.UNSUPPORTED))
@@ -37,6 +49,6 @@ class TagLinker(private val petTagRepository: PetTagRepository) {
           return Result.failure(it)
         }
     if (existing != null) return Result.failure(TagAlreadyLinkedException(tagId))
-    return petTagRepository.linkTag(tagId, petId)
+    return petTagRepository.linkTag(tagId, petId, showPhone, showEmail)
   }
 }

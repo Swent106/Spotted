@@ -13,7 +13,7 @@ data class PersonalInfoUiState(
     val lastName: String = "",
     val name: String = "",
     val email: String = "",
-    /** Not edited on this screen, but kept so that saving doesn't erase the stored phone. */
+    /** Optional: shown to people who scan the user's pet tags, if turned on for that tag. */
     val phone: String = "",
     val homeArea: String = "",
     /** Home pin placed on the map picker; lost pets are searched around it. */
@@ -43,6 +43,23 @@ data class PersonalInfoUiState(
   val cleanUsername: String
     get() = username.trim().removePrefix("@").trim()
 
+  /** [phone] as it is saved: without spaces around it; empty when the user has no number. */
+  val cleanPhone: String
+    get() = phone.trim()
+
+  /**
+   * Why the phone number is refused, shown under it as soon as it is typed; `null` when it is empty
+   * or valid. Only digits, spaces and a leading "+", within the Firestore rules' limit.
+   */
+  @get:StringRes
+  val phoneError: Int?
+    get() =
+        when {
+          !PHONE_FORMAT.matches(cleanPhone) -> R.string.personal_info_phone_invalid
+          cleanPhone.length > MAX_PHONE_LENGTH -> R.string.personal_info_phone_too_long
+          else -> null
+        }
+
   /**
    * Whether the button can be tapped: to save the form, or to read the profile again. It stays
    * enabled when a required field is empty, so that tapping it shows which one.
@@ -50,14 +67,18 @@ data class PersonalInfoUiState(
   val canSave: Boolean
     get() = !isSaving && !isSignedOut
 
-  /** Whether the form can be saved: the required fields are filled and nothing is too long. */
+  /**
+   * Whether the form can be saved: the required fields are filled, nothing is too long and the
+   * optional phone number, if any, is valid.
+   */
   val isFormComplete: Boolean
     get() =
         cleanUsername.isNotEmpty() &&
             firstName.isNotBlank() &&
             homeArea.isNotBlank() &&
             nameError == null &&
-            homeAreaError == null
+            homeAreaError == null &&
+            phoneError == null
 
   /** Why the username is refused, shown under it; null when there's nothing to say. */
   @get:StringRes
@@ -90,5 +111,8 @@ data class PersonalInfoUiState(
     const val DEFAULT_ALERT_RADIUS_KM = UserProfile.DEFAULT_ALERT_RADIUS_KM
     const val MAX_NAME_LENGTH = UserProfile.MAX_NAME_LENGTH
     const val MAX_HOME_AREA_LENGTH = UserProfile.MAX_HOME_AREA_LENGTH
+    const val MAX_PHONE_LENGTH = UserProfile.MAX_PHONE_LENGTH
+    /** Empty, or digits and spaces with an optional leading "+". */
+    private val PHONE_FORMAT = Regex("""^(\+?[0-9 ]*[0-9][0-9 ]*)?$""")
   }
 }

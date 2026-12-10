@@ -12,14 +12,30 @@ interface PetTagRepository {
    */
   fun getNewId(): String
 
-  suspend fun linkTag(tagId: String, petId: String): Result<Unit>
+  /**
+   * Links tag [tagId] to [petId] with the signed-in owner's phone and email, in one write: either
+   * the link and the chosen contacts are both saved, or nothing is. A hidden contact is saved as
+   * `null`. Fails if both contacts are hidden, or if the tag belongs to another owner
+   * ([TagAlreadyLinkedException]).
+   */
+  suspend fun linkTag(
+      tagId: String,
+      petId: String,
+      showPhone: Boolean,
+      showEmail: Boolean,
+  ): Result<Unit>
 
+  /** No caller since #630 linked the contacts with the tag; kept for a later unlink screen. */
   suspend fun unlinkTag(tagId: String): Result<Unit>
 
   suspend fun getTag(tagId: String): Result<PetTag?>
 
   suspend fun getTagForPet(petId: String): Result<PetTag?>
 
+  /**
+   * Changes which contacts finders see on a linked tag. No caller since #630 saved them with
+   * [linkTag]; kept for a later screen that edits them.
+   */
   suspend fun setVisibleContacts(
       tagId: String,
       showPhone: Boolean,
