@@ -90,7 +90,11 @@ Use two phones, A and B, signed in to two accounts. Before each test, check that
 
 ## Adding an offline action
 
-1. Write with `startWrite` (or a batch inside it), never `.await()` on a write.
+1. Write with `startWrite` (or a batch inside it). Use `writeAndWaitBriefly` only when the user
+   must see a refusal (see above). A write that has to wait for the server can't work offline:
+   grey the action out (step 3) and add the function to `ALLOWED` in
+   [`NoAwaitedWritesTest`](../app/src/test/java/com/android/spotted/data/sync/NoAwaitedWritesTest.kt)
+   with the reason. That test fails on any other write that waits.
 2. If the server must decide (counts, ownership), put the check in `firebase/firestore.rules`, with
    a rules test in `firebase/firestore.rules.test.js`.
 3. If the action can't work offline, grey it out with a reason, as `ThanksViewModel` does
