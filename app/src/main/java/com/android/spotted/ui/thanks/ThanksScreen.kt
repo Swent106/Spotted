@@ -112,7 +112,8 @@ fun ThanksContent(
         "Thank your helpers",
         onBack,
         backTestTag = ThanksScreenTestTags.BACK_BUTTON,
-        subtitle = "Optional · they get a notification",
+        // No notification is sent for a thanks yet, so the screen doesn't promise one
+        subtitle = "Optional",
     )
     Column(
         Modifier.weight(1f)
