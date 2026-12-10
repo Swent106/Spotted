@@ -2,6 +2,7 @@
 package com.android.spotted.data.sync
 
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejection
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.google.android.gms.tasks.TaskCompletionSource
@@ -35,8 +36,31 @@ class FirestoreWritesTest {
   // startWrite: never waits
 
   @Test
+  fun pendingWrites_countsAWriteUntilTheServerAnswers_acceptedOrRefused() {
+    val before = PendingWrites.count.value
+    val refused = TaskCompletionSource<Void>()
+    startWrite(rejections, document, WriteKind.PET) { serverAnswer.task }
+    startWrite(rejections, document, WriteKind.PET) { refused.task }
+    assertEquals(before + 2, PendingWrites.count.value)
+
+    serverAnswer.setResult(null)
+    refused.setException(denied())
+
+    assertEquals(before, PendingWrites.count.value)
+  }
+
+  @Test
+  fun pendingWrites_doesNotCountAWriteThatCannotStart() {
+    val before = PendingWrites.count.value
+
+    startWrite(rejections, document, WriteKind.PET) { throw IllegalArgumentException("invalid") }
+
+    assertEquals(before, PendingWrites.count.value)
+  }
+
+  @Test
   fun startWrite_whenTheServerNeverAnswers_succeedsAtOnce() {
-    val result = startWrite(rejections, document) { serverAnswer.task }
+    val result = startWrite(rejections, document, WriteKind.PET) { serverAnswer.task }
 
     assertTrue(result.isSuccess)
     assertTrue(rejections.reported.isEmpty())
@@ -44,7 +68,7 @@ class FirestoreWritesTest {
 
   @Test
   fun startWrite_whenTheServerAccepts_reportsNothing() {
-    startWrite(rejections, document) { serverAnswer.task }
+    startWrite(rejections, document, WriteKind.PET) { serverAnswer.task }
 
     serverAnswer.setResult(null)
 
@@ -53,12 +77,12 @@ class FirestoreWritesTest {
 
   @Test
   fun startWrite_whenTheRulesRefuseLater_reportsItOnce_withTheDocument() {
-    startWrite(rejections, document) { serverAnswer.task }
+    startWrite(rejections, document, WriteKind.PET) { serverAnswer.task }
 
     serverAnswer.setException(denied())
 
     assertEquals(
-        listOf(WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/milo")),
+        listOf(WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/milo", WriteKind.PET)),
         rejections.reported,
     )
   }
@@ -67,8 +91,8 @@ class FirestoreWritesTest {
   fun startWrite_reportsEachRefusedWriteOnce_inTheOrderTheyArrive() {
     val first = TaskCompletionSource<Void>()
     val second = TaskCompletionSource<Void>()
-    startWrite(rejections, document) { first.task }
-    startWrite(rejections, document) { second.task }
+    startWrite(rejections, document, WriteKind.PET) { first.task }
+    startWrite(rejections, document, WriteKind.PET) { second.task }
 
     second.setException(FirebaseFirestoreException("gone", Code.NOT_FOUND))
     first.setException(denied())
@@ -83,7 +107,7 @@ class FirestoreWritesTest {
   fun startWrite_whenTheWriteCantStart_failsAtOnce_andReportsNothing() {
     val invalid = IllegalArgumentException("Invalid data")
 
-    val result = startWrite(rejections, document) { throw invalid }
+    val result = startWrite(rejections, document, WriteKind.PET) { throw invalid }
 
     assertSame(invalid, result.exceptionOrNull())
     assertTrue(rejections.reported.isEmpty())
@@ -93,7 +117,7 @@ class FirestoreWritesTest {
   fun startWrite_passesTheDocumentToTheWrite() {
     var written: DocumentReference? = null
 
-    startWrite(rejections, document) {
+    startWrite(rejections, document, WriteKind.PET) {
       written = it
       serverAnswer.task
     }
@@ -105,7 +129,9 @@ class FirestoreWritesTest {
 
   @Test
   fun writeAndWaitBriefly_whenTheServerAccepts_succeeds() = runTest {
-    val result = async { writeAndWaitBriefly(rejections, document) { serverAnswer.task } }
+    val result = async {
+      writeAndWaitBriefly(rejections, document, WriteKind.PET) { serverAnswer.task }
+    }
     runCurrent()
 
     serverAnswer.setResult(null)
@@ -118,7 +144,9 @@ class FirestoreWritesTest {
   fun writeAndWaitBriefly_whenTheServerRefusesInTime_failsWithTheRefusal_andDoesntReportIt() =
       runTest {
         val refusal = denied()
-        val result = async { writeAndWaitBriefly(rejections, document) { serverAnswer.task } }
+        val result = async {
+          writeAndWaitBriefly(rejections, document, WriteKind.PET) { serverAnswer.task }
+        }
         runCurrent()
 
         serverAnswer.setException(refusal)
@@ -130,7 +158,9 @@ class FirestoreWritesTest {
 
   @Test
   fun writeAndWaitBriefly_whenTheServerDoesntAnswer_succeedsAtTheLimit_notBefore() = runTest {
-    val result = async { writeAndWaitBriefly(rejections, document) { serverAnswer.task } }
+    val result = async {
+      writeAndWaitBriefly(rejections, document, WriteKind.PET) { serverAnswer.task }
+    }
 
     advanceTimeBy(SERVER_ANSWER_TIMEOUT_MILLIS - 1)
     assertFalse("returned before the limit", result.isCompleted)
@@ -142,7 +172,9 @@ class FirestoreWritesTest {
 
   @Test
   fun writeAndWaitBriefly_aRefusalAfterTheLimit_isReportedOnce() = runTest {
-    val result = async { writeAndWaitBriefly(rejections, document) { serverAnswer.task } }
+    val result = async {
+      writeAndWaitBriefly(rejections, document, WriteKind.PET) { serverAnswer.task }
+    }
     advanceTimeBy(SERVER_ANSWER_TIMEOUT_MILLIS + 1)
     assertTrue(result.await().isSuccess)
 
@@ -154,7 +186,9 @@ class FirestoreWritesTest {
   @Test
   fun writeAndWaitBriefly_whenTheCallerIsCancelled_aLaterRefusalIsReportedOnce() = runTest {
     // e.g. the form closed while sending: the write goes on, its refusal must not be lost
-    val result = async { writeAndWaitBriefly(rejections, document) { serverAnswer.task } }
+    val result = async {
+      writeAndWaitBriefly(rejections, document, WriteKind.PET) { serverAnswer.task }
+    }
     runCurrent()
     result.cancel()
     runCurrent()
@@ -167,7 +201,9 @@ class FirestoreWritesTest {
   @Test
   fun writeAndWaitBriefly_usesTheGivenLimit() = runTest {
     val result = async {
-      writeAndWaitBriefly(rejections, document, timeoutMillis = 200) { serverAnswer.task }
+      writeAndWaitBriefly(rejections, document, WriteKind.PET, timeoutMillis = 200) {
+        serverAnswer.task
+      }
     }
 
     advanceTimeBy(201)
@@ -180,7 +216,7 @@ class FirestoreWritesTest {
   fun writeAndWaitBriefly_whenTheWriteCantStart_failsAtOnce() = runTest {
     val invalid = IllegalArgumentException("Invalid data")
 
-    val result = writeAndWaitBriefly(rejections, document) { throw invalid }
+    val result = writeAndWaitBriefly(rejections, document, WriteKind.PET) { throw invalid }
 
     assertSame(invalid, result.exceptionOrNull())
     assertTrue(rejections.reported.isEmpty())

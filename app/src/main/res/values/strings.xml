@@ -239,7 +239,10 @@
     <string name="sync_what_alert">an alert</string>
     <string name="sync_what_profile">your profile</string>
     <string name="sync_what_photo">a photo</string>
-    <string name="sync_what_other">your data</string>
+    <string name="sync_what_block">a block</string>
+    <string name="sync_what_sighting">your sighting</string>
+    <string name="sync_what_report">your report</string>
+    <string name="sync_what_preferences">your notification settings</string>
     <string name="home_greeting">Hey</string>
     <string name="home_greeting_name">Hey %1$s</string>
     <plurals name="home_waiting_banner_title">

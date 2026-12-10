@@ -53,6 +53,7 @@ import com.android.spotted.data.notification.SystemNotifier
 import com.android.spotted.data.notification.SystemNotifier.Companion.EXTRA_ROUTE
 import com.android.spotted.data.photo.FirestorePhotoFetcher
 import com.android.spotted.model.alert.parseAlertLink
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.resources.C
 import com.android.spotted.ui.MainViewModel
 import com.android.spotted.ui.NearbyAlertsViewModel
@@ -298,18 +299,25 @@ private fun AppNavHost(navController: NavHostController, modifier: Modifier) {
 private val ROUTES_BEFORE_SIGN_IN = setOf(Route.SIGNIN, Route.PERSONAL_INFO, Route.ADD_PETS)
 
 /**
- * Whether the app-wide offline banner shows on the screen at [route]: only offline, never before
- * the first screen is open, and never before sign-in is done. It is the only "You're offline" in
- * the app and follows the connection live: Home and Report sighting keep their own notes (saved
- * alerts with Retry, sighting kept on the phone), without saying it again.
+ * Whether the app-wide banner may show on the screen at [route]: never before the first screen is
+ * open, and never before sign-in is done.
  */
-fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
-    !isOnline && route != null && route !in ROUTES_BEFORE_SIGN_IN
+fun showsAppBanner(route: String?): Boolean = route != null && route !in ROUTES_BEFORE_SIGN_IN
 
 /**
- * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController],
- * when [showsAppOfflineBanner] says so. The screen is pushed down instead of covered, so the banner
- * never hides anything whatever the screen's top bar.
+ * Whether the app-wide banner says "You're offline" on the screen at [route]: only offline, where
+ * [showsAppBanner] allows it. It is the only "You're offline" in the app and follows the connection
+ * live: Home and Report sighting keep their own notes (saved alerts with Retry, sighting kept on
+ * the phone), without saying it again.
+ */
+fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
+    !isOnline && showsAppBanner(route)
+
+/**
+ * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController]:
+ * offline (see [showsAppOfflineBanner]), or online when [syncText] has something to say about
+ * syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the banner never
+ * hides anything whatever the screen's top bar.
  *
  * @param content the screens, drawn with the modifier it is given.
  */
@@ -324,8 +332,7 @@ fun WithAppOfflineBanner(
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   // The sync status (#623) also shows online: what is being sent, or a refused change
   val showsBanner =
-      showsAppOfflineBanner(isOnline, route) ||
-          (syncText != null && showsAppOfflineBanner(isOnline = false, route))
+      showsAppOfflineBanner(isOnline, route) || (syncText != null && showsAppBanner(route))
   // The screens' background behind the banner, so the strip above the screen looks like part of it
   // in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
@@ -333,8 +340,7 @@ fun WithAppOfflineBanner(
       if (showsBanner) {
         val bannerModifier =
             Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp)
-        if (syncText != null) OfflineBanner(bannerModifier, syncText)
-        else OfflineBanner(bannerModifier)
+        OfflineBanner(bannerModifier, syncText ?: stringResource(R.string.offline_banner_text))
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =
@@ -357,13 +363,15 @@ private fun syncBannerText(banner: SyncBanner?): String? =
           stringResource(
               R.string.sync_banner_refused,
               stringResource(
-                  when (banner.documentPath.substringBefore('/')) {
-                    "pets" -> R.string.sync_what_pet
-                    "alerts",
-                    "openPetAlerts" -> R.string.sync_what_alert
-                    "users" -> R.string.sync_what_profile
-                    "photos" -> R.string.sync_what_photo
-                    else -> R.string.sync_what_other
+                  when (banner.kind) {
+                    WriteKind.PET -> R.string.sync_what_pet
+                    WriteKind.ALERT -> R.string.sync_what_alert
+                    WriteKind.PROFILE -> R.string.sync_what_profile
+                    WriteKind.BLOCK -> R.string.sync_what_block
+                    WriteKind.SIGHTING -> R.string.sync_what_sighting
+                    WriteKind.PHOTO -> R.string.sync_what_photo
+                    WriteKind.REPORT -> R.string.sync_what_report
+                    WriteKind.PREFERENCES -> R.string.sync_what_preferences
                   }
               ),
           )

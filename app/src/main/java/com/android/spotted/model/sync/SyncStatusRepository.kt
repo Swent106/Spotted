@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.flowOf
 /** What the phone still has to send, and what the server refused (#623). */
 interface SyncStatusRepository {
   /**
-   * How many of the user [uid]'s changes are on the phone but not on the server yet: their pets,
-   * alerts and profile, plus queued sightings. Emits again on every change.
+   * How many changes made on this phone, signed in as [uid], the server doesn't have yet: every
+   * write still waiting for its answer, plus queued sightings. Emits again on every change.
    */
   fun pendingChanges(uid: String): Flow<Int>
 

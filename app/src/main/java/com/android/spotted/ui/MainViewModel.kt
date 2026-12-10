@@ -77,7 +77,11 @@ class MainViewModel(
       authRepository.currentUser
           .flatMapLatest { user -> user?.let { syncStatus.pendingChanges(it.uid) } ?: flowOf(0) }
           .catch { emit(0) }
-          .collect { count -> _uiState.update { it.copy(pendingChanges = count) } }
+          .collect { count ->
+            _uiState.update {
+              it.copy(pendingChanges = count, catchingUp = it.catchingUp && count > 0)
+            }
+          }
     }
     viewModelScope.launch {
       syncStatus.rejections.collect { rejection ->
@@ -107,7 +111,11 @@ class MainViewModel(
     if (networkJob != null) return
     networkJob = viewModelScope.launch {
       networkMonitor.onlineChanges.collect { online ->
-        _uiState.update { it.copy(isOnline = online) }
+        _uiState.update {
+          // Back online with changes waiting: say they are being sent, until none is left
+          val reconnected = online && !it.isOnline && it.pendingChanges > 0
+          it.copy(isOnline = online, catchingUp = online && (it.catchingUp || reconnected))
+        }
       }
     }
   }

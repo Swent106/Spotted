@@ -4,6 +4,7 @@ package com.android.spotted.data.moderation
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.model.moderation.BlockRepository
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
@@ -50,13 +51,15 @@ class BlockRepositoryFirestore(
     if (userId == blockedUserId) {
       return Result.failure(IllegalArgumentException("A user can't block themselves"))
     }
-    return startWrite(rejections, blocks(userId).document(blockedUserId)) {
+    return startWrite(rejections, blocks(userId).document(blockedUserId), WriteKind.BLOCK) {
       it.set(mapOf(BLOCKED_UID_FIELD to blockedUserId))
     }
   }
 
   override suspend fun unblock(userId: String, blockedUserId: String): Result<Unit> =
-      startWrite(rejections, blocks(userId).document(blockedUserId)) { it.delete() }
+      startWrite(rejections, blocks(userId).document(blockedUserId), WriteKind.BLOCK) {
+        it.delete()
+      }
 
   private companion object {
     const val USERS_COLLECTION = "users"
