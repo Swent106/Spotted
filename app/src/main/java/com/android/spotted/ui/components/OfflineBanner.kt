@@ -34,7 +34,10 @@ object OfflineBannerTestTags {
  * in the Figma, and taller when a large font size wraps the text.
  */
 @Composable
-fun OfflineBanner(modifier: Modifier = Modifier) {
+fun OfflineBanner(
+    modifier: Modifier = Modifier,
+    text: String = stringResource(R.string.offline_banner_text),
+) {
   Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
@@ -52,7 +55,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
     )
     Spacer(Modifier.width(10.dp))
     Text(
-        stringResource(R.string.offline_banner_text),
+        text,
         style = jakarta(12, 16f, FontWeight.SemiBold, SpottedTheme.colors.warning),
     )
   }

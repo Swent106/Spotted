@@ -121,6 +121,14 @@ class PersonalInfoViewModel(
     }
   }
 
+  /**
+   * Optional. Not cut when too long, unlike the username: the field says what is wrong instead, and
+   * the form can't be saved until it is fixed.
+   */
+  fun onPhoneChanged(phone: String) {
+    _uiState.update { it.copy(phone = phone, isSaved = false, errorMessage = null) }
+  }
+
   fun onAlertRadiusChanged(radiusKm: Int) {
     if (radiusKm !in PersonalInfoUiState.ALERT_RADIUS_OPTIONS_KM) return
     _uiState.update { it.copy(alertRadiusKm = radiusKm, isSaved = false) }
@@ -271,7 +279,7 @@ class PersonalInfoViewModel(
           UserProfile(
               uid = signedInUser.uid,
               name = currentState.name.trim(),
-              phone = currentState.phone,
+              phone = currentState.cleanPhone,
               email = signedInUser.email,
               homeArea = currentState.homeArea.trim(),
               homeLocation = currentState.homeLocation,

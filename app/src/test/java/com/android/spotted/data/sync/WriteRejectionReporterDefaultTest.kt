@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.sync
 
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejection
 import com.android.spotted.model.sync.WriteRejectionReason
 import kotlinx.coroutines.CoroutineStart
@@ -13,9 +14,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WriteRejectionReporterDefaultTest {
-  private val denied = WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/milo")
-  private val missing = WriteRejection(WriteRejectionReason.NOT_FOUND, "users/u1")
-  private val other = WriteRejection(WriteRejectionReason.OTHER, "reports/r1")
+  private val denied =
+      WriteRejection(WriteRejectionReason.PERMISSION_DENIED, "pets/milo", WriteKind.PET)
+  private val missing = WriteRejection(WriteRejectionReason.NOT_FOUND, "users/u1", WriteKind.PET)
+  private val other = WriteRejection(WriteRejectionReason.OTHER, "reports/r1", WriteKind.PET)
 
   @Test
   fun aCollector_getsEachRefusalOnce_inOrder() =

@@ -10,6 +10,20 @@
     <string name="alert_detail_found_message">Good news: %1$s has been found</string>
     <string name="alert_detail_photo">Photo of %1$s</string>
     <string name="alert_detail_photo_position">Photo of %1$s, %2$d of %3$d</string>
+    <string name="alert_detail_title">Alert</string>
+    <string name="alert_detail_unavailable">This alert is no longer available</string>
+    <string name="alert_detail_unavailable_detail">Its owner deleted it. Thanks for wanting to help!</string>
+    <string name="alert_detail_go_back">Go back</string>
+    <string name="alert_detail_open_in_maps">Open in maps</string>
+    <string name="alert_detail_open_photo">Open photo</string>
+    <string name="alert_detail_report_sighting">Report a sighting</string>
+    <string name="alert_detail_latest_sightings">LATEST SIGHTINGS</string>
+    <string name="alert_detail_sighting_new">New</string>
+    <string name="alert_detail_sighting_confirmed">Confirmed</string>
+    <plurals name="alert_detail_likely_area">
+        <item quantity="one">Most likely still inside the marked area, based on %d sighting.</item>
+        <item quantity="other">Most likely still inside the marked area, based on %d sightings.</item>
+    </plurals>
     <string name="add_pets_screen_title">Add your pet</string>
     <string name="add_pets_subtitle">Step 1 of 2 · you can edit it later</string>
     <string name="add_pets_skip">Skip</string>
@@ -31,6 +45,8 @@
     <string name="my_sightings_empty_text">When you report a pet you saw, it shows up here with what its owner decided.</string>
     <string name="my_sightings_error_text">Please try again later.</string>
     <string name="my_sightings_privacy_note">Only you see this list. Owners see each sighting on their alert.</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_your_profile">Your profile</string>
     <!-- Pet details shown under the name (age, sex, size) -->
     <string name="pet_sex_male">Male</string>
     <string name="pet_sex_female">Female</string>
@@ -141,6 +157,11 @@
     <string name="personal_info_first_name_placeholder">First name</string>
     <string name="personal_info_last_name_section">LAST NAME</string>
     <string name="personal_info_last_name_placeholder">Last name</string>
+    <string name="personal_info_phone_section">PHONE (OPTIONAL)</string>
+    <string name="personal_info_phone_placeholder">+41 79 123 45 67</string>
+    <string name="personal_info_phone_hint">Shown to people who scan your pet\'s tag, only if you turn it on for that tag.</string>
+    <string name="personal_info_phone_invalid">Use only digits and spaces, with an optional + in front</string>
+    <string name="personal_info_phone_too_long">The number can be at most %1$d characters</string>
     <string name="personal_info_home_section">HOME LOCATION</string>
     <string name="personal_info_home_placeholder">Neighbourhood, city</string>
     <string name="personal_info_use_my_location">Use my location</string>
@@ -226,6 +247,23 @@
     <string name="sighting_saved_offline_text">We\'ll send your sighting as soon as you\'re back online. You don\'t need to keep the app open.</string>
     <string name="sighting_back_home">Back to Home</string>
     <string name="offline_banner_text">You\'re offline · showing saved data</string>
+    <plurals name="sync_banner_waiting">
+        <item quantity="one">You\'re offline · %d change will be sent later</item>
+        <item quantity="other">You\'re offline · %d changes will be sent later</item>
+    </plurals>
+    <plurals name="sync_banner_sending">
+        <item quantity="one">Sending %d change…</item>
+        <item quantity="other">Sending %d changes…</item>
+    </plurals>
+    <string name="sync_banner_refused">The server refused a change to %1$s, so it was undone on this phone</string>
+    <string name="sync_what_pet">a pet</string>
+    <string name="sync_what_alert">an alert</string>
+    <string name="sync_what_profile">your profile</string>
+    <string name="sync_what_photo">a photo</string>
+    <string name="sync_what_block">a block</string>
+    <string name="sync_what_sighting">your sighting</string>
+    <string name="sync_what_report">your report</string>
+    <string name="sync_what_preferences">your notification settings</string>
     <string name="home_greeting">Hey</string>
     <string name="home_greeting_name">Hey %1$s</string>
     <plurals name="home_waiting_banner_title">
@@ -308,6 +346,7 @@
     <string name="link_tag_email">Email</string>
     <string name="link_tag_shown">Shown</string>
     <string name="link_tag_hidden">Hidden</string>
+    <string name="link_tag_no_phone">No number yet · add it in Edit profile</string>
     <string name="link_tag_address_note">Your home address is never shown on the tag.</string>
     <string name="link_tag_nfc_disabled">NFC is turned off. Turn it on to link the tag.</string>
     <string name="link_tag_nfc_unsupported">This phone can\'t write NFC tags.</string>

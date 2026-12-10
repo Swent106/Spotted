@@ -464,8 +464,11 @@ class PetTagRepositoryFirestoreTest {
     /** A shown contact, for tests about the link rather than the contacts. */
     const val SHOWN = true
 
-    /** Past this, the link screen would sit on "Writing" too long (#630). */
-    const val OFFLINE_LIMIT_MS = 10_000L
+    /**
+     * Proves linkTag fails instead of hanging (#630). Measured 5.9–9.5 s on an emulator and 8.2 s
+     * with airplane mode on a phone: 20 s leaves room for slower CI emulators.
+     */
+    const val OFFLINE_LIMIT_MS = 20_000L
 
     const val UNREACHABLE_APP = "unreachable-firestore"
 

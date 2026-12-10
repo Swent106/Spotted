@@ -5,6 +5,7 @@ package com.android.spotted.data.tag
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
 import com.android.spotted.data.user.UserRepositoryFirestore
+import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.tag.PetTag
 import com.android.spotted.model.tag.PetTagRepository
@@ -62,7 +63,7 @@ class PetTagRepositoryFirestore(
                     LINKED_AT_MILLIS_FIELD to now(),
                     SHOW_PHONE_FIELD to showPhone,
                     SHOW_EMAIL_FIELD to showEmail,
-                    // Hidden contacts are not stored at all, as the rules require
+                    // A hidden contact is stored as null, as the rules require
                     CONTACT_PHONE_FIELD to profile.phone.takeIf { showPhone },
                     CONTACT_EMAIL_FIELD to profile.email.takeIf { showEmail },
                 ),
@@ -124,8 +125,9 @@ class PetTagRepositoryFirestore(
     val contactEmail = if (showEmail) email else null
     requireSignedInOwnerId()
     // Not awaited, so it never hangs offline (#621): Firestore sends it when it can, and a refusal
-    // of the rules goes to [rejections]
-    startWrite(rejections, petTags.document(tagId)) {
+    // of the rules goes to [rejections]. Named a pet change: a tag's contacts are part of its pet's
+    // profile, and nothing calls this yet (a TAG kind can come with an edit-contacts screen).
+    startWrite(rejections, petTags.document(tagId), WriteKind.PET) {
           it.update(
               SHOW_PHONE_FIELD,
               showPhone,
