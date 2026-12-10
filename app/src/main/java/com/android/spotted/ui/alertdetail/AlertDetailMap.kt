@@ -10,7 +10,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +25,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.ui.components.PIN_TIP_Y
-import com.android.spotted.ui.components.createMapView
+import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.showLikelyArea
 import com.android.spotted.ui.map.loadPhotoPin
 import com.android.spotted.ui.theme.SpottedTheme
@@ -51,14 +50,8 @@ internal fun AlertDetailMap(
     modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
-  val mapView = remember { createMapView(context) }
-  DisposableEffect(mapView) {
-    mapView.onResume()
-    onDispose {
-      mapView.onPause()
-      mapView.onDetach()
-    }
-  }
+  // Dark in dark theme, and paused and released with the screen, like the app's other maps
+  val mapView = rememberMapView()
   // Centre when the place changes, not on every recomposition, so the user's panning stays
   LaunchedEffect(lastSeen) {
     mapView.controller.setZoom(ALERT_DETAIL_MAP_ZOOM)

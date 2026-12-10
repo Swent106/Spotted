@@ -314,7 +314,7 @@ private fun NoLongerAvailable(onBack: () -> Unit, modifier: Modifier) {
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blueTint),
     ) {
-      Text("Go back", style = jakarta(14, 18f, 600, SpottedTheme.colors.blue))
+      Text("Go back", style = jakarta(14, 18f, 600, SpottedTheme.colors.blueText))
     }
   }
 }
@@ -358,7 +358,7 @@ private fun AlertDetails(
         if (alert.status == AlertStatus.CLOSED) {
           Text(
               text = stringResource(R.string.alert_detail_found_message, alert.petName),
-              style = jakarta(16, 22f, 700, SpottedTheme.colors.blue),
+              style = jakarta(16, 22f, 700, SpottedTheme.colors.blueText),
               modifier = Modifier.testTag(AlertDetailTestTags.FOUND_MESSAGE),
           )
         }
@@ -485,7 +485,7 @@ private fun PetSummary(
         // The place's name once it is known, e.g. "Ouchy, Lausanne"; until then, the coordinates
         "Lost ${timeAgo(alert.lostAtMillis, System.currentTimeMillis())} · " +
             (placeName ?: locationCoordinates(alert.lastKnownLocation)),
-        style = jakarta(12, 17f, 600, SpottedTheme.colors.lostRed),
+        style = jakarta(12, 17f, 600, SpottedTheme.colors.error),
         modifier = Modifier.testTag(AlertDetailTestTags.LOST_AT),
     )
     if (distanceText != null) {
@@ -642,7 +642,7 @@ private fun WarningCard(
                   17,
                   20f,
                   700,
-                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                  if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
               ),
       )
     }
@@ -656,7 +656,7 @@ private fun WarningCard(
                     13,
                     17f,
                     700,
-                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                    if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                 ),
             modifier =
                 if (emphasis == null && valueTag != null) Modifier.testTag(valueTag) else Modifier,
@@ -670,7 +670,7 @@ private fun WarningCard(
                       13,
                       17f,
                       700,
-                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.lostRed,
+                      if (warning) SpottedTheme.colors.warning else SpottedTheme.colors.error,
                   ),
               modifier = valueTag?.let(Modifier::testTag) ?: Modifier,
           )
@@ -830,7 +830,7 @@ private fun SightingVoteRow(
     ) {
       Text(
           number?.toString().orEmpty(),
-          style = jakarta(13, 16f, 700, SpottedTheme.colors.blue),
+          style = jakarta(13, 16f, 700, SpottedTheme.colors.blueText),
           modifier = Modifier.testTag(AlertDetailTestTags.sightingNumber(sighting.id)),
       )
     }
@@ -861,7 +861,7 @@ private fun SightingVoteRow(
       )
     } else {
       val confirmed = sighting.status == SightingStatus.CONFIRMED
-      val color = if (confirmed) SpottedTheme.colors.success else SpottedTheme.colors.blue
+      val color = if (confirmed) SpottedTheme.colors.success else SpottedTheme.colors.blueText
       Text(
           if (confirmed) "Confirmed" else "New",
           style = jakarta(11, 14f, 700, color),
