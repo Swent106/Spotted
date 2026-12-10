@@ -12,7 +12,18 @@ class MySightingsUiStateTest {
       petName: String? = "Milo",
       status: SightingStatus = SightingStatus.PENDING,
       isAlertOpen: Boolean = true,
-  ) = MySightingRow("s", petName, 0L, "Carouge", status, alertId, isAlertOpen)
+      seenAfterFound: Boolean = false,
+  ) =
+      MySightingRow(
+          "s",
+          petName,
+          0L,
+          "Carouge",
+          status,
+          alertId,
+          isAlertOpen,
+          seenAfterFound = seenAfterFound,
+      )
 
   @Test
   fun outcome_followsTheAlertAndTheOwnersDecision() {
@@ -32,5 +43,18 @@ class MySightingsUiStateTest {
         )
 
     cases.forEach { (row, expected) -> assertEquals("$row", expected, row.outcome) }
+  }
+
+  @Test
+  fun outcome_ofASightingSeenAfterThePetWasFound_saysSo_unlessTheOwnerDecided() {
+    val closed = { status: SightingStatus ->
+      row(status = status, isAlertOpen = false, seenAfterFound = true).outcome
+    }
+
+    assertEquals(SightingOutcome.AFTER_FOUND, closed(SightingStatus.PENDING))
+    // The owner's decision, or the votes, still come first
+    assertEquals(SightingOutcome.HOME, closed(SightingStatus.CONFIRMED))
+    assertEquals(SightingOutcome.NOT_YOUR_PET, closed(SightingStatus.DISMISSED))
+    assertEquals(SightingOutcome.HIDDEN, closed(SightingStatus.VOTED_FALSE))
   }
 }

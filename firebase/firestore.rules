@@ -237,12 +237,29 @@ service cloud.firestore {
       // Whoever scans the pet's tag sees its profile (#616), so any signed-in user can get a pet
       // by its id. Listing stays owner-only: no one can browse the other users' pets.
       allow get: if request.auth != null;
-      allow list, delete: if request.auth != null
+      allow list: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
           && resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId == request.auth.uid
           && validPet(request.resource.data);
+
+      function isOpenAlert(alertId) {
+        let alertPath = /databases/$(database)/documents/alerts/$(alertId);
+        return exists(alertPath) && get(alertPath).data.get('status', 'OPEN') == 'OPEN';
+      }
+
+      // True if the pet's lock (see openPetAlerts) names an alert that is still open
+      function hasOpenAlert() {
+        let lockPath = /databases/$(database)/documents/openPetAlerts/$(petId);
+        return exists(lockPath) && isOpenAlert(get(lockPath).data.alertId);
+      }
+
+      // A pet can't be deleted while it is reported missing (#624): its alert would point to
+      // nothing. Account deletion deletes the alerts first.
+      allow delete: if request.auth != null
+          && resource.data.ownerId == request.auth.uid
+          && !hasOpenAlert();
     }
 
     match /alerts/{alertId} {
@@ -525,13 +542,14 @@ service cloud.firestore {
         return d.seenAtMillis <= request.time.toMillis() + 300000;
       }
 
-      // A new sighting may only be linked to an open alert of another user.
+      // A new sighting may only be linked to an existing alert of another user. A closed one is
+      // accepted too (#624): a sighting sent offline may arrive after the pet was found, and is
+      // kept (My sightings shows it as seen after found; only open alerts are notified).
       function canBeLinkedTo(d) {
         let alertId = d.get('alertId', null);
         let alertPath = /databases/$(database)/documents/alerts/$(alertId);
         return alertId == null
           || (exists(alertPath)
-              && get(alertPath).data.status == 'OPEN'
               && get(alertPath).data.ownerId != request.auth.uid);
       }
 

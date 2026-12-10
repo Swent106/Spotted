@@ -730,6 +730,49 @@ describe("Firestore alert access rules", () => {
     await assertFails(publishWithLock(db, "alert-2"));
   });
 
+  it("pet delete: denied while its alert is open", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+    await assertSucceeds(publishWithLock(db, "alert-1"));
+
+    await assertFails(deleteDoc(doc(db, "pets", "pet-1")));
+  });
+
+  it("pet delete: allowed once its alert is closed", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+    await assertSucceeds(publishWithLock(db, "alert-1"));
+    await assertSucceeds(
+      updateDoc(doc(db, "alerts", "alert-1"), { status: "CLOSED", closedAtMillis: 2000000 })
+    );
+
+    await assertSucceeds(deleteDoc(doc(db, "pets", "pet-1")));
+  });
+
+  it("pet delete: allowed for a pet never reported missing", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(deleteDoc(doc(db, "pets", "pet-1")));
+  });
+
+  it("pet delete: account deletion still works, alerts first, then locks, then pets", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+    await assertSucceeds(publishWithLock(db, "alert-1"));
+
+    // The order of deleteAlertsByOwner then deleteAllPetsOf
+    await assertSucceeds(deleteDoc(doc(db, "alerts", "alert-1")));
+    await assertSucceeds(deleteDoc(doc(db, "openPetAlerts", "pet-1")));
+    await assertSucceeds(deleteDoc(doc(db, "pets", "pet-1")));
+  });
+
+  it("pet delete: another user is still denied, even with no alert", async () => {
+    await seedPet("pet-1", "owner-1");
+
+    await assertFails(deleteDoc(doc(firestoreForUser("user-2"), "pets", "pet-1")));
+  });
+
   it("lock: deleting the lock of an open alert is denied, so no second alert gets in", async () => {
     await seedPet("pet-1", "owner-1");
     const db = firestoreForUser("owner-1");
@@ -2199,17 +2242,46 @@ describe("Firestore sighting access rules", () => {
     await assertFails(setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "user-1")));
   });
 
-  it("sighting create: on a closed alert is denied", async () => {
+  async function seedClosedAlert(ownerId) {
     await testEnvironment.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), "alerts", "alert-1"), {
         id: "alert-1",
-        ownerId: "owner-1",
+        ownerId,
         status: "CLOSED",
+        closedAtMillis: 900000,
       });
     });
+  }
+
+  it("sighting create: on a closed alert is kept, as one sent offline after the pet was found", async () => {
+    await seedClosedAlert("owner-1");
     const db = firestoreForUser("user-1");
 
-    await assertFails(setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "user-1")));
+    await assertSucceeds(setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "user-1")));
+  });
+
+  it("sighting create: on one's own closed alert is still denied", async () => {
+    await seedClosedAlert("owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "owner-1")));
+  });
+
+  it("sighting create: on a closed alert still gets the other checks", async () => {
+    await seedClosedAlert("owner-1");
+    const db = firestoreForUser("user-1");
+
+    // Another reporter, a status already reviewed, a time far in the future
+    await assertFails(setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "user-2")));
+    await assertFails(
+      setDoc(doc(db, "sightings", "sighting-1"), sighting("sighting-1", "user-1", { status: "CONFIRMED" }))
+    );
+    await assertFails(
+      setDoc(
+        doc(db, "sightings", "sighting-1"),
+        sighting("sighting-1", "user-1", { seenAtMillis: Date.now() + 3600000 })
+      )
+    );
   });
 
   it("sighting create: without an alert skips the alert checks", async () => {

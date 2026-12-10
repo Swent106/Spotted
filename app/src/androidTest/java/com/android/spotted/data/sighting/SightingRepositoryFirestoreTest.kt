@@ -17,6 +17,7 @@ import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
 import com.android.spotted.utils.cached
+import com.android.spotted.utils.onServer
 import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
@@ -177,6 +178,27 @@ class SightingRepositoryFirestoreTest {
 
         rejections.assertReported(emptyList(), firestore)
       }
+
+  @Test
+  fun reportSighting_offline_onAnAlertClosedBeforeReconnecting_isKept() = runTest {
+    // #624: the reporter's phone is offline, and the owner finds the pet meanwhile
+    val alertId = seedAlertBypassingRules(ownerId = ALERT_OWNER)
+    val briefly =
+        SightingRepositoryFirestore(firestore, rejections, serverAnswerTimeoutMillis = 200)
+    val sighting = sighting(id = repository.getNewId(), alertId = alertId, seenAtMillis = 5_000L)
+    insertedSightingIds += sighting.id
+
+    firestore.whileOffline {
+      assertTrue(returnsWithoutWaitingForServer { briefly.reportSighting(sighting) }.isSuccess)
+      closeAlertBypassingRules(alertId, closedAtMillis = 2_000L)
+    }
+
+    // Kept, not refused: My sightings shows it as seen after the pet was found
+    rejections.assertReported(emptyList(), firestore)
+    val stored = onServer(sightingDocument(sighting.id))
+    assertEquals(alertId, stored.getString("alertId"))
+    assertEquals(5_000L, stored.getLong("seenAtMillis"))
+  }
 
   @Test
   fun setSightingStatus_offline_returnsAtOnce_andIsAcceptedOnReconnect() = runTest {
@@ -618,6 +640,17 @@ class SightingRepositoryFirestoreTest {
                 .put("status", JSONObject().put("stringValue", "OPEN")),
     )
     return id
+  }
+
+  /** Closes the alert [id] as its owner would, through the emulator's admin access. */
+  private suspend fun closeAlertBypassingRules(id: String, closedAtMillis: Long) {
+    val fields =
+        JSONObject()
+            .put("status", JSONObject().put("stringValue", "CLOSED"))
+            .put("closedAtMillis", JSONObject().put("integerValue", closedAtMillis.toString()))
+    val mask = "updateMask.fieldPaths=status&updateMask.fieldPaths=closedAtMillis"
+    val response = emulatorRequest("PATCH", "alerts/$id?$mask", JSONObject().put("fields", fields))
+    assertEquals(HttpURLConnection.HTTP_OK, response)
   }
 
   /** Writes [sighting] as the admin, e.g. one reported by another user on the test user's alert. */

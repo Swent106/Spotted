@@ -6,7 +6,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.Pet.PetRepositoryFirestore
+import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.model.Location
+import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
@@ -297,6 +300,37 @@ class PetRepositoryFirestoreTest {
     assertFalse(repository.getPetsByOwner(pet.ownerId).getOrThrow().any { it.id == pet.id })
     withContext(Dispatchers.IO) {
       photoIds.forEach { id -> assertFalse(id, Tasks.await(photos.document(id).get()).exists()) }
+    }
+  }
+
+  @Test
+  fun deletePet_whileItsAlertIsOpen_isRefusedByTheRules() = runTest {
+    // #624: a pet reported missing can't be deleted, even if the app's own check is skipped
+    val pet = pet(id = repository.getNewId(), ownerId = currentUserId())
+    insertedPetIds += pet.id
+    repository.addPet(pet).getOrThrow()
+    val alerts = AlertRepositoryFirestore(firestore)
+    val alert =
+        Alert(
+            id = alerts.getNewId(),
+            petId = pet.id,
+            ownerId = pet.ownerId,
+            lastKnownLocation = Location(latitude = 46.0, longitude = 6.0),
+            lostAtMillis = 1_000L,
+            petName = pet.name,
+            petSpecies = pet.species,
+        )
+    alerts.publishAlert(alert).getOrThrow()
+    firestore.awaitServerAnswers()
+    try {
+      assertTrue(repository.deletePet(pet.id).isFailure)
+      assertTrue(onServer(firestore.collection("pets").document(pet.id)).exists())
+    } finally {
+      // The alert first, then its lock, so cleanUp can delete the pet
+      withContext(Dispatchers.IO) {
+        Tasks.await(firestore.collection("alerts").document(alert.id).delete())
+        Tasks.await(firestore.collection("openPetAlerts").document(pet.id).delete())
+      }
     }
   }
 

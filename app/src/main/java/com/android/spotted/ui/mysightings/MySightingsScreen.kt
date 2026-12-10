@@ -250,6 +250,7 @@ private fun outcomeText(row: MySightingRow): String {
     SightingOutcome.CONFIRMED -> stringResource(R.string.my_sightings_confirmed, pet)
     SightingOutcome.HOME -> stringResource(R.string.my_sightings_home, pet)
     SightingOutcome.NOT_CHECKED -> stringResource(R.string.my_sightings_not_checked, pet)
+    SightingOutcome.AFTER_FOUND -> stringResource(R.string.my_sightings_after_found, pet)
     SightingOutcome.NOT_YOUR_PET -> stringResource(R.string.my_sightings_not_their_pet, pet)
     SightingOutcome.HIDDEN -> stringResource(R.string.my_sightings_hidden)
   }
