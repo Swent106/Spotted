@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
+import com.android.spotted.data.smartlocation.SmartLocationRepositoryGemini
 import com.android.spotted.data.trust.TrustRepositoryFirestore
 import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.alert.Alert
@@ -23,6 +24,7 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
+import com.android.spotted.model.smartlocation.SmartLocationRepository
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.vote.VoteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,8 @@ class MyAlertViewModel(
     private val addressRepository: AddressRepository? = null,
     /** Counts the votes on hidden sightings, for "Flagged as false by 4 people"; null: no count. */
     private val voteRepository: VoteRepository? = null,
+    /** Asks an AI where the pet most likely is; null: "Smart location" is never available. */
+    private val smartLocationRepository: SmartLocationRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(MyAlertUiState())
@@ -352,6 +356,33 @@ class MyAlertViewModel(
     }
   }
 
+  /**
+   * Asks where the pet most likely is, from the confirmed sightings and the likely area. Ignored
+   * unless [MyAlertUiState.canAskSmartLocation] (so a double tap asks once) and the user is the
+   * owner. A failure shows [SMART_LOCATION_FAILED], never the raw error.
+   */
+  fun askSmartLocation() {
+    val repository = smartLocationRepository ?: return
+    val state = _uiState.value
+    val alert = state.alert ?: return
+    val likelyArea = state.likelyArea ?: return
+    if (!state.canAskSmartLocation || !canManageAlert()) return
+    val basedOn = state.confirmedSightingIds
+    _uiState.update { it.copy(smartLocation = SmartLocationState.Loading) }
+    viewModelScope.launch {
+      val result = repository.suggest(alert, state.sightings, likelyArea)
+      _uiState.update {
+        it.copy(
+            smartLocation =
+                result.fold(
+                    onSuccess = { suggestion -> SmartLocationState.Suggested(suggestion, basedOn) },
+                    onFailure = { SmartLocationState.Failed(SMART_LOCATION_FAILED) },
+                )
+        )
+      }
+    }
+  }
+
   private fun canManageAlert(): Boolean =
       _uiState.value.alert != null &&
           !_uiState.value.isClosed &&
@@ -369,6 +400,7 @@ class MyAlertViewModel(
     const val RESTORE_FAILED = "Couldn't restore the sighting. Please try again."
     const val LAST_SEEN_UPDATE_FAILED = "Couldn't update the last seen place. Please try again."
     const val CLOSE_FAILED = "Couldn't mark the alert as found. Please try again."
+    const val SMART_LOCATION_FAILED = "Smart location failed. Please try again."
 
     val Factory: (String) -> ViewModelProvider.Factory = { alertId ->
       viewModelFactory {
@@ -384,6 +416,7 @@ class MyAlertViewModel(
                     AddressRepositoryGeocoder(it)
                   },
               voteRepository = VoteRepositoryFirestore(),
+              smartLocationRepository = SmartLocationRepositoryGemini(),
           )
         }
       }

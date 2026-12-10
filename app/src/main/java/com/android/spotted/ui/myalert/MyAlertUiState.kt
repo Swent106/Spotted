@@ -7,6 +7,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.smartlocation.SmartLocationSuggestion
 import com.android.spotted.model.thanks.helperIdsOf
 import com.android.spotted.model.trust.TrustLevel
 
@@ -28,6 +29,7 @@ import com.android.spotted.model.trust.TrustLevel
  * @property nowMillis Time of the last sightings update, for "20 min ago".
  * @property showFoundNextSteps True after this owner confirms that the pet is home, while the
  *   full-screen "pet is home" celebration with its optional next steps is shown.
+ * @property smartLocation Where the "Smart location" request stands, see [SmartLocationState].
  *
  * "Mark as found" goes through four states: idle ([canMarkFound]), closing ([isClosing]), closed
  * ([isClosed], the hook the thanks and found form flows start from) and failure ([errorMessage]).
@@ -52,6 +54,7 @@ data class MyAlertUiState(
     val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
+    val smartLocation: SmartLocationState = SmartLocationState.Idle,
 ) {
   /** Hidden sightings that the owner can restore. */
   val hiddenSightings: List<Sighting>
@@ -76,6 +79,34 @@ data class MyAlertUiState(
     get() = alert?.status == AlertStatus.OPEN && !isClosed && !isClosing
 
   /**
+   * "Smart location" can be asked: there is a [likelyArea] (so a confirmed sighting), the alert is
+   * open, and no request is running. When false and not [SmartLocationState.Loading], the button is
+   * unavailable.
+   */
+  val canAskSmartLocation: Boolean
+    get() =
+        likelyArea != null &&
+            alert?.status == AlertStatus.OPEN &&
+            !isClosed &&
+            !isClosing &&
+            smartLocation !is SmartLocationState.Loading
+
+  /**
+   * The suggestion was made from other confirmed sightings than the current ones (one was confirmed
+   * or dismissed since): it may be out of date, so it can be asked again.
+   */
+  val isSmartLocationStale: Boolean
+    get() =
+        (smartLocation as? SmartLocationState.Suggested)?.let {
+          it.basedOn != confirmedSightingIds
+        } == true
+
+  /** Ids of the confirmed sightings, the ones the likely area and Smart location use. */
+  val confirmedSightingIds: Set<String>
+    get() =
+        sightings.filter { it.status == SightingStatus.CONFIRMED }.mapTo(mutableSetOf()) { it.id }
+
+  /**
    * Sightings drawn on the map: dismissed ones and those voted false are hidden there, but stay in
    * the list (greyed, or labelled "Hidden").
    */
@@ -85,4 +116,26 @@ data class MyAlertUiState(
   private companion object {
     val HIDDEN_FROM_MAP = setOf(SightingStatus.DISMISSED, SightingStatus.VOTED_FALSE)
   }
+}
+
+/** Where the "Smart location" request of My alert stands. */
+sealed interface SmartLocationState {
+  /** Not asked yet (the button shows if [MyAlertUiState.canAskSmartLocation]). */
+  data object Idle : SmartLocationState
+
+  /** Waiting for the answer; a second tap is ignored. */
+  data object Loading : SmartLocationState
+
+  /**
+   * The answer.
+   *
+   * @property basedOn ids of the confirmed sightings it was made from, to tell when it is stale.
+   */
+  data class Suggested(
+      val suggestion: SmartLocationSuggestion,
+      val basedOn: Set<String>,
+  ) : SmartLocationState
+
+  /** It failed; [message] is for the owner, never the raw error. It can be asked again. */
+  data class Failed(val message: String) : SmartLocationState
 }

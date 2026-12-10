@@ -152,6 +152,11 @@ class SmartLocationPromptTest {
   }
 
   @Test
+  fun prompt_offersThePlacesNearTool() {
+    assertTrue(prompt().contains("call $PLACES_NEAR_TOOL with a point inside the area"))
+  }
+
+  @Test
   fun prompt_placeAroundTheCentre_saysTheCentreIsInside() {
     val park = Place(PlaceKind.PARK, "Parc", area.center, 0, OverpassParser.HERE)
 

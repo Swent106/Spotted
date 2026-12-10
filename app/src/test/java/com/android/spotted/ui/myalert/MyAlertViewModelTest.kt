@@ -13,10 +13,16 @@ import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAddressRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
+import com.android.spotted.model.fakes.FakeSmartLocationRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
 import com.android.spotted.model.fakes.FakeVoteRepository
+import com.android.spotted.model.places.Place
+import com.android.spotted.model.places.PlaceKind
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.model.smartlocation.Confidence
+import com.android.spotted.model.smartlocation.SmartLocationRepository
+import com.android.spotted.model.smartlocation.SmartLocationSuggestion
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.model.trust.Verdict
@@ -24,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -873,6 +880,7 @@ class MyAlertViewModelTest {
       alertId: String,
       addressRepository: FakeAddressRepository? = null,
       alertRepository: AlertRepository = this.alertRepository,
+      smartLocationRepository: SmartLocationRepository? = null,
   ) =
       MyAlertViewModel(
           alertId = alertId,
@@ -883,7 +891,171 @@ class MyAlertViewModelTest {
           now = { NOW },
           addressRepository = addressRepository,
           voteRepository = voteRepository,
+          smartLocationRepository = smartLocationRepository,
       )
+
+  // ===================== Smart location =====================
+
+  private val suggestion =
+      SmartLocationSuggestion(
+          place = Place(PlaceKind.PARK, "Parc", Location(46.211, 6.111), 40, "N"),
+          confidence = Confidence.HIGH,
+          reason = "Shy cats hide in quiet parks.",
+      )
+
+  private val smartLocation = FakeSmartLocationRepository(Result.success(suggestion))
+
+  /** The owner's open alert, loaded, with one confirmed sighting (so a likely area). */
+  private suspend fun TestScope.loadedWithConfirmedSighting(
+      repository: SmartLocationRepository? = smartLocation,
+  ): MyAlertViewModel {
+    signIn()
+    alertRepository.publishAlert(alert())
+    sightingRepository.reportSighting(sighting(status = SightingStatus.CONFIRMED))
+    val viewModel = viewModel("alert-1", smartLocationRepository = repository)
+    advanceUntilIdle()
+    return viewModel
+  }
+
+  @Test
+  fun smartLocation_noConfirmedSighting_isUnavailable() =
+      runTest(testDispatcher) {
+        signIn()
+        alertRepository.publishAlert(alert())
+        sightingRepository.reportSighting(sighting(status = SightingStatus.PENDING))
+        val viewModel = viewModel("alert-1", smartLocationRepository = smartLocation)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.canAskSmartLocation)
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        assertTrue(smartLocation.requests.isEmpty())
+        assertEquals(SmartLocationState.Idle, viewModel.uiState.value.smartLocation)
+      }
+
+  @Test
+  fun smartLocation_ready_thenLoading_thenSuggestion() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+        assertTrue(viewModel.uiState.value.canAskSmartLocation)
+
+        viewModel.askSmartLocation()
+        assertEquals(SmartLocationState.Loading, viewModel.uiState.value.smartLocation)
+        assertFalse(viewModel.uiState.value.canAskSmartLocation)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(
+            SmartLocationState.Suggested(suggestion, basedOn = setOf("sighting-1")),
+            state.smartLocation,
+        )
+        assertFalse(state.isSmartLocationStale)
+        assertTrue(state.canAskSmartLocation)
+        val (alert, sightings, likelyArea) = smartLocation.requests.single()
+        assertEquals("alert-1", alert.id)
+        assertEquals(state.sightings, sightings)
+        assertEquals(state.likelyArea, likelyArea)
+      }
+
+  @Test
+  fun smartLocation_doubleTap_asksOnce() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+
+        viewModel.askSmartLocation()
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        assertEquals(1, smartLocation.requests.size)
+      }
+
+  @Test
+  fun smartLocation_failure_showsAFixedMessage_andCanBeAskedAgain() =
+      runTest(testDispatcher) {
+        smartLocation.result = Result.failure(IllegalStateException("Quota exceeded for gemini"))
+        val viewModel = loadedWithConfirmedSighting()
+
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        assertEquals(
+            SmartLocationState.Failed(MyAlertViewModel.SMART_LOCATION_FAILED),
+            viewModel.uiState.value.smartLocation,
+        )
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertTrue(viewModel.uiState.value.canAskSmartLocation)
+      }
+
+  @Test
+  fun smartLocation_newConfirmedSighting_makesTheSuggestionStale() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        sightingRepository.reportSighting(
+            sighting(id = "sighting-2", status = SightingStatus.CONFIRMED)
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isSmartLocationStale)
+        assertTrue(state.smartLocation is SmartLocationState.Suggested)
+        assertTrue(state.canAskSmartLocation)
+      }
+
+  @Test
+  fun smartLocation_newPendingSighting_keepsTheSuggestionFresh() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        sightingRepository.reportSighting(
+            sighting(id = "sighting-2", status = SightingStatus.PENDING)
+        )
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isSmartLocationStale)
+      }
+
+  @Test
+  fun smartLocation_signedOut_isIgnored() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+
+        authRepository.signOut()
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        assertTrue(smartLocation.requests.isEmpty())
+        assertEquals(SmartLocationState.Idle, viewModel.uiState.value.smartLocation)
+      }
+
+  @Test
+  fun smartLocation_closedAlert_isUnavailable() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting()
+        viewModel.markFound()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.canAskSmartLocation)
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+        assertTrue(smartLocation.requests.isEmpty())
+      }
+
+  @Test
+  fun smartLocation_withoutARepository_isIgnored() =
+      runTest(testDispatcher) {
+        val viewModel = loadedWithConfirmedSighting(repository = null)
+
+        viewModel.askSmartLocation()
+        advanceUntilIdle()
+
+        assertEquals(SmartLocationState.Idle, viewModel.uiState.value.smartLocation)
+      }
 
   @Test
   fun confirm_dismiss_confirm_countsTheSightingOnceForTrust() =
