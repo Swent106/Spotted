@@ -250,6 +250,32 @@ class EditPetContentTest {
         .assertTextEquals("${filled.description.length}/${Pet.MAX_NOTE_LENGTH}")
   }
 
+  // --- A removed photo kept by a past alert (#669) ---
+
+  @Test
+  fun removedPhotoOnAPastAlert_showsTheNoteWithThePetsName() {
+    setContent(filled.copy(photoUris = listOf("fake://2"), photosOnPastAlerts = setOf("fake://1")))
+
+    composeTestRule
+        .onNodeWithTag(EditPetScreenTestTags.PAST_ALERT_PHOTO_NOTE)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .assertTextEquals("This photo stays on Luna’s past alerts")
+  }
+
+  @Test
+  fun photoOnAPastAlertStillThere_showsNoNote() {
+    setContent(
+        filled.copy(
+            photoUris = listOf("fake://1", "fake://2"),
+            photosOnPastAlerts = setOf("fake://1"),
+        )
+    )
+
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.SAVE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditPetScreenTestTags.PAST_ALERT_PHOTO_NOTE).assertDoesNotExist()
+  }
+
   @Test
   fun saveIsDisabledWithoutAName() {
     setContent(filled.copy(name = ""))
