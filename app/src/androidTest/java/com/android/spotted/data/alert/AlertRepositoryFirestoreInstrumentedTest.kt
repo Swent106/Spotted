@@ -697,6 +697,64 @@ class AlertRepositoryFirestoreInstrumentedTest {
   }
 
   @Test
+  fun closeAlert_withoutDetails_leavesFoundEmpty() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+    nowMillis = 5_000L
+
+    repository.closeAlert(alert.id).getOrThrow()
+
+    // #666: closeAlert without details leaves `found` empty (null, as published), so the found
+    // form can add it once afterwards
+    val stored = firestore.collection("alerts").document(alert.id).get().await()
+    assertNull("found should stay empty", stored.get("found"))
+  }
+
+  @Test
+  fun addFoundDetails_afterClosing_savesThemOnce() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+    nowMillis = 5_000L
+    repository.closeAlert(alert.id).getOrThrow()
+    val found =
+        FoundDetails(
+            location = Location(latitude = 46.01, longitude = 6.02),
+            how = FoundHow.TAG_SCAN,
+            condition = FoundCondition.FINE,
+            distanceKm = 1.9,
+            durationMillis = 4_000L,
+        )
+
+    // Also checks that the rules accept what the app writes
+    val first = repository.addFoundDetails(alert.id, found)
+    val second = repository.addFoundDetails(alert.id, FoundDetails(how = FoundHow.OTHER))
+    firestore.awaitServerAnswers()
+
+    assertTrue("First save should succeed: ${first.exceptionOrNull()?.message}", first.isSuccess)
+    assertTrue("Second save should succeed: ${second.exceptionOrNull()?.message}", second.isSuccess)
+    assertEquals("No rules refusal", emptyList<Any>(), rejections.reasons)
+    assertEquals(
+        alert.copy(status = AlertStatus.CLOSED, closedAtMillis = 5_000L, found = found),
+        repository.getAlertById(alert.id).getOrThrow(),
+    )
+  }
+
+  @Test
+  fun addFoundDetails_onOpenAlert_failsAndWritesNothing() = runBlocking {
+    val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
+
+    val result = repository.addFoundDetails(alert.id, FoundDetails(how = FoundHow.TAG_SCAN))
+
+    assertTrue(result.exceptionOrNull() is IllegalStateException)
+    assertEquals(alert, repository.getAlertById(alert.id).getOrThrow())
+  }
+
+  @Test
+  fun addFoundDetails_missingAlert_fails() = runBlocking {
+    val result = repository.addFoundDetails("missing", FoundDetails(how = FoundHow.TAG_SCAN))
+
+    assertTrue(result.exceptionOrNull() is NoSuchElementException)
+  }
+
+  @Test
   fun closeAlert_twoAtOnce_keepsOneClosingTime() = runBlocking {
     val alert = publishOpenAlert(Location(latitude = 46.0, longitude = 6.0))
     // Two taps (or two phones) closing at the same time, each with its own clock

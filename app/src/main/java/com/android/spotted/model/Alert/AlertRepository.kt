@@ -25,10 +25,19 @@ interface AlertRepository {
 
   /**
    * Closes the alert [alertId], stamps its closing time and saves [found]: where, how and in what
-   * condition the pet was found. Closing is one-way: an alert already closed keeps its first
-   * closing time and found details. Fails with [NoSuchElementException] if it doesn't exist.
+   * condition the pet was found. Without [found] (empty details), no details are saved, so
+   * [addFoundDetails] can add them later. Closing is one-way: an alert already closed keeps its
+   * first closing time and found details. Fails with [NoSuchElementException] if it doesn't exist.
    */
   suspend fun closeAlert(alertId: String, found: FoundDetails = FoundDetails()): Result<Unit>
+
+  /**
+   * Saves [found] on the closed alert [alertId], once: if it already has found details, the first
+   * ones are kept and nothing is written; empty details write nothing either. Fails with
+   * [NoSuchElementException] if the alert doesn't exist, and with [IllegalStateException] if it is
+   * still open.
+   */
+  suspend fun addFoundDetails(alertId: String, found: FoundDetails): Result<Unit>
 
   /**
    * Moves the last seen place of the open alert [alertId] to [location], seen at [seenAtMillis],

@@ -48,24 +48,28 @@ class FoundFormViewModelTest {
   }
 
   @Test
-  fun load_prefillsLastConfirmedSightingAndComputesValues() =
+  fun load_closedAlertWithoutDetails_prefillsAndEnablesSend() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         val viewModel = viewModel()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals(Location(46.01, 6.02), state.foundLocation)
-        assertEquals(2 * HOUR, state.durationMillis)
+        // Lost 2 h before NOW, closed 1 h before NOW: lost for 1 h, whatever the time now
+        assertEquals(HOUR, state.durationMillis)
         assertEquals(1.903, state.distanceKm!!, 0.01)
+        assertNull(state.errorMessage)
+        assertTrue(state.canSubmit)
+        assertTrue(state.canSkip)
       }
 
   @Test
-  fun submit_savesFoundDetailsAndComputedValues() =
+  fun submit_savesDetailsOnTheClosedAlert_andKeepsItsClosing() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         var clock = NOW
         val viewModel =
             FoundFormViewModel(
@@ -78,49 +82,112 @@ class FoundFormViewModelTest {
 
         viewModel.setHow(FoundHow.APP_SIGHTING)
         viewModel.setCondition(FoundCondition.FINE)
-        clock += HOUR
+        clock += 5 * HOUR
         viewModel.submit()
-        clock += HOUR
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertTrue(state.isClosed)
-        assertTrue(state.sent)
-        val closed = alerts.getAlertById(ALERT_ID).getOrThrow()
-        assertEquals(FoundHow.APP_SIGHTING, closed?.found?.how)
-        assertEquals(FoundCondition.FINE, closed?.found?.condition)
-        assertEquals(3 * HOUR, closed?.found?.durationMillis)
-        assertEquals(closed?.found?.durationMillis, state.durationMillis)
-        assertEquals(1.903, closed?.found?.distanceKm!!, 0.01)
+        assertTrue(viewModel.uiState.value.sent)
+        assertFalse(viewModel.uiState.value.canSubmit)
+        val saved = alerts.getAlertById(ALERT_ID).getOrThrow()!!
+        assertEquals(
+            FoundDetails(
+                location = Location(46.01, 6.02),
+                how = FoundHow.APP_SIGHTING,
+                condition = FoundCondition.FINE,
+                distanceKm = saved.found.distanceKm,
+                // Counted until the alert closed, not until the form was sent 5 h later
+                durationMillis = HOUR,
+            ),
+            saved.found,
+        )
+        assertEquals(1.903, saved.found.distanceKm!!, 0.01)
+        assertEquals(AlertStatus.CLOSED, saved.status)
+        assertEquals(NOW - HOUR, saved.closedAtMillis)
+      }
+
+  @Test
+  fun submit_neverClosesTheAlertItself() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("token")
+        alerts.publishAlert(closedAlert())
+        val spy = SpyRepository(alerts)
+        val viewModel =
+            FoundFormViewModel(
+                alertId = ALERT_ID,
+                alertRepository = spy,
+                authRepository = auth,
+                now = { NOW },
+            )
+        advanceUntilIdle()
+        spy.gate.complete(Unit)
+
+        viewModel.submit()
+        advanceUntilIdle()
+
+        // #666: "Yes, Milo is home" closes the alert, the form only adds its details
+        assertEquals(0, spy.closeCalls)
+        assertEquals(1, spy.addCalls)
+      }
+
+  @Test
+  fun closedWithoutClosingTime_countsTheDurationUntilNow() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("token")
+        alerts.publishAlert(closedAlert().copy(closedAtMillis = null))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(2 * HOUR, viewModel.uiState.value.durationMillis)
       }
 
   @Test
   fun missingLostLocation_hasMissingDistanceButKeepsDuration() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert().copy(lostLocation = null))
+        alerts.publishAlert(closedAlert().copy(lostLocation = null))
         val viewModel = viewModel()
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.distanceKm)
-        assertEquals(2 * HOUR, viewModel.uiState.value.durationMillis)
+        assertEquals(HOUR, viewModel.uiState.value.durationMillis)
       }
 
   @Test
-  fun skip_closesWithoutFoundDetails() =
+  fun load_openAlert_isRefusedAndNothingIsWritten() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert().copy(status = AlertStatus.OPEN, closedAtMillis = null))
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        viewModel.skip()
+        assertEquals(FoundFormViewModel.STILL_OPEN, viewModel.uiState.value.errorMessage)
+        assertTrue(viewModel.uiState.value.isLocked)
+        assertFalse(viewModel.uiState.value.canSubmit)
+        viewModel.submit()
+        advanceUntilIdle()
+        val alert = alerts.getAlertById(ALERT_ID).getOrThrow()!!
+        assertEquals(AlertStatus.OPEN, alert.status)
+        assertEquals(FoundDetails(), alert.found)
+      }
+
+  @Test
+  fun load_detailsAlreadySaved_isRefusedAndKeepsThem() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("token")
+        val first = FoundDetails(how = FoundHow.TAG_SCAN)
+        alerts.publishAlert(closedAlert().copy(found = first))
+        val viewModel = viewModel()
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.isClosed)
-        assertTrue(viewModel.uiState.value.sent)
-        val closed = alerts.getAlertById(ALERT_ID).getOrThrow()
-        assertEquals(FoundDetails(), closed?.found)
+        assertEquals(FoundFormViewModel.ALREADY_SAVED, viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.canSubmit)
+        // Leaving is always possible
+        assertTrue(viewModel.uiState.value.canSkip)
+        viewModel.setHow(FoundHow.OTHER)
+        viewModel.submit()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.sent)
+        assertEquals(first, alerts.getAlertById(ALERT_ID).getOrThrow()?.found)
       }
 
   @Test
@@ -134,14 +201,13 @@ class FoundFormViewModelTest {
         assertFalse(viewModel.uiState.value.isLoading)
         assertEquals(FoundFormViewModel.ALERT_NOT_FOUND, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.canSubmit)
-        assertFalse(viewModel.uiState.value.canSkip)
       }
 
   @Test
   fun load_nonOwner_showsNotOwner() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert(ownerId = "someone-else"))
+        alerts.publishAlert(closedAlert(ownerId = "someone-else"))
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -154,7 +220,7 @@ class FoundFormViewModelTest {
   fun load_repositoryFailure_showsLoadError() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         alerts.failure = IllegalStateException("offline")
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -165,48 +231,21 @@ class FoundFormViewModelTest {
       }
 
   @Test
-  fun load_alreadyClosed_setsClosedWithoutEnablingActions() =
-      runTest(dispatcher) {
-        auth.signInWithGoogle("token")
-        alerts.publishAlert(alert().copy(status = AlertStatus.CLOSED, closedAtMillis = NOW - HOUR))
-        val gated = GatedCloseRepository(alerts)
-        val viewModel =
-            FoundFormViewModel(
-                alertId = ALERT_ID,
-                alertRepository = gated,
-                authRepository = auth,
-                now = { NOW },
-            )
-        advanceUntilIdle()
-
-        assertTrue(viewModel.uiState.value.isClosed)
-        // Closed before the form opened: not sent from here, so no celebration
-        assertFalse(viewModel.uiState.value.sent)
-        assertFalse(viewModel.uiState.value.canSubmit)
-        assertFalse(viewModel.uiState.value.canSkip)
-        viewModel.submit()
-        viewModel.skip()
-        advanceUntilIdle()
-        assertEquals(0, gated.closeCalls)
-      }
-
-  @Test
   fun load_signedOut_showsNotOwner() =
       runTest(dispatcher) {
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         val viewModel = viewModel()
         advanceUntilIdle()
 
         assertEquals(FoundFormViewModel.NOT_OWNER, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.canSubmit)
-        assertFalse(viewModel.uiState.value.canSkip)
       }
 
   @Test
   fun setLocation_updatesFoundLocationAndDistance() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -229,15 +268,15 @@ class FoundFormViewModelTest {
       }
 
   @Test
-  fun submitAndSkipWhileSubmitting_areIgnored() =
+  fun submitWhileSubmitting_isIgnored_andSkipWaits() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
-        val gated = GatedCloseRepository(alerts)
+        alerts.publishAlert(closedAlert())
+        val spy = SpyRepository(alerts)
         val viewModel =
             FoundFormViewModel(
                 alertId = ALERT_ID,
-                alertRepository = gated,
+                alertRepository = spy,
                 authRepository = auth,
                 now = { NOW },
             )
@@ -245,48 +284,47 @@ class FoundFormViewModelTest {
 
         viewModel.submit()
         viewModel.submit()
-        viewModel.skip()
         runCurrent()
 
-        assertEquals(1, gated.closeCalls)
+        assertEquals(1, spy.addCalls)
         assertTrue(viewModel.uiState.value.isSubmitting)
-        gated.gate.complete(Unit)
+        assertFalse(viewModel.uiState.value.canSkip)
+        spy.gate.complete(Unit)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isClosed)
+        assertTrue(viewModel.uiState.value.sent)
       }
 
   @Test
   fun submit_failureKeepsFormOpenAndShowsError() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         val viewModel = viewModel()
         advanceUntilIdle()
-        alerts.failure = IllegalStateException("close failed")
+        alerts.failure = IllegalStateException("save failed")
 
         viewModel.submit()
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.sent)
         assertFalse(viewModel.uiState.value.isSubmitting)
-        assertEquals("close failed", viewModel.uiState.value.errorMessage)
+        assertTrue(viewModel.uiState.value.canSubmit)
+        assertEquals("save failed", viewModel.uiState.value.errorMessage)
       }
 
   @Test
-  fun skip_failureKeepsFormOpenAndUsesFallbackError() =
+  fun submit_failureWithoutMessage_usesFallbackError() =
       runTest(dispatcher) {
         auth.signInWithGoogle("token")
-        alerts.publishAlert(alert())
+        alerts.publishAlert(closedAlert())
         val viewModel = viewModel()
         advanceUntilIdle()
         alerts.failure = IllegalStateException()
 
-        viewModel.skip()
+        viewModel.submit()
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isClosed)
-        assertFalse(viewModel.uiState.value.isSubmitting)
-        assertEquals(FoundFormViewModel.CLOSE_FAILED, viewModel.uiState.value.errorMessage)
+        assertEquals(FoundFormViewModel.SAVE_FAILED, viewModel.uiState.value.errorMessage)
       }
 
   @Test
@@ -295,22 +333,28 @@ class FoundFormViewModelTest {
         val viewModel = viewModel()
 
         viewModel.submit()
-        viewModel.skip()
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isClosed)
+        assertFalse(viewModel.uiState.value.sent)
         assertFalse(viewModel.uiState.value.isSubmitting)
       }
 
-  private class GatedCloseRepository(private val delegate: FakeAlertRepository) :
+  /** Counts the writes; [addFoundDetails] waits for [gate], so a save stays in flight. */
+  private class SpyRepository(private val delegate: FakeAlertRepository) :
       AlertRepository by delegate {
     val gate = CompletableDeferred<Unit>()
     var closeCalls = 0
+    var addCalls = 0
 
     override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> {
       closeCalls++
-      gate.await()
       return delegate.closeAlert(alertId, found)
+    }
+
+    override suspend fun addFoundDetails(alertId: String, found: FoundDetails): Result<Unit> {
+      addCalls++
+      gate.await()
+      return delegate.addFoundDetails(alertId, found)
     }
   }
 
@@ -322,14 +366,16 @@ class FoundFormViewModelTest {
           now = { NOW },
       )
 
-  private fun alert(ownerId: String = auth.currentUser.value?.uid ?: ""): Alert =
+  /** Closed by "Yes, Milo is home" 1 h before NOW, without found details yet. */
+  private fun closedAlert(ownerId: String = auth.currentUser.value?.uid ?: ""): Alert =
       Alert(
           id = ALERT_ID,
           petId = "pet-1",
           ownerId = ownerId,
           lastKnownLocation = Location(46.01, 6.02),
           lostAtMillis = NOW - 2 * HOUR,
-          status = AlertStatus.OPEN,
+          status = AlertStatus.CLOSED,
+          closedAtMillis = NOW - HOUR,
           petName = "Milo",
           petSpecies = Species.CAT,
           lostLocation = Location(46.0, 6.0),

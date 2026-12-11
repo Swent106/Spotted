@@ -140,15 +140,34 @@ class AlertRepositoryFirestore(
       updateOpenAlert(alertId) { ref, _ ->
         // A second close is refused by the rules (a closed alert is frozen), so the first closing
         // time and found details are kept
-        startWrite(rejections, ref, WriteKind.ALERT) {
-          it.update(
-              mapOf(
-                  "status" to AlertStatus.CLOSED.name,
-                  "closedAtMillis" to now(),
-                  "found" to found.toDto(),
-              )
-          )
+        // Empty details leave `found` out, so the found form can add it once later (#666)
+        val closing =
+            mapOf("status" to AlertStatus.CLOSED.name, "closedAtMillis" to now()) +
+                if (found == FoundDetails()) emptyMap() else mapOf("found" to found.toDto())
+        startWrite(rejections, ref, WriteKind.ALERT) { it.update(closing) }
+      }
+
+  override suspend fun addFoundDetails(alertId: String, found: FoundDetails): Result<Unit> =
+      try {
+        val ref = db.collection(collectionPath).document(alertId)
+        val snapshot = readOrNull(ref)
+        when {
+          snapshot != null && !snapshot.exists() ->
+              Result.failure(NoSuchElementException("No alert with id $alertId"))
+          // Alerts written before the status field existed count as open, as in the rules
+          snapshot != null && snapshot.getString("status") != AlertStatus.CLOSED.name ->
+              Result.failure(IllegalStateException("Alert $alertId is still open"))
+          // Saved once: the rules refuse a second write, so the first details are kept
+          snapshot?.get("found") != null || found == FoundDetails() -> Result.success(Unit)
+          // Offline and never read (snapshot null): the rules decide when it syncs
+          else ->
+              startWrite(rejections, ref, WriteKind.ALERT) {
+                it.update(mapOf("found" to found.toDto()))
+              }
         }
+      } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        Result.failure(e)
       }
 
   override suspend fun updateLastSeen(

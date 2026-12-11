@@ -132,7 +132,8 @@ object Route {
   /** Optional details about how and where the owner's pet was found. */
   private const val FOUND_FORM_BASE = "found_form"
   const val FOUND_FORM = "$FOUND_FORM_BASE/{$ALERT_ID}"
-  const val FOUND_CLOSED_RESULT = "found_closed"
+  /** Set on My alert once the found form saved its details, so "Milo is home!" reads them. */
+  const val FOUND_SENT_RESULT = "found_sent"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
@@ -499,18 +500,18 @@ fun NavGraphBuilder.homeDestinations(
         @Composable
         (
             alertId: String,
-            foundClosed: Boolean,
-            onFoundClosedHandled: () -> Unit,
-            onMarkFound: () -> Unit,
+            foundSent: Boolean,
+            onFoundSentHandled: () -> Unit,
+            onHowFound: () -> Unit,
             onBack: () -> Unit,
         ) -> Unit =
-        { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
+        { alertId, foundSent, onFoundSentHandled, onHowFound, onBack ->
           MyAlertScreen(
               viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
               onBack = onBack,
-              onMarkFound = onMarkFound,
-              reloadAfterFound = foundClosed,
-              onReloadAfterFoundHandled = onFoundClosedHandled,
+              onHowFound = onHowFound,
+              reloadAfterFound = foundSent,
+              onReloadAfterFoundHandled = onFoundSentHandled,
               onThankHelpers = { navController.navigate(Route.thanks(alertId)) },
           )
         },
@@ -737,14 +738,16 @@ fun NavGraphBuilder.homeDestinations(
   composable(Route.MY_ALERT) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
     // Set by the found form; read as a flow and cleared once handled, not during composition
-    val foundClosed by
+    val foundSent by
         entry.savedStateHandle
-            .getStateFlow(Route.FOUND_CLOSED_RESULT, false)
+            .getStateFlow(Route.FOUND_SENT_RESULT, false)
             .collectAsStateWithLifecycle()
+    // "Yes, Milo is home" closes the alert in My alert itself (#666); only "How was Milo found?"
+    // on the "Milo is home!" screen opens the form
     myAlertContent(
         alertId,
-        foundClosed,
-        { entry.savedStateHandle[Route.FOUND_CLOSED_RESULT] = false },
+        foundSent,
+        { entry.savedStateHandle[Route.FOUND_SENT_RESULT] = false },
         dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
     ) {
       navController.popBackStackSafely()
@@ -756,6 +759,7 @@ fun NavGraphBuilder.homeDestinations(
       navController.popBackStackSafely()
     }
   }
+  // Send, Skip and Back all return to "Milo is home!" in My alert
   composable(Route.FOUND_FORM) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
     foundFormContent(
@@ -764,7 +768,7 @@ fun NavGraphBuilder.homeDestinations(
           navController
               .getBackStackEntry(Route.MY_ALERT)
               .savedStateHandle
-              .set(Route.FOUND_CLOSED_RESULT, true)
+              .set(Route.FOUND_SENT_RESULT, true)
           navController.popBackStackSafely()
         },
         { navController.popBackStackSafely() },

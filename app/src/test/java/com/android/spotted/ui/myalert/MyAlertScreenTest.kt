@@ -55,7 +55,7 @@ class MyAlertScreenTest {
         )
     viewModelState = mutableStateOf(viewModel)
     composeTestRule.setContent {
-      MyAlertScreen(viewModel = viewModelState.value, onBack = { backs++ })
+      MyAlertScreen(viewModel = viewModelState.value, onBack = { backs++ }, onHowFound = {})
     }
     composeTestRule.waitForIdle()
   }

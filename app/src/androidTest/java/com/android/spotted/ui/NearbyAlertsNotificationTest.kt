@@ -149,6 +149,8 @@ class NearbyAlertsNotificationTest {
 
     override suspend fun closeAlert(alertId: String, found: FoundDetails) = error("unused")
 
+    override suspend fun addFoundDetails(alertId: String, found: FoundDetails) = error("unused")
+
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         error("unused")
 

@@ -80,6 +80,22 @@ class FakeAlertRepository(private val now: () -> Long = { 0L }) : AlertRepositor
     return Result.success(Unit)
   }
 
+  override suspend fun addFoundDetails(alertId: String, found: FoundDetails): Result<Unit> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    val alert =
+        alerts.value[alertId]
+            ?: return Result.failure(NoSuchElementException("No alert with id $alertId"))
+    if (alert.status != AlertStatus.CLOSED) {
+      return Result.failure(IllegalStateException("Alert $alertId is still open"))
+    }
+    // Saved once, as in the rules: the first details are kept
+    if (alert.found != FoundDetails()) return Result.success(Unit)
+    alerts.update { it + (alertId to alert.copy(found = found)) }
+    return Result.success(Unit)
+  }
+
   override suspend fun updateLastSeen(
       alertId: String,
       location: Location,
