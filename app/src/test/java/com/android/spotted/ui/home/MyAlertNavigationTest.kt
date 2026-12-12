@@ -53,7 +53,7 @@ class MyAlertNavigationTest {
               )
             },
             // The real screen needs Firebase: its alert id and Back are what matter here
-            myAlertContent = { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
+            myAlertContent = { alertId, foundSent, onFoundSentHandled, onHowFound, onBack ->
               Column {
                 Text("My alert $alertId", Modifier.testTag(MY_ALERT_SCREEN))
                 Button(onClick = onBack, modifier = Modifier.testTag(MY_ALERT_BACK)) {

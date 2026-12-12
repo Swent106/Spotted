@@ -64,13 +64,7 @@ fun FoundFormScreen(
     onBack: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  LaunchedEffect(state.isClosed, state.sent) {
-    when {
-      state.sent -> onDone()
-      // Already closed before this screen opened (e.g. from another device): nothing to celebrate
-      state.isClosed -> onBack()
-    }
-  }
+  LaunchedEffect(state.sent) { if (state.sent) onDone() }
   FoundFormContent(
       state = state,
       petName = state.alert?.petName ?: "your pet",
@@ -78,7 +72,8 @@ fun FoundFormScreen(
       onHowChange = viewModel::setHow,
       onConditionChange = viewModel::setCondition,
       onSend = viewModel::submit,
-      onSkip = viewModel::skip,
+      // Skip saves nothing: back to "Milo is home!"
+      onSkip = onBack,
       onBack = onBack,
   )
 }
@@ -217,7 +212,7 @@ fun FoundFormContent(
             modifier = Modifier.fillMaxWidth().testTag(FoundFormScreenTestTags.SKIP),
         ) {
           Text(
-              "Publish without details",
+              "Skip",
               style = jakarta(14, 18f, FontWeight.Bold, colors.textSecondary),
           )
         }

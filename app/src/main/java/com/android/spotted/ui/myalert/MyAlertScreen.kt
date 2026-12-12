@@ -63,6 +63,7 @@ import coil.compose.AsyncImage
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.alertShareText
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
@@ -157,12 +158,17 @@ data class SightingMarker(
  * actions to the ViewModel. Calls [onBack] on Back, and once the alert is closed ("My pet is
  * home"), since there is nothing left to review. Calls [onThankHelpers] from "Thank your helpers"
  * on the "My pet is home" screen.
+ *
+ * "Yes, Milo is home" always closes the alert through the ViewModel, so the "Milo is home!" screen
+ * shows right away (#666). [onHowFound] opens the optional found form from that screen: it has no
+ * default, so it can't be left unwired again.
  */
 @Composable
 fun MyAlertScreen(
     viewModel: MyAlertViewModel,
     onBack: () -> Unit,
-    onMarkFound: () -> Unit = viewModel::markFound,
+    onHowFound: () -> Unit,
+    /** True once the found form saved its details: the alert is read again to show them. */
     reloadAfterFound: Boolean = false,
     /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
     onReloadAfterFoundHandled: () -> Unit = {},
@@ -185,8 +191,9 @@ fun MyAlertScreen(
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
-      onMarkFound = onMarkFound,
+      onMarkFound = viewModel::markFound,
       onThankHelpers = onThankHelpers,
+      onHowFound = onHowFound,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
@@ -239,6 +246,8 @@ fun MyAlertContent(
         onThankHelpers = onThankHelpers,
         onHowFound = onHowFound,
         onSkip = onSkipFoundNextSteps,
+        // The details can be saved once: after that, the button would lead nowhere
+        showHowFound = closedAlert.found == FoundDetails(),
     )
     return
   }

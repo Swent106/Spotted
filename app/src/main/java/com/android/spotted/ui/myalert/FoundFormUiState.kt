@@ -16,14 +16,19 @@ data class FoundFormUiState(
     val durationMillis: Long? = null,
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
-    val isClosed: Boolean = false,
-    /** True once this screen closed the alert (Send or Skip), not when it was already closed. */
+    /**
+     * True when nothing can be saved here: the alert is still open, or its found details were
+     * already saved (once only). [errorMessage] says which.
+     */
+    val isLocked: Boolean = false,
+    /** True once Send saved the details on the closed alert. */
     val sent: Boolean = false,
     val errorMessage: String? = null,
 ) {
   val canSubmit: Boolean
-    get() = alert != null && !isLoading && !isSubmitting && !isClosed
+    get() = alert != null && !isLoading && !isSubmitting && !isLocked && !sent
 
+  /** Skip writes nothing, so it only waits for a running Send. */
   val canSkip: Boolean
-    get() = alert != null && !isLoading && !isSubmitting && !isClosed
+    get() = !isSubmitting
 }

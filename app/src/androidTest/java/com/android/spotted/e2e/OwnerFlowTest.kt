@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.spotted.model.alert.FoundHow
 import com.android.spotted.ui.addpets.AddPetsScreenTestTags
 import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.myalert.FoundFormScreenTestTags
@@ -23,8 +24,8 @@ import org.junit.runner.RunWith
 /**
  * End-to-end test of the owner's side, with two users on the Firebase emulators: the owner reports
  * their pet missing, a passerby sees the alert on Home and reports a sighting of it, the owner
- * confirms the sighting in My alert and marks the pet as home, and the passerby no longer sees the
- * alert.
+ * confirms the sighting in My alert and marks the pet as home ("Milo is home!" first, then the
+ * optional found form, #666), and the passerby no longer sees the alert.
  *
  * Users take turns on the device: one signs out, the next signs in with another Google account. The
  * sighting has no photo, since the system photo picker can't be driven by a test.
@@ -104,21 +105,31 @@ class OwnerFlowTest : EndToEndTest() {
     node(MyAlertScreenTestTags.PET_HOME_BUTTON).scrollToAndClick()
     waitFor(MyAlertScreenTestTags.PET_HOME_DIALOG, "\"My pet is home\" should ask to confirm")
     node(MyAlertScreenTestTags.PET_HOME_CONFIRM).performClick()
-    waitFor(
-        FoundFormScreenTestTags.SCREEN,
-        "The found-details form should appear after confirmation",
-    )
-    node(FoundFormScreenTestTags.SKIP).performScrollTo().performClick()
+    // #666: the celebration comes first, and the alert is already closed
     waitFor(
         MyAlertScreenTestTags.FOUND_SCREEN,
-        "The pet-home celebration should appear after the found form closes the alert",
+        "\"Milo is home!\" should appear right after confirmation",
     )
+    waitUntil("The alert should be closed before any form") {
+      documents("alerts", "ownerId", ownerId).single()["status"] == "CLOSED"
+    }
+
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).performClick()
+    waitFor(FoundFormScreenTestTags.SCREEN, "\"How was it found?\" should open the form")
+    node(FoundFormScreenTestTags.howChip(FoundHow.APP_SIGHTING)).performScrollTo().performClick()
+    node(FoundFormScreenTestTags.SEND).performScrollTo().performClick()
+    waitFor(MyAlertScreenTestTags.FOUND_SCREEN, "Send should return to \"Milo is home!\"")
+    waitUntil("The details should be saved on the closed alert") {
+      val found = documents("alerts", "ownerId", ownerId).single()["found"] as? Map<*, *>
+      found?.get("how") == FoundHow.APP_SIGHTING.name
+    }
+    waitUntil("The form can't be opened a second time") {
+      !exists(MyAlertScreenTestTags.FOUND_HOW_FOUND)
+    }
+
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
     waitFor(HomeScreenTestTags.SCREEN, "Home should show again once the alert is closed")
     waitUntil("The pet's card should no longer be missing") { !showsMissing(petId) }
-
-    val alert = documents("alerts", "ownerId", ownerId).single()
-    assertEquals("The alert should be closed", "CLOSED", alert["status"])
   }
 
   /**
