@@ -63,6 +63,7 @@ object EditPetScreenTestTags {
   const val ERROR = "editPet_error"
   const val ALLERGIES_ERROR = "editPet_allergiesError"
   const val SAVE_BUTTON = "editPet_saveButton"
+  const val PAST_ALERT_PHOTO_NOTE = "editPet_pastAlertPhotoNote"
   /** Prefix of the [PetDetailsSectionTestTags] of this screen. */
   const val DETAILS = "editPet"
 
@@ -212,6 +213,13 @@ private fun EditPetForm(
             onPhotoError = onPhotoError,
             isSaving = state.saving,
         )
+        if (state.removedPhotoStaysOnPastAlerts) {
+          Text(
+              stringResource(R.string.edit_pet_photo_stays_on_past_alerts, state.name),
+              style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
+              modifier = Modifier.testTag(EditPetScreenTestTags.PAST_ALERT_PHOTO_NOTE),
+          )
+        }
         SectionLabel(R.string.add_pets_name_section)
         FormField(
             value = state.name,

@@ -120,6 +120,7 @@
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
     <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
+    <string name="edit_pet_photo_stays_on_past_alerts">This photo stays on %1$s’s past alerts</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
     <string name="edit_pet_delete_offline">Needs a connection: deleting a pet checks its alerts and photos online</string>
