@@ -62,6 +62,7 @@ import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.rememberDeviceHasCamera
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
@@ -206,7 +207,10 @@ fun ReportSightingContent(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
           Text(
-              "Looks like a ${species.name.lowercase()} · you can correct this",
+              stringResource(
+                  R.string.sighting_photo_detected_species,
+                  stringResource(species.labelRes()).lowercase(),
+              ),
               style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
           )
         }
@@ -336,7 +340,7 @@ fun ReportSightingContent(
                 Column(modifier = Modifier.weight(1f)) {
                   Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
                   Text(
-                      alert.description,
+                      stringResource(alert.species.labelRes()),
                       style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
                   )
                 }
@@ -403,7 +407,7 @@ fun ReportSightingContent(
             Column(modifier = Modifier.weight(1f)) {
               Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
               Text(
-                  alert.description,
+                  stringResource(alert.species.labelRes()),
                   style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
               )
             }

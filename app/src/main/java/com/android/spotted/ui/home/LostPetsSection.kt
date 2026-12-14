@@ -30,7 +30,6 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.ageInYears
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.SightingRepository
-import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta

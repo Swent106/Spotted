@@ -77,12 +77,11 @@ class ReportSightingViewModelTest {
 
   @Test
   fun nearbyAlertOption_propertiesAndEquals() {
-    val option1 = NearbyAlertOption("1", "Milo", "Orange cat", "http://photo.jpg", Species.CAT)
-    val option2 = NearbyAlertOption("1", "Milo", "Orange cat", "http://photo.jpg", Species.CAT)
+    val option1 = NearbyAlertOption("1", "Milo", Species.CAT, "http://photo.jpg")
+    val option2 = NearbyAlertOption("1", "Milo", Species.CAT, "http://photo.jpg")
 
     assertEquals("1", option1.alertId)
     assertEquals("Milo", option1.petName)
-    assertEquals("Orange cat", option1.description)
     assertEquals("http://photo.jpg", option1.photoUrl)
     assertEquals(Species.CAT, option1.species)
     assertEquals(option1, option2)

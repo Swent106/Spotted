@@ -58,7 +58,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )
@@ -135,7 +135,7 @@ class ReportSightingContentTest {
                           NearbyAlertOption(
                               alertId = "alert_1",
                               petName = "Milo",
-                              description = "Orange tabby",
+                              species = Species.CAT,
                           ),
                       ),
               ),
@@ -379,7 +379,7 @@ class ReportSightingContentTest {
                   isOffline = true,
                   savedOffline = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -406,7 +406,7 @@ class ReportSightingContentTest {
                   savedOffline = true,
                   isNoMatchingAlertSelected = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -448,7 +448,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange cat",
+                        species = Species.CAT,
                         photoUrl = "https://example.com/photo.jpg",
                     ),
                 ),
@@ -481,7 +481,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )
