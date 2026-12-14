@@ -109,15 +109,12 @@ abstract class EndToEndTest {
   }
 
   /**
-   * Places the pin of the form's map in its middle: the small map only opens the full-screen one
-   * (#540), where the tap places the pin, then Done closes it. [message] explains a missing pin.
+   * Places the pin of the form's map in its middle: a tap on the small map places it there (#665).
+   * [message] explains a missing pin.
    */
   protected fun placePinInTheMiddleOfTheMap(message: String) {
     node(MapPickerTestTags.MAP).scrollToAndClick()
-    waitFor(MapPickerTestTags.FULL_SCREEN, "Tapping the map should open it in full screen")
-    node(MapPickerTestTags.FULL_SCREEN).performClick()
     waitFor(MapPickerTestTags.RADIUS_LABEL, message)
-    node(MapPickerTestTags.DONE).performClick()
   }
 
   protected fun waitUntil(message: String, condition: () -> Boolean) {
