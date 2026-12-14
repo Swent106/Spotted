@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.editpet
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,7 +21,11 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
+import com.android.spotted.model.photo.InvalidPhotoException
+import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import java.time.ZoneId
@@ -159,9 +164,11 @@ class EditPetViewModel(
         if (uri in pet.photoUrls || uri in uploadedPhotos) continue
         val upload = photoRepository.addPetPhoto(pet.ownerId, pet.id, uri)
         if (upload.isFailure) {
-          _uiState.update {
-            it.copy(saving = false, errorMessage = R.string.edit_pet_photo_upload_error)
-          }
+          // A refused photo says why, so the user can pick another one
+          val message =
+              (upload.exceptionOrNull() as? InvalidPhotoException)?.messageRes()
+                  ?: R.string.edit_pet_photo_upload_error
+          _uiState.update { it.copy(saving = false, errorMessage = message) }
           return@launch
         }
         uploadedPhotos[uri] = upload.getOrThrow()
@@ -336,6 +343,15 @@ class EditPetViewModel(
   }
 
   private fun currentYear(): Int = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).year
+
+  /** What the user is told when the photo they picked is refused. */
+  @StringRes
+  private fun InvalidPhotoException.messageRes(): Int =
+      when (this) {
+        is NotAnImageException -> R.string.photo_not_an_image
+        is PhotoTooSmallException -> R.string.photo_too_small
+        is PhotoTooNarrowException -> R.string.photo_too_narrow
+      }
 
   companion object {
     fun factory(petId: String): ViewModelProvider.Factory = viewModelFactory {

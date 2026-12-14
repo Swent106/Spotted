@@ -2,10 +2,12 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.network.NetworkMonitorAndroid
@@ -24,7 +26,11 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.photo.AnimalDetector
+import com.android.spotted.model.photo.InvalidPhotoException
+import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -90,7 +96,10 @@ class ReportSightingViewModel(
             _uiState.update {
               it.copy(
                   errorMessage =
-                      error.localizedMessage ?: "Location unavailable. Tap to set location on map.",
+                      ReportSightingMessage.Text(
+                          error.localizedMessage
+                              ?: "Location unavailable. Tap to set location on map."
+                      ),
               )
             }
           },
@@ -364,13 +373,19 @@ class ReportSightingViewModel(
   fun submitSighting() {
     val currentUser = authRepository.currentUser.value
     if (currentUser == null) {
-      _uiState.update { it.copy(errorMessage = "You must be signed in to submit a sighting") }
+      _uiState.update {
+        it.copy(
+            errorMessage = ReportSightingMessage.Text("You must be signed in to submit a sighting")
+        )
+      }
       return
     }
 
     val currentState = _uiState.value
     if (!currentState.canSubmit) {
-      _uiState.update { it.copy(errorMessage = "Species and position are required") }
+      _uiState.update {
+        it.copy(errorMessage = ReportSightingMessage.Text("Species and position are required"))
+      }
       return
     }
 
@@ -409,7 +424,9 @@ class ReportSightingViewModel(
           implausibilityMessage(plausibilitySighting, it, nowMillis, online)
         }
         if (refusal != null) {
-          _uiState.update { it.copy(isSubmitting = false, errorMessage = refusal) }
+          _uiState.update {
+            it.copy(isSubmitting = false, errorMessage = ReportSightingMessage.Text(refusal))
+          }
           return@launch
         }
 
@@ -429,6 +446,19 @@ class ReportSightingViewModel(
                   localUri = photoUri,
               )
 
+          // A refused photo (too small, too narrow, not a photo) is never sent, even with an alert:
+          // the user is told why, and can pick another photo or remove it
+          val refused = uploadResult.exceptionOrNull() as? InvalidPhotoException
+          if (refused != null) {
+            _uiState.update {
+              it.copy(
+                  isSubmitting = false,
+                  errorMessage = ReportSightingMessage.Resource(refused.messageRes()),
+              )
+            }
+            return@launch
+          }
+
           // With an alert, the photo is optional: if it can't be uploaded, the sighting is still
           // sent without it
           uploadedPhotoUrl = uploadResult.getOrNull()
@@ -436,7 +466,12 @@ class ReportSightingViewModel(
 
         // Without an alert, the photo is required: don't send the sighting without it
         if (alertId == null && uploadedPhotoUrl == null) {
-          _uiState.update { it.copy(isSubmitting = false, errorMessage = PHOTO_UPLOAD_FAILED) }
+          _uiState.update {
+            it.copy(
+                isSubmitting = false,
+                errorMessage = ReportSightingMessage.Text(PHOTO_UPLOAD_FAILED),
+            )
+          }
           return@launch
         }
 
@@ -450,7 +485,10 @@ class ReportSightingViewModel(
           _uiState.update {
             it.copy(
                 isSubmitting = false,
-                errorMessage = reportResult.exceptionOrNull()?.message ?: "Sighting report failed",
+                errorMessage =
+                    ReportSightingMessage.Text(
+                        reportResult.exceptionOrNull()?.message ?: "Sighting report failed"
+                    ),
             )
           }
         }
@@ -458,7 +496,10 @@ class ReportSightingViewModel(
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isSubmitting = false, errorMessage = e.message ?: "Unexpected error")
+          it.copy(
+              isSubmitting = false,
+              errorMessage = ReportSightingMessage.Text(e.message ?: "Unexpected error"),
+          )
         }
       }
     }
@@ -473,7 +514,11 @@ class ReportSightingViewModel(
     val queued = repository != null && repository.add(sighting, photoUri).isSuccess
     _uiState.update {
       if (queued) it.copy(isSubmitting = false, savedOffline = true)
-      else it.copy(isSubmitting = false, errorMessage = OFFLINE_SAVE_FAILED)
+      else
+          it.copy(
+              isSubmitting = false,
+              errorMessage = ReportSightingMessage.Text(OFFLINE_SAVE_FAILED),
+          )
     }
   }
 
@@ -495,6 +540,15 @@ class ReportSightingViewModel(
     val issues = checkPlausibility(sighting, alert, nowMillis)
     return if (issues.isEmpty()) null else issues.joinToString("\n") { it.message() }
   }
+
+  /** What the user is told when the photo they picked is refused. */
+  @StringRes
+  private fun InvalidPhotoException.messageRes(): Int =
+      when (this) {
+        is NotAnImageException -> R.string.photo_not_an_image
+        is PhotoTooSmallException -> R.string.photo_too_small
+        is PhotoTooNarrowException -> R.string.photo_too_narrow
+      }
 
   /** What the user is told about each [PlausibilityIssue]. */
   private fun PlausibilityIssue.message(): String =

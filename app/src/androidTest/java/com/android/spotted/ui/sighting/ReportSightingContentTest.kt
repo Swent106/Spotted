@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
@@ -287,7 +288,8 @@ class ReportSightingContentTest {
 
   @Test
   fun errorMessage_displayedWhenPresent() {
-    val state = ReportSightingUiState(errorMessage = "Submission failed")
+    val state =
+        ReportSightingUiState(errorMessage = ReportSightingMessage.Text("Submission failed"))
 
     composeTestRule.setContent { ReportSightingContent(state = state) }
 
@@ -296,6 +298,22 @@ class ReportSightingContentTest {
         .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("Submission failed")
+  }
+
+  @Test
+  fun errorMessage_aRefusedPhoto_showsItsReason() {
+    val state =
+        ReportSightingUiState(
+            errorMessage = ReportSightingMessage.Resource(R.string.photo_too_small)
+        )
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.ERROR_MESSAGE)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.photo_too_small))
   }
 
   @Test

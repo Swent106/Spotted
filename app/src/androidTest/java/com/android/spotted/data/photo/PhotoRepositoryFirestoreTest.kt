@@ -6,19 +6,26 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.photo.NotAnImageException
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.decodePhoto
 import com.android.spotted.utils.isCached
+import com.android.spotted.utils.noisyBitmap
+import com.android.spotted.utils.noisyJpeg
 import com.android.spotted.utils.returnsWithoutWaitingForServer
 import com.android.spotted.utils.testJpeg
 import com.android.spotted.utils.whileOffline
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +81,7 @@ class PhotoRepositoryFirestoreTest {
   fun uploadPetPhoto_asOwner_savesTheJpegAndReturnsItsReference() = runTest {
     val petId = newPhotoId()
 
-    val result = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 120, height = 80))
+    val result = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 300, height = 200))
 
     assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
     assertEquals("firestore://photos/$petId", result.getOrThrow())
@@ -82,14 +89,15 @@ class PhotoRepositoryFirestoreTest {
     assertEquals(ownerId, saved["ownerId"])
     assertEquals("image/jpeg", saved["contentType"])
     val image = decode(saved["data"] as String)
-    assertEquals(120, image.width)
-    assertEquals(80, image.height)
+    assertEquals(300, image.width)
+    assertEquals(200, image.height)
   }
 
   @Test
   fun deletePetPhoto_removesTheDocumentAndMissingPhotoIsSuccessful() = runTest {
     val petId = newPhotoId()
-    val url = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 40, height = 40)).getOrThrow()
+    val url =
+        repository.uploadPetPhoto(ownerId, petId, jpeg(width = 200, height = 200)).getOrThrow()
 
     assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
     assertTrue(repository.deletePetPhoto(ownerId, url).isSuccess)
@@ -99,18 +107,18 @@ class PhotoRepositoryFirestoreTest {
   fun addPetPhoto_twice_keepsBothPhotosAndDeletingOneKeepsTheOther() = runTest {
     val petId = newPhotoId()
     val firstUrl =
-        repository.addPetPhoto(ownerId, petId, jpeg(width = 40, height = 30)).getOrThrow()
+        repository.addPetPhoto(ownerId, petId, jpeg(width = 400, height = 300)).getOrThrow()
     val secondUrl =
-        repository.addPetPhoto(ownerId, petId, jpeg(width = 60, height = 30)).getOrThrow()
+        repository.addPetPhoto(ownerId, petId, jpeg(width = 600, height = 300)).getOrThrow()
     val firstId = firstUrl.substringAfterLast('/')
     val secondId = secondUrl.substringAfterLast('/')
     savedPhotoIds += listOf(firstId, secondId)
 
-    assertEquals(40, decode(savedDocument(firstId)["data"] as String).width)
-    assertEquals(60, decode(savedDocument(secondId)["data"] as String).width)
+    assertEquals(400, decode(savedDocument(firstId)["data"] as String).width)
+    assertEquals(600, decode(savedDocument(secondId)["data"] as String).width)
 
     assertTrue(repository.deletePetPhoto(ownerId, firstUrl).isSuccess)
-    assertEquals(60, decode(savedDocument(secondId)["data"] as String).width)
+    assertEquals(600, decode(savedDocument(secondId)["data"] as String).width)
   }
 
   @Test
@@ -152,14 +160,14 @@ class PhotoRepositoryFirestoreTest {
   @Test
   fun uploadPetPhoto_withARotationTag_turnsThePhoto() = runTest {
     val petId = newPhotoId()
-    val photo = jpeg(width = 300, height = 100, orientation = ExifInterface.ORIENTATION_ROTATE_90)
+    val photo = jpeg(width = 600, height = 200, orientation = ExifInterface.ORIENTATION_ROTATE_90)
 
     val result = repository.uploadPetPhoto(ownerId, petId, photo)
 
     assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
     val image = decode(savedDocument(petId)["data"] as String)
-    assertEquals(100, image.width)
-    assertEquals(300, image.height)
+    assertEquals(200, image.width)
+    assertEquals(600, image.height)
   }
 
   @Test
@@ -180,10 +188,106 @@ class PhotoRepositoryFirestoreTest {
     assertTrue(result.isFailure)
   }
 
+  // #687: photos too small, too narrow or not images are refused with their own error, and a photo
+  // is always saved under MAX_BYTES
+
+  @Test
+  fun uploadPetPhoto_withATinyImage_isRefusedAsTooSmall_andNothingIsSaved() = runTest {
+    val photoId = newPhotoId()
+
+    val result = repository.uploadPetPhoto(ownerId, photoId, jpeg(width = 40, height = 40))
+
+    assertRefusedWith<PhotoTooSmallException>(result)
+    assertFalse(photoExists(photoId))
+  }
+
+  @Test
+  fun uploadPetPhoto_withAThinImage_isRefusedAsTooNarrow_andNothingIsSaved() = runTest {
+    val photoId = newPhotoId()
+
+    val result = repository.uploadPetPhoto(ownerId, photoId, jpeg(width = 4000, height = 200))
+
+    assertRefusedWith<PhotoTooNarrowException>(result)
+    assertFalse(photoExists(photoId))
+  }
+
+  @Test
+  fun uploadPetPhoto_atTheLimits_isSaved() = runTest {
+    val minSide = PhotoRepositoryFirestore.MIN_SIDE_PX
+    val longest = minSide * PhotoRepositoryFirestore.MAX_ASPECT_RATIO
+    val square = newPhotoId()
+    val thinnest = newPhotoId()
+
+    val squareResult = repository.uploadPetPhoto(ownerId, square, jpeg(minSide, minSide))
+    val thinnestResult = repository.uploadPetPhoto(ownerId, thinnest, jpeg(longest, minSide))
+
+    assertTrue(squareResult.exceptionOrNull()?.toString(), squareResult.isSuccess)
+    assertTrue(thinnestResult.exceptionOrNull()?.toString(), thinnestResult.isSuccess)
+    assertEquals(longest, decode(savedDocument(thinnest)["data"] as String).width)
+  }
+
+  @Test
+  fun uploadPetPhoto_justUnderTheLimits_isRefused() = runTest {
+    val minSide = PhotoRepositoryFirestore.MIN_SIDE_PX
+    val longest = minSide * PhotoRepositoryFirestore.MAX_ASPECT_RATIO
+
+    assertRefusedWith<PhotoTooSmallException>(
+        repository.uploadPetPhoto(ownerId, newPhotoId(), jpeg(minSide * 2, minSide - 1))
+    )
+    assertRefusedWith<PhotoTooNarrowException>(
+        repository.uploadPetPhoto(ownerId, newPhotoId(), jpeg(longest + 1, minSide))
+    )
+  }
+
+  @Test
+  fun uploadPetPhoto_withAPdf_isRefusedAsNotAnImage() = runTest {
+    val pdf = localFile(".pdf").apply { writeBytes(MINIMAL_PDF.toByteArray(Charsets.US_ASCII)) }
+
+    val result = repository.uploadPetPhoto(ownerId, newPhotoId(), Uri.fromFile(pdf).toString())
+
+    assertRefusedWith<NotAnImageException>(result)
+  }
+
+  @Test
+  fun uploadPetPhoto_withANormalPhoto_isSavedAsBefore() = runTest {
+    val petId = newPhotoId()
+
+    val result = repository.uploadPetPhoto(ownerId, petId, jpeg(width = 1200, height = 900))
+
+    assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
+    val image = decode(savedDocument(petId)["data"] as String)
+    assertEquals(1200, image.width)
+    assertEquals(900, image.height)
+  }
+
+  @Test
+  fun uploadPetPhoto_withANoisyImage_isAlwaysSavedUnderMaxBytes() = runTest {
+    val side = PhotoRepositoryFirestore.MAX_SIDE_PX
+    val petId = newPhotoId()
+
+    val result =
+        repository.uploadPetPhoto(ownerId, petId, noisyJpeg(context, side, side, localFiles))
+
+    assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
+    val saved = Base64.decode(savedDocument(petId)["data"] as String, Base64.NO_WRAP)
+    assertTrue("${saved.size} bytes saved", saved.size <= PhotoRepositoryFirestore.MAX_BYTES)
+    // Where this phone's encoder can't fit it at the lowest quality, it was shrunk again
+    val lowestQuality =
+        ByteArrayOutputStream().use {
+          noisyBitmap(side, side)
+              .compress(Bitmap.CompressFormat.JPEG, PhotoRepositoryFirestore.MIN_QUALITY, it)
+          it.size()
+        }
+    if (lowestQuality > PhotoRepositoryFirestore.MAX_BYTES) {
+      val image = decodePhoto(Base64.encodeToString(saved, Base64.NO_WRAP))
+      assertTrue(image.width <= PhotoRepositoryFirestore.FALLBACK_SIDE_PX)
+    }
+  }
+
   @Test
   fun uploadPetPhoto_forAnotherOwner_isRefusedByTheRules_andReportedOnce() = runTest {
     val photoId = newPhotoId()
-    val result = repository.uploadPetPhoto("someone-else", photoId, jpeg(width = 50, height = 50))
+    val result = repository.uploadPetPhoto("someone-else", photoId, jpeg(width = 200, height = 200))
 
     assertTrue(result.isSuccess)
     rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
@@ -195,7 +299,7 @@ class PhotoRepositoryFirestoreTest {
   @Test
   fun addPetPhoto_andDeletePetPhoto_offline_returnAtOnce_andFollowTheCache() = runTest {
     val petId = newPhotoId()
-    val image = jpeg(width = 64, height = 64)
+    val image = jpeg(width = 256, height = 256)
 
     firestore.whileOffline {
       val url = returnsWithoutWaitingForServer { repository.uploadPetPhoto(ownerId, petId, image) }
@@ -216,7 +320,7 @@ class PhotoRepositoryFirestoreTest {
   fun uploadProfilePhoto_savesItUnderTheUsersProfilePhotoReference() = runTest {
     savedPhotoIds += "profile_$ownerId"
 
-    val result = repository.uploadProfilePhoto(ownerId, jpeg(width = 64, height = 64))
+    val result = repository.uploadProfilePhoto(ownerId, jpeg(width = 256, height = 256))
 
     assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
     assertEquals(repository.profilePhotoUrl(ownerId), result.getOrThrow())
@@ -227,7 +331,7 @@ class PhotoRepositoryFirestoreTest {
   @Test
   fun deleteProfilePhoto_removesTheUsersPhoto_andAMissingPhotoIsSuccessful() = runTest {
     savedPhotoIds += "profile_$ownerId"
-    repository.uploadProfilePhoto(ownerId, jpeg(width = 64, height = 64)).getOrThrow()
+    repository.uploadProfilePhoto(ownerId, jpeg(width = 256, height = 256)).getOrThrow()
 
     assertTrue(repository.deleteProfilePhoto(ownerId).isSuccess)
     assertFalse(photoExists("profile_$ownerId"))
@@ -298,4 +402,19 @@ class PhotoRepositoryFirestoreTest {
       }
 
   private fun decode(base64: String): Bitmap = decodePhoto(base64)
+
+  /** Fails unless [result] failed with an [E]. */
+  private inline fun <reified E : Throwable> assertRefusedWith(result: Result<String>) {
+    val error = result.exceptionOrNull()
+    assertTrue("Expected ${E::class.simpleName}, got ${error ?: result}", error is E)
+  }
+
+  private companion object {
+    /** A valid one-page PDF, as a file app could give instead of a photo. */
+    const val MINIMAL_PDF =
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" +
+            "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+            "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n" +
+            "trailer<</Root 1 0 R>>\n%%EOF\n"
+  }
 }
