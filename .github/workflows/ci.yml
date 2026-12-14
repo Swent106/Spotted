@@ -87,5 +87,8 @@ jobs:
         run: |
           npm install -g firebase-tools@15.38.1 --ignore-scripts
           npm ci --ignore-scripts --prefix firebase
+          npm ci --ignore-scripts --prefix firebase/scripts
       - name: Run rules tests against the emulator
         run: firebase emulators:exec --project demo-spotted-rules --only firestore "npm test --prefix firebase"
+      - name: Run the admin scripts' tests against the emulators
+        run: firebase emulators:exec --project demo-spotted-scripts --only auth,firestore "npm test --prefix firebase/scripts"

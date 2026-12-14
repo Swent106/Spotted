@@ -1,0 +1,10 @@
+{
+  "name": "spotted-admin-scripts",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1 backfill-created-at.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0"
+  }
+}
