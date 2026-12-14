@@ -189,11 +189,11 @@ Instrumented and end-to-end tests need an emulator or a phone (`adb devices`) **
 Firebase emulators. CI runs them the same way:
 
 ```bash
-firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore \
   "./gradlew testDebugUnitTest connectedDebugAndroidTest jacocoTestReport"
 
 # Only the end-to-end tests
-firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore \
   "./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.android.spotted.e2e"
 
 # Security rules tests
