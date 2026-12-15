@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
 import com.android.spotted.model.notification.NotificationPreferences
+import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
@@ -28,7 +29,8 @@ import org.junit.runner.RunWith
 
 /**
  * The conflict rule of #621 for the notification settings (#689): the user turns off a different
- * switch on each of two phones while both are offline. Both switches stay off.
+ * switch on each of two phones while both are offline. Both switches stay off. The quiet hours
+ * change as one unit: the last phone to reach the server sets both times.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationPreferencesTwoPhonesTest {
@@ -107,6 +109,40 @@ class NotificationPreferencesTwoPhonesTest {
         loaded.copy(lostPetNearHome = false, thanksReceived = false),
         repositoryA.getPreferences(uid).getOrThrow(),
     )
+    rejectionsA.assertReported(emptyList(), firestoreA)
+    rejectionsB.assertReported(emptyList(), firestoreB)
+  }
+
+  @Test
+  fun quietHoursOffOnB_startChangedOnA_bReachesServerFirst_aWinsAndNothingIsRefused() = runTest {
+    val loaded =
+        NotificationPreferences(quietHours = QuietHours(startMinute = 22 * 60, endMinute = 7 * 60))
+    repositoryA.savePreferences(uid, loaded).getOrThrow()
+    firestoreA.awaitServerAnswers()
+    assertEquals(loaded, repositoryB.getPreferences(uid).getOrThrow())
+    val laterStart = loaded.copy(quietHours = QuietHours(startMinute = 23 * 60, endMinute = 7 * 60))
+
+    setNetwork(enabled = false, firestoreA, firestoreB)
+    try {
+      assertTrue(
+          returnsWithoutWaitingForServer {
+            repositoryB.savePreferences(uid, loaded.copy(quietHours = null), loaded)
+          }
+              .isSuccess
+      )
+      assertTrue(
+          returnsWithoutWaitingForServer { repositoryA.savePreferences(uid, laterStart, loaded) }
+              .isSuccess
+      )
+      // B deletes both times first; sending only A's new start would leave a start with no end
+      setNetwork(enabled = true, firestoreB)
+      firestoreB.awaitServerAnswers()
+    } finally {
+      setNetwork(enabled = true, firestoreA, firestoreB)
+    }
+    firestoreA.awaitServerAnswers()
+
+    assertEquals(laterStart, repositoryA.getPreferences(uid).getOrThrow())
     rejectionsA.assertReported(emptyList(), firestoreA)
     rejectionsB.assertReported(emptyList(), firestoreB)
   }

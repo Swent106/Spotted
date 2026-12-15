@@ -57,9 +57,9 @@ class NotificationPreferencesRepositoryFirestore(
 
   /**
    * Writes only in the `notificationPrefs` map, without waiting for the server (see [startWrite]):
-   * with [before], only the keys that changed (`notificationPrefs.<key>`, #689), else the whole
-   * map. A missing profile is refused by the rules (`PERMISSION_DENIED`, reported to [rejections]),
-   * and nothing is created.
+   * with [before], only the keys that changed (`notificationPrefs.<key>`, #689, the quiet hours as
+   * one unit), else the whole map. A missing profile is refused by the rules (`PERMISSION_DENIED`,
+   * reported to [rejections]), and nothing is created.
    */
   override suspend fun savePreferences(
       uid: String,
@@ -71,10 +71,12 @@ class NotificationPreferencesRepositoryFirestore(
         else {
           val old = before.toMap()
           val new = preferences.toMap()
+          val changed = (old.keys + new.keys).filter { old[it] != new[it] }.toSet()
+          // The rules check the quiet hours as one unit, so both times are sent (or both deleted):
+          // merged with another phone's times, they could make a pair the rules refuse
+          val keys = if (changed.any { it in QUIET_KEYS }) changed + QUIET_KEYS else changed
           // A key now missing (quiet hours turned off) is deleted
-          (old.keys + new.keys)
-              .filter { old[it] != new[it] }
-              .associate { "$PREFERENCES_FIELD.$it" to (new[it] ?: FieldValue.delete()) }
+          keys.associate { "$PREFERENCES_FIELD.$it" to (new[it] ?: FieldValue.delete()) }
         }
     // update() refuses an empty map, and there is nothing to send
     if (changes.isEmpty()) return Result.success(Unit)
@@ -125,5 +127,6 @@ class NotificationPreferencesRepositoryFirestore(
     const val THANKS_RECEIVED = "thanksReceived"
     const val QUIET_START = "quietHoursStartMinute"
     const val QUIET_END = "quietHoursEndMinute"
+    val QUIET_KEYS = setOf(QUIET_START, QUIET_END)
   }
 }
