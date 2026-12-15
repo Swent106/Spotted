@@ -9,6 +9,7 @@ import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,17 +56,30 @@ class NotificationPreferencesRepositoryFirestore(
       .conflate()
 
   /**
-   * Replaces only the `notificationPrefs` map, without waiting for the server (see [startWrite]). A
-   * missing profile is refused by the rules (`PERMISSION_DENIED`, reported to [rejections]), and
-   * nothing is created.
+   * Writes only in the `notificationPrefs` map, without waiting for the server (see [startWrite]):
+   * with [before], only the keys that changed (`notificationPrefs.<key>`, #689), else the whole
+   * map. A missing profile is refused by the rules (`PERMISSION_DENIED`, reported to [rejections]),
+   * and nothing is created.
    */
   override suspend fun savePreferences(
       uid: String,
       preferences: NotificationPreferences,
-  ): Result<Unit> =
-      startWrite(rejections, users.document(uid), WriteKind.PREFERENCES) {
-        it.update(PREFERENCES_FIELD, preferences.toMap())
-      }
+      before: NotificationPreferences?,
+  ): Result<Unit> {
+    val changes: Map<String, Any> =
+        if (before == null) mapOf(PREFERENCES_FIELD to preferences.toMap())
+        else {
+          val old = before.toMap()
+          val new = preferences.toMap()
+          // A key now missing (quiet hours turned off) is deleted
+          (old.keys + new.keys)
+              .filter { old[it] != new[it] }
+              .associate { "$PREFERENCES_FIELD.$it" to (new[it] ?: FieldValue.delete()) }
+        }
+    // update() refuses an empty map, and there is nothing to send
+    if (changes.isEmpty()) return Result.success(Unit)
+    return startWrite(rejections, users.document(uid), WriteKind.PREFERENCES) { it.update(changes) }
+  }
 
   private fun DocumentSnapshot.toPreferences(uid: String): NotificationPreferences {
     if (!exists()) {

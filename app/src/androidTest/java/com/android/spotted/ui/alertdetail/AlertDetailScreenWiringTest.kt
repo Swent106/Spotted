@@ -231,7 +231,7 @@ class AlertDetailScreenWiringTest {
             UserProfile(uid = uid, name = "Me", email = "me@spotted.test", homeLocation = HOME)
         )
 
-    override suspend fun saveUser(user: UserProfile) = Result.success(Unit)
+    override suspend fun saveUser(user: UserProfile, loaded: UserProfile?) = Result.success(Unit)
 
     override suspend fun deleteUser(uid: String) = Result.success(Unit)
   }

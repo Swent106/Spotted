@@ -41,6 +41,8 @@ class PersonalInfoViewModel(
   val uiState: StateFlow<PersonalInfoUiState> = _uiState.asStateFlow()
 
   private var profileLoad: Job? = null
+  // The profile as loaded, so a save sends only what the form changed (#689)
+  private var loadedProfile: UserProfile? = null
   private var suggestionSearch: Job? = null
 
   init {
@@ -65,6 +67,7 @@ class PersonalInfoViewModel(
             }
             return@launch
           }
+      loadedProfile = profile
       // The name is saved as one string: the first word is the first name, the rest the last
       // name
       val firstName = profile.name.substringBefore(' ')
@@ -308,9 +311,12 @@ class PersonalInfoViewModel(
         }
       }
       userRepository
-          .saveUser(profile)
+          .saveUser(profile, loaded = loadedProfile)
           .fold(
-              onSuccess = { _uiState.update { it.copy(isSaving = false, isSaved = true) } },
+              onSuccess = {
+                loadedProfile = profile
+                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+              },
               onFailure = {
                 _uiState.update {
                   it.copy(isSaving = false, isSaved = false, errorMessage = SAVE_FAILED)

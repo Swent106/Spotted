@@ -265,8 +265,11 @@ class NearbyAlertsViewModelTest {
       error("broken")
     }
 
-    override suspend fun savePreferences(uid: String, preferences: NotificationPreferences) =
-        error("broken")
+    override suspend fun savePreferences(
+        uid: String,
+        preferences: NotificationPreferences,
+        before: NotificationPreferences?,
+    ): Result<Unit> = error("broken")
   }
 
   private class RecordingNotifier : Notifier {

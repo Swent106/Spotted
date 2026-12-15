@@ -342,6 +342,24 @@ class PersonalInfoViewModelTest {
       }
 
   @Test
+  fun phoneChangedOnAnotherPhone_isKept_whenThisFormSavesOnlyANewName() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val editing = viewModelFor(userRepository)
+        advanceUntilIdle()
+        // The other phone saves a new phone number while this form is open
+        userRepository.saveUser(savedProfile().copy(phone = "+41 78 000 00 00"))
+
+        editing.onFirstNameChanged("Jo")
+        editing.saveProfile()
+        advanceUntilIdle()
+
+        val saved = userRepository.getUser("user-1").getOrThrow()
+        assertEquals("Jo Lee Curtis", saved.name)
+        assertEquals("+41 78 000 00 00", saved.phone)
+      }
+
+  @Test
   fun invalidPhone_showsAnErrorAndIsNotSaved() =
       runTest(testDispatcher) {
         fillRequiredFields()

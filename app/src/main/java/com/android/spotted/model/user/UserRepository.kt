@@ -1,3 +1,4 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.model.user
 
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +13,11 @@ interface UserRepository {
    */
   fun observeUser(uid: String): Flow<Result<UserProfile>> = flow { emit(getUser(uid)) }
 
-  suspend fun saveUser(user: UserProfile): Result<Unit>
+  /**
+   * Saves [user]. Pass [loaded], the profile as it was loaded before the edit, to send only the
+   * fields that differ from it: an edit made meanwhile on another phone to other fields is kept.
+   */
+  suspend fun saveUser(user: UserProfile, loaded: UserProfile? = null): Result<Unit>
 
   /** Deletes the profile of user [uid]. Deleting a profile that doesn't exist succeeds. */
   suspend fun deleteUser(uid: String): Result<Unit>
