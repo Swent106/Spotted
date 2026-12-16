@@ -296,7 +296,6 @@ fun ReportSightingContent(
           title = stringResource(R.string.sighting_map_title),
           modifier = Modifier.fillMaxWidth().height(200.dp),
           hint = "Tap the map to place or adjust the pin",
-          pinOnly = true,
       )
 
       if (state.isAlertPreselected) {
