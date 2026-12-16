@@ -2713,6 +2713,33 @@ describe("Firestore photo access rules", () => {
     await assertSucceeds(writePhoto("user-1", "profile_user-1"));
     await assertFails(writePhoto("user-2", "profile_user-1"));
     await assertFails(writePhoto("user-1", "profile_user-1_extra"));
+    // Without a uid, it is nobody's profile
+    await assertFails(writePhoto("user-1", "profile_"));
+  });
+
+  it("photo update: its owner is denied once the pet belongs to another user", async () => {
+    // user-2 saved the photo, then the pet went to user-1
+    await seedPhoto("pet-1_uuid", "user-2");
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // The pet's owner can't take over a photo saved by someone else either
+    await assertFails(writePhoto("user-1", "pet-1_uuid"));
+  });
+
+  it("photo of a new pet: is allowed until another user saves the pet", async () => {
+    await assertSucceeds(writePhoto("user-2", "pet-9_first"));
+
+    await seedOwner("pets", "pet-9", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-9_second"));
+  });
+
+  it("photo id: only the part before the first underscore says what it belongs to", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_a_b"));
+    await assertFails(writePhoto("user-2", "pet-1_a_b"));
   });
 
   it("photo delete: the owner is allowed, other users are denied", async () => {
