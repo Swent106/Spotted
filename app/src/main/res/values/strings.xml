@@ -397,4 +397,18 @@
     <string name="my_sightings_after_found">Seen after %1$s was found · thanks anyway</string>
     <string name="my_sightings_not_their_pet">Owner says it’s not %1$s</string>
     <string name="my_sightings_hidden">Hidden after other helpers’ votes</string>
+    <string name="moderation_report">Report</string>
+    <string name="moderation_reported">Reported</string>
+    <string name="moderation_block">Block</string>
+    <string name="moderation_cancel">Cancel</string>
+    <string name="moderation_block_title">Block this person?</string>
+    <string name="moderation_block_message">You won’t see their sightings or alerts any more, and they won’t know. You can unblock them in Settings.</string>
+    <string name="moderation_block_confirm">Block</string>
+    <string name="moderation_report_title">Report this person</string>
+    <string name="moderation_report_message">Why are you reporting them? Spotted’s team reviews every report. They won’t see it.</string>
+    <string name="moderation_report_send">Send report</string>
+    <string name="moderation_reason_fake_sighting">Fake sightings</string>
+    <string name="moderation_reason_spam">Spam</string>
+    <string name="moderation_reason_inappropriate">Inappropriate</string>
+    <string name="moderation_reason_other">Other</string>
 </resources>

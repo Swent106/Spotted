@@ -7,6 +7,8 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MyAlertUiStateTest {
@@ -71,6 +73,17 @@ class MyAlertUiStateTest {
         )
 
     assertEquals(0, state.helperCount)
+  }
+
+  @Test
+  fun canModerate_anyReporterButTheOwner_andOnlyWithAnAlert() {
+    val helper = sighting("h", SightingStatus.PENDING, reporterId = "helper")
+    val own = sighting("own", SightingStatus.PENDING, reporterId = ownerAlert.ownerId)
+    val state = MyAlertUiState(alert = ownerAlert, sightings = listOf(helper, own))
+
+    assertTrue(state.canModerate(helper))
+    assertFalse(state.canModerate(own))
+    assertFalse(MyAlertUiState(sightings = listOf(helper)).canModerate(helper))
   }
 
   private val ownerAlert =

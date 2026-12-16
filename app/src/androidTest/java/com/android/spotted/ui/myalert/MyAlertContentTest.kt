@@ -26,6 +26,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -35,6 +36,7 @@ import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.trust.TrustLevel
+import com.android.spotted.ui.components.ModerationTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,6 +67,8 @@ class MyAlertContentTest {
       onSkipFoundNextSteps: () -> Unit = {},
       onBack: () -> Unit = {},
       onShare: () -> Unit = {},
+      onBlock: (String) -> Unit = {},
+      onReport: (String, ReportReason) -> Unit = { _, _ -> },
   ) {
     composeTestRule.setContent {
       MyAlertContent(
@@ -72,6 +76,8 @@ class MyAlertContentTest {
           onBack = onBack,
           onConfirm = onConfirm,
           onDismiss = onDismiss,
+          onBlock = onBlock,
+          onReport = onReport,
           onMarkFound = onMarkFound,
           onThankHelpers = onThankHelpers,
           onHowFound = onHowFound,
@@ -581,6 +587,82 @@ class MyAlertContentTest {
 
     node(MyAlertScreenTestTags.LIKELY_AREA).assertExists()
     composeTestRule.onNodeWithText("Most likely area · 400 m").assertExists()
+  }
+
+  @Test
+  fun block_confirmBlocksTheReporter_cancelDoesNot() {
+    val blocked = mutableListOf<String>()
+    setContent(
+        MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)),
+        onBlock = { blocked += it },
+    )
+
+    node(MyAlertScreenTestTags.block(PENDING.id)).performScrollTo().performClick()
+    node(ModerationTestTags.BLOCK_DIALOG).assertIsDisplayed()
+    node(ModerationTestTags.BLOCK_CANCEL).performClick()
+    node(ModerationTestTags.BLOCK_DIALOG).assertDoesNotExist()
+    assertTrue(blocked.isEmpty())
+
+    node(MyAlertScreenTestTags.block(PENDING.id)).performScrollTo().performClick()
+    node(ModerationTestTags.BLOCK_CONFIRM).performClick()
+
+    assertEquals(listOf(PENDING.id), blocked)
+    node(ModerationTestTags.BLOCK_DIALOG).assertDoesNotExist()
+  }
+
+  @Test
+  fun report_sendsOnlyOnceAReasonIsPicked() {
+    val reports = mutableListOf<Pair<String, ReportReason>>()
+    setContent(
+        MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(PENDING)),
+        onReport = { id, reason -> reports += id to reason },
+    )
+
+    node(MyAlertScreenTestTags.report(PENDING.id)).performScrollTo().performClick()
+    node(ModerationTestTags.REPORT_SEND).assertIsNotEnabled()
+    node(ModerationTestTags.reason(ReportReason.SPAM)).performClick()
+    node(ModerationTestTags.REPORT_SEND).assertIsEnabled().performClick()
+
+    assertEquals(listOf(PENDING.id to ReportReason.SPAM), reports)
+    node(ModerationTestTags.REPORT_DIALOG).assertDoesNotExist()
+  }
+
+  @Test
+  fun reportedSighting_cannotBeReportedAgain() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            reportedSightingIds = setOf(PENDING.id),
+        )
+    )
+
+    node(MyAlertScreenTestTags.report(PENDING.id)).performScrollTo().assertIsNotEnabled()
+    composeTestRule.onNodeWithText("Reported").assertExists()
+  }
+
+  @Test
+  fun ownersOwnSighting_hasNoBlockNorReport() {
+    val own = PENDING.copy(reporterId = MILO_ALERT.ownerId)
+    setContent(MyAlertUiState(isLoading = false, alert = MILO_ALERT, sightings = listOf(own)))
+
+    node(MyAlertScreenTestTags.block(own.id)).assertDoesNotExist()
+    node(MyAlertScreenTestTags.report(own.id)).assertDoesNotExist()
+  }
+
+  @Test
+  fun moderationError_isShown() {
+    setContent(
+        MyAlertUiState(
+            isLoading = false,
+            alert = MILO_ALERT,
+            sightings = listOf(PENDING),
+            moderationErrorMessage = "Couldn't block. Try again.",
+        )
+    )
+
+    node(MyAlertScreenTestTags.MODERATION_ERROR).assertTextEquals("Couldn't block. Try again.")
   }
 
   @Test
