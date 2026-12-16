@@ -1417,6 +1417,85 @@ class ReportSightingViewModelTest {
   }
 
   @Test
+  fun submitSighting_offlineOnAnAlertWithARefusedPhoto_showsTheReasonAndQueuesNothing() = runTest {
+    // Queued, it would be dropped once sent (see isSightingRefusal): the user is told now instead
+    val alerts = FakeAlertRepository().apply { publishAlert(alertOwnedBy("someone-else")) }
+    val vm = offlineViewModel(alerts).onAlert()
+    vm.setPhotoUri(PHOTO)
+    val refusals =
+        mapOf(
+            PhotoTooSmallException(PHOTO, 150, 150) to R.string.photo_too_small,
+            PhotoTooNarrowException(PHOTO, 4000, 200) to R.string.photo_too_narrow,
+            NotAnImageException(PHOTO) to R.string.photo_not_an_image,
+        )
+
+    refusals.forEach { (refusal, message) ->
+      photoRepository.checkFailure = refusal
+      vm.submitSighting()
+
+      val state = vm.uiState.value
+      assertEquals(ReportSightingMessage.Resource(message), state.errorMessage)
+      assertFalse(state.isSubmitting)
+      assertFalse(state.savedOffline)
+    }
+    assertTrue(pendingSightings.pending.isEmpty())
+    assertTrue(photoRepository.uploadedPhotos.isEmpty())
+  }
+
+  @Test
+  fun submitSighting_offlineAfterARefusedPhotoIsReplaced_queuesTheNewPhoto() = runTest {
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    photoRepository.checkFailure = PhotoTooSmallException(PHOTO, 150, 150)
+    vm.submitSighting()
+
+    photoRepository.checkFailure = null
+    vm.setPhotoUri("content://photos/bigger")
+    vm.submitSighting()
+
+    assertEquals(listOf(PHOTO, "content://photos/bigger"), photoRepository.checkedUris)
+    assertEquals("content://photos/bigger", pendingSightings.pending.single().photoUri)
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_offlineWhenThePhotoCheckFailsForAnotherReason_isStillQueued() = runTest {
+    // Only a refused photo stops it: any other error is left to the sending, as before
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    photoRepository.checkFailure = IllegalStateException("can't read the photo now")
+
+    vm.submitSighting()
+
+    assertEquals(PHOTO, pendingSightings.pending.single().photoUri)
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_offlineWithoutAPhoto_checksNothing() = runTest {
+    val alerts = FakeAlertRepository().apply { publishAlert(alertOwnedBy("someone-else")) }
+    val vm = offlineViewModel(alerts).onAlert()
+
+    vm.submitSighting()
+
+    assertTrue(photoRepository.checkedUris.isEmpty())
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_online_doesNotCheckThePhotoBeforeUploadingIt() = runTest {
+    // Online, the upload itself refuses the photo (see the tests above)
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    network.online = true
+
+    vm.submitSighting()
+
+    assertTrue(photoRepository.checkedUris.isEmpty())
+    assertTrue(vm.uiState.value.submitted)
+  }
+
+  @Test
   fun submitSighting_offlineOnAnAlertThatCantBeLoaded_isStillQueued() = runTest {
     val alerts = FakeAlertRepository().apply { failure = Exception("Offline") }
     val vm = offlineViewModel(alerts).onAlert()

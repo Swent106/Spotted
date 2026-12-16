@@ -2,12 +2,10 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.network.NetworkMonitorAndroid
@@ -27,10 +25,7 @@ import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.photo.AnimalDetector
 import com.android.spotted.model.photo.InvalidPhotoException
-import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
-import com.android.spotted.model.photo.PhotoTooNarrowException
-import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -41,6 +36,7 @@ import com.android.spotted.model.sighting.PlausibilityIssue
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.checkPlausibility
+import com.android.spotted.ui.components.messageRes
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -432,6 +428,16 @@ class ReportSightingViewModel(
 
         // Offline: keep it on the phone with its local photo, it is sent once the network is back
         if (!online) {
+          // A refused photo would get the whole sighting dropped once sent: tell the user now,
+          // while they can still pick another photo or remove it
+          val refusedPhoto =
+              currentState.photoUri?.let {
+                photoRepository.checkPhoto(it).exceptionOrNull() as? InvalidPhotoException
+              }
+          if (refusedPhoto != null) {
+            showRefusedPhoto(refusedPhoto)
+            return@launch
+          }
           queue(plausibilitySighting, currentState.photoUri)
           return@launch
         }
@@ -450,12 +456,7 @@ class ReportSightingViewModel(
           // the user is told why, and can pick another photo or remove it
           val refused = uploadResult.exceptionOrNull() as? InvalidPhotoException
           if (refused != null) {
-            _uiState.update {
-              it.copy(
-                  isSubmitting = false,
-                  errorMessage = ReportSightingMessage.Resource(refused.messageRes()),
-              )
-            }
+            showRefusedPhoto(refused)
             return@launch
           }
 
@@ -505,6 +506,16 @@ class ReportSightingViewModel(
     }
   }
 
+  /** Stops submitting and tells the user why their photo is [refused]; nothing is sent. */
+  private fun showRefusedPhoto(refused: InvalidPhotoException) {
+    _uiState.update {
+      it.copy(
+          isSubmitting = false,
+          errorMessage = ReportSightingMessage.Resource(refused.messageRes()),
+      )
+    }
+  }
+
   /**
    * Queues [sighting] with the photo at [photoUri] in [pendingSightingRepository], and tells the
    * user it will be sent later, or that it couldn't be saved.
@@ -540,15 +551,6 @@ class ReportSightingViewModel(
     val issues = checkPlausibility(sighting, alert, nowMillis)
     return if (issues.isEmpty()) null else issues.joinToString("\n") { it.message() }
   }
-
-  /** What the user is told when the photo they picked is refused. */
-  @StringRes
-  private fun InvalidPhotoException.messageRes(): Int =
-      when (this) {
-        is NotAnImageException -> R.string.photo_not_an_image
-        is PhotoTooSmallException -> R.string.photo_too_small
-        is PhotoTooNarrowException -> R.string.photo_too_narrow
-      }
 
   /** What the user is told about each [PlausibilityIssue]. */
   private fun PlausibilityIssue.message(): String =

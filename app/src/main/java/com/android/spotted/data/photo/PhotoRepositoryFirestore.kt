@@ -93,6 +93,16 @@ class PhotoRepositoryFirestore(
 
   override fun profilePhotoUrl(userId: String) = photoUrl(profilePhotoId(userId))
 
+  override suspend fun checkPhoto(localUri: String): Result<Unit> =
+      try {
+        withContext(Dispatchers.IO) { checkedBounds(Uri.parse(localUri)) }
+        Result.success(Unit)
+      } catch (exception: CancellationException) {
+        throw exception
+      } catch (exception: Exception) {
+        Result.failure(exception)
+      }
+
   /** Saves the image at [localUri] as `photos/{photoId}`, owned by [ownerId]. */
   private suspend fun upload(photoId: String, ownerId: String, localUri: String): Result<String> =
       try {
@@ -125,10 +135,7 @@ class PhotoRepositoryFirestore(
    */
   private fun compress(uri: Uri): ByteArray {
     val resolver = context.applicationContext.contentResolver
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-    // Checked on the size alone, so a huge or thin image is refused without being decoded
-    checkSize(uri, bounds.outWidth, bounds.outHeight)
+    val bounds = checkedBounds(uri)
     // Decode at a power-of-two fraction first, so a big camera photo doesn't fill the memory
     var sampleSize = 1
     while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MAX_SIDE_PX) {
@@ -156,6 +163,20 @@ class PhotoRepositoryFirestore(
         else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
 
     return fitInMaxBytes(bitmap)
+  }
+
+  /**
+   * Reads the size of the image at [uri] without decoding it, and refuses it with [checkSize]: a
+   * huge or thin image is refused without being loaded into memory. Blocking: call it on
+   * [Dispatchers.IO].
+   */
+  private fun checkedBounds(uri: Uri): BitmapFactory.Options {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.applicationContext.contentResolver.openInputStream(uri).use {
+      BitmapFactory.decodeStream(it, null, bounds)
+    }
+    checkSize(uri, bounds.outWidth, bounds.outHeight)
+    return bounds
   }
 
   /**

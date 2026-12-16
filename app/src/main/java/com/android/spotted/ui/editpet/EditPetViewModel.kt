@@ -2,7 +2,6 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.editpet
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -22,11 +21,9 @@ import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.photo.InvalidPhotoException
-import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
-import com.android.spotted.model.photo.PhotoTooNarrowException
-import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -343,15 +340,6 @@ class EditPetViewModel(
   }
 
   private fun currentYear(): Int = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).year
-
-  /** What the user is told when the photo they picked is refused. */
-  @StringRes
-  private fun InvalidPhotoException.messageRes(): Int =
-      when (this) {
-        is NotAnImageException -> R.string.photo_not_an_image
-        is PhotoTooSmallException -> R.string.photo_too_small
-        is PhotoTooNarrowException -> R.string.photo_too_narrow
-      }
 
   companion object {
     fun factory(petId: String): ViewModelProvider.Factory = viewModelFactory {

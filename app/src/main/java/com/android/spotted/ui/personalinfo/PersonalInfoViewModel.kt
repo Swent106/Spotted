@@ -1,12 +1,10 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.personalinfo
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.android.spotted.R
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
@@ -18,12 +16,10 @@ import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.photo.InvalidPhotoException
-import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
-import com.android.spotted.model.photo.PhotoTooNarrowException
-import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.messageRes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -346,15 +342,6 @@ class PersonalInfoViewModel(
   fun onSavedHandled() {
     _uiState.update { it.copy(isSaved = false) }
   }
-
-  /** What the user is told when the photo they picked is refused. */
-  @StringRes
-  private fun InvalidPhotoException.messageRes(): Int =
-      when (this) {
-        is NotAnImageException -> R.string.photo_not_an_image
-        is PhotoTooSmallException -> R.string.photo_too_small
-        is PhotoTooNarrowException -> R.string.photo_too_narrow
-      }
 
   companion object {
     const val MIN_SUGGESTION_QUERY_LENGTH = 3

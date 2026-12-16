@@ -249,6 +249,30 @@ class PhotoRepositoryFirestoreTest {
   }
 
   @Test
+  fun checkPhoto_refusesWhatUploadRefuses_andSavesNothing() = runTest {
+    val pdf = localFile(".pdf").apply { writeBytes(MINIMAL_PDF.toByteArray(Charsets.US_ASCII)) }
+
+    assertRefusedWith<PhotoTooSmallException>(
+        repository.checkPhoto(jpeg(width = 150, height = 150))
+    )
+    assertRefusedWith<PhotoTooNarrowException>(
+        repository.checkPhoto(jpeg(width = 4000, height = 200))
+    )
+    assertRefusedWith<NotAnImageException>(repository.checkPhoto(Uri.fromFile(pdf).toString()))
+  }
+
+  @Test
+  fun checkPhoto_acceptsAPhotoAtTheLimits_andANormalPhoto() = runTest {
+    val minSide = PhotoRepositoryFirestore.MIN_SIDE_PX
+    val longest = minSide * PhotoRepositoryFirestore.MAX_ASPECT_RATIO
+
+    for (uri in listOf(jpeg(minSide, minSide), jpeg(longest, minSide), jpeg(1200, 900))) {
+      val result = repository.checkPhoto(uri)
+      assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
+    }
+  }
+
+  @Test
   fun uploadPetPhoto_withANormalPhoto_isSavedAsBefore() = runTest {
     val petId = newPhotoId()
 
@@ -404,7 +428,7 @@ class PhotoRepositoryFirestoreTest {
   private fun decode(base64: String): Bitmap = decodePhoto(base64)
 
   /** Fails unless [result] failed with an [E]. */
-  private inline fun <reified E : Throwable> assertRefusedWith(result: Result<String>) {
+  private inline fun <reified E : Throwable> assertRefusedWith(result: Result<*>) {
     val error = result.exceptionOrNull()
     assertTrue("Expected ${E::class.simpleName}, got ${error ?: result}", error is E)
   }

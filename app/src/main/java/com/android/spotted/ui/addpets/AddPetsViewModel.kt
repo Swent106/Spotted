@@ -2,7 +2,6 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.addpets
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -19,11 +18,9 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.InvalidPhotoException
-import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
-import com.android.spotted.model.photo.PhotoTooNarrowException
-import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -317,15 +314,6 @@ class AddPetsViewModel(
       if (endsStep) _uiState.update { nextState(it).copy(isSaving = false) }
     }
   }
-
-  /** What the user is told when a photo they picked is refused. */
-  @StringRes
-  private fun InvalidPhotoException.messageRes(): Int =
-      when (this) {
-        is NotAnImageException -> R.string.photo_not_an_image
-        is PhotoTooSmallException -> R.string.photo_too_small
-        is PhotoTooNarrowException -> R.string.photo_too_narrow
-      }
 
   private fun showError(failure: Throwable) {
     _uiState.update {
