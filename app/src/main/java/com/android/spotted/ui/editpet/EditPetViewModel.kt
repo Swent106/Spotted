@@ -18,6 +18,7 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.photo.PhotoRepository
@@ -321,6 +322,7 @@ class EditPetViewModel(
                       errorMessage = null,
                   )
                 }
+                loadPhotosOnPastAlerts(pet)
               },
               onFailure = {
                 _uiState.update {
@@ -333,6 +335,21 @@ class EditPetViewModel(
               },
           )
     }
+  }
+
+  /**
+   * Finds the photos of [pet] that one of its closed alerts lists, so removing one shows a note.
+   * The open alert doesn't count: saving gives it the new photos. On failure no note is shown; the
+   * save checks the alerts again before deleting a photo.
+   */
+  private suspend fun loadPhotosOnPastAlerts(pet: Pet) {
+    val alerts = alertRepository.getMyAlerts(pet.ownerId).getOrNull() ?: return
+    val photos =
+        alerts
+            .filter { it.petId == pet.id && it.status != AlertStatus.OPEN }
+            .flatMap { it.petPhotoUrls }
+            .filterTo(mutableSetOf()) { it in pet.photoUrls }
+    _uiState.update { it.copy(photosOnPastAlerts = photos) }
   }
 
   private fun currentYear(): Int = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).year

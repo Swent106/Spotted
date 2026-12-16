@@ -37,7 +37,16 @@ data class EditPetUiState(
      * [deleteOfflineReason] says why. Saving stays possible.
      */
     val isOffline: Boolean = false,
+    /**
+     * The pet's photos, as loaded, that one of its closed alerts lists. Saving keeps them, since a
+     * closed alert can't be changed: [removedPhotoStaysOnPastAlerts] tells the owner.
+     */
+    val photosOnPastAlerts: Set<String> = emptySet(),
 ) {
+  /** A photo removed from the form stays on a closed alert of the pet: the form says so. */
+  val removedPhotoStaysOnPastAlerts: Boolean
+    get() = photosOnPastAlerts.any { it !in photoUris }
+
   /** The pet is loaded and can be deleted now: online, nothing in progress, not deleted yet. */
   val canDelete: Boolean
     get() = !isLoading && !loadFailed && !saving && !deleted && !isOffline
