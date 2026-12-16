@@ -28,7 +28,7 @@ data class FoundFormUiState(
   val canSubmit: Boolean
     get() = alert != null && !isLoading && !isSubmitting && !isLocked && !sent
 
-  /** Skip writes nothing, so it only waits for a running Send. */
+  /** Skip and Back write nothing, so they only wait for a running Send. */
   val canSkip: Boolean
     get() = !isSubmitting
 }

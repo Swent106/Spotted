@@ -5,6 +5,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.fakes.FakeAlertRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -122,6 +123,7 @@ class FakeAlertRepositoryTest {
     )
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   @Test
   fun observeOpenAlertsNear_emitsCurrentListThenEveryNearbyChange() = runTest {
     val older = alert(id = "alert-older", lostAtMillis = 1L, latitude = 0.0, longitude = 0.001)

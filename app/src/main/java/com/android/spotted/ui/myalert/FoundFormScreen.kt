@@ -89,7 +89,10 @@ fun FoundFormContent(
     onSkip: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
-  BackHandler(onBack = onBack)
+  // Leaving while Send runs would lose its "details saved" signal, and "Milo is home!" would still
+  // offer the form: Back waits for the save, like Skip. Still handled, so it doesn't leave anyway.
+  val back = { if (state.canSkip) onBack() }
+  BackHandler(onBack = back)
   val colors = SpottedTheme.colors
   Column(
       modifier =
@@ -107,7 +110,7 @@ fun FoundFormContent(
     SpottedTopBar(
         title = "How was $petName found?",
         subtitle = "Optional · helps the app learn",
-        onBack = onBack,
+        onBack = back,
         backTestTag = FoundFormScreenTestTags.BACK,
     )
 
