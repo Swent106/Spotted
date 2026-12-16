@@ -23,8 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -75,7 +77,10 @@ internal fun MessageCard(
           colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
           modifier = Modifier.testTag(retryTag),
       ) {
-        Text("Retry", style = jakarta(15, 20f, 700, SpottedTheme.colors.onAccent))
+        Text(
+            stringResource(R.string.retry),
+            style = jakarta(15, 20f, 700, SpottedTheme.colors.onAccent),
+        )
       }
     }
   }

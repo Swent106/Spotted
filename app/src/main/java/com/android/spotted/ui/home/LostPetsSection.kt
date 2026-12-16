@@ -21,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,13 +37,16 @@ import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
 /** "12 min ago", "2 h ago", "yesterday", "3 days ago". A time in the future counts as now. */
-internal fun timeAgo(pastMillis: Long, nowMillis: Long): String {
+internal fun timeAgo(pastMillis: Long, nowMillis: Long, resources: Resources): String {
   val minutes = ((nowMillis - pastMillis) / 60_000).coerceAtLeast(0)
   return when {
-    minutes < 60 -> "$minutes min ago"
-    minutes < 24 * 60 -> "${minutes / 60} h ago"
-    minutes < 48 * 60 -> "yesterday"
-    else -> "${minutes / (24 * 60)} days ago"
+    minutes < 60 -> resources.getString(R.string.time_ago_minutes, minutes)
+    minutes < 24 * 60 -> resources.getString(R.string.time_ago_hours, minutes / 60)
+    minutes < 48 * 60 -> resources.getString(R.string.time_ago_yesterday)
+    else ->
+        (minutes / (24 * 60)).toInt().let {
+          resources.getQuantityString(R.plurals.time_ago_days, it, it)
+        }
   }
 }
 
@@ -77,10 +82,12 @@ internal fun whereText(distanceText: String?, sightingCount: Int?, resources: Re
 /** Label above the lost pets, e.g. "PLAINPALAIS, GENEVA · 3 KM AROUND YOU". */
 internal fun areaLabel(
     homeArea: String,
+    resources: Resources,
     radiusKm: Int = HomeViewModel.DEFAULT_RADIUS_KM.toInt(),
 ): String {
-  val radius = "$radiusKm KM AROUND YOU"
-  return if (homeArea.isBlank()) radius else "${homeArea.trim().uppercase()} · $radius"
+  val radius = resources.getString(R.string.home_area_radius, radiusKm)
+  return if (homeArea.isBlank()) radius
+  else resources.getString(R.string.home_area_with_radius, homeArea.trim().uppercase(), radius)
 }
 
 /**
@@ -193,7 +200,7 @@ private fun LostPetsTitle(homeArea: String, alertRadiusKm: Int, count: Int) {
           modifier = Modifier.size(width = 10.dp, height = 13.dp),
       )
       Text(
-          areaLabel(homeArea, alertRadiusKm),
+          areaLabel(homeArea, LocalResources.current, alertRadiusKm),
           style =
               jakarta(
                   11,
@@ -207,7 +214,7 @@ private fun LostPetsTitle(homeArea: String, alertRadiusKm: Int, count: Int) {
       )
     }
     Text(
-        "$count ${if (count == 1) "pet" else "pets"} missing near you",
+        pluralStringResource(R.plurals.home_pets_missing_near_you, count, count),
         style = jakarta(20, 25f, FontWeight.Bold, SpottedTheme.colors.ink),
         modifier = Modifier.testTag(HomeScreenTestTags.ALERTS_TITLE),
     )

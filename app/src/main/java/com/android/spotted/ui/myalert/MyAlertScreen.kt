@@ -3,6 +3,7 @@
 package com.android.spotted.ui.myalert
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -333,7 +335,7 @@ fun MyAlertContent(
           SightingRow(
               number = numbers.getValue(sighting.id),
               sighting = sighting,
-              title = state.sightingTitle(sighting),
+              title = state.sightingTitle(sighting, LocalResources.current),
               trustLevel = state.reporterTrustLevels[sighting.reporterId],
               canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
@@ -355,7 +357,7 @@ fun MyAlertContent(
               HiddenSightingRow(
                   number = numbers.getValue(sighting.id),
                   sighting = sighting,
-                  title = state.sightingTitle(sighting),
+                  title = state.sightingTitle(sighting, LocalResources.current),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
                   canRestore = state.canConfirmOrRestore,
@@ -611,7 +613,7 @@ private fun PetHeader(alert: Alert, sightingCount: Int, nowMillis: Long) {
     Column {
       Text(alert.petName, style = jakarta(21, 27f, 800, SpottedTheme.colors.ink))
       Text(
-          "Your alert · lost ${timeAgo(alert.lostAtMillis, nowMillis)} · $sightingCount " +
+          "Your alert · lost ${timeAgo(alert.lostAtMillis, nowMillis, LocalResources.current)} · $sightingCount " +
               if (sightingCount == 1) "sighting" else "sightings",
           style = jakarta(13, 17f, 500, SpottedTheme.colors.textSecondary),
       )
@@ -800,8 +802,8 @@ private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
 }
 
 /** "20 min ago · Rue de Veyrier"; the coordinates while the street is unknown. */
-private fun MyAlertUiState.sightingTitle(sighting: Sighting): String =
-    "${timeAgo(sighting.seenAtMillis, nowMillis)} · " +
+private fun MyAlertUiState.sightingTitle(sighting: Sighting, resources: Resources): String =
+    "${timeAgo(sighting.seenAtMillis, nowMillis, resources)} · " +
         (streetNames[sighting.id] ?: formatPlace(sighting.location))
 
 private fun formatPlace(location: Location): String =

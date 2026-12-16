@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -143,11 +144,14 @@ private fun Brand() {
   ) {
     Image(
         painterResource(R.drawable.spotted_logo),
-        contentDescription = "Logo Spotted",
+        contentDescription = stringResource(R.string.sign_in_logo_description),
         contentScale = ContentScale.FillBounds,
         modifier = Modifier.width(53.dp),
     )
-    Text("Spotted", style = jakarta(27, 35.59f, 800, SpottedTheme.colors.ink))
+    Text(
+        stringResource(R.string.app_name),
+        style = jakarta(27, 35.59f, 800, SpottedTheme.colors.ink),
+    )
   }
 }
 
@@ -202,11 +206,12 @@ private fun SignInAction(state: SignInUiState, onSignInClick: () -> Unit) {
       modifier = Modifier.fillMaxWidth(),
   ) {
     if (state.isLoading) {
+      val loadingDescription = stringResource(R.string.sign_in_loading)
       Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             modifier =
                 Modifier.size(40.dp).testTag(SignInScreenTestTags.LOADER).semantics {
-                  contentDescription = "Signing in"
+                  contentDescription = loadingDescription
                 },
             color = SpottedTheme.colors.ink,
         )
@@ -384,13 +389,13 @@ private fun GoogleSignInButton(onSignInClick: () -> Unit) {
       // Load the Google logo from resources
       Image(
           painter = painterResource(id = R.drawable.google_logo),
-          contentDescription = "Google Logo",
+          contentDescription = stringResource(R.string.sign_in_google_logo_description),
           modifier = Modifier.size(30.dp).padding(end = 8.dp),
       )
 
       // Text for the button
       Text(
-          text = "Sign in with Google",
+          text = stringResource(R.string.sign_in_with_google),
           color = SpottedTheme.colors.ink,
           fontSize = 16.sp,
           fontWeight = FontWeight.Medium,

@@ -4,6 +4,7 @@ package com.android.spotted.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.ColorMatrixColorFilter
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,6 +109,11 @@ val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
  * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
  */
+/** "Within 3 km", the default [MapPicker] radius label. */
+private fun withinKm(resources: Resources): (Int) -> String = { km ->
+  resources.getString(R.string.map_picker_within_km, km)
+}
+
 @Composable
 fun MapPicker(
     location: Location?,
@@ -114,8 +121,8 @@ fun MapPicker(
     onLocationChange: (Location) -> Unit,
     title: String,
     modifier: Modifier = Modifier,
-    hint: String = "Tap the map to place a pin",
-    radiusLabel: (Int) -> String = { "Within $it km" },
+    hint: String = stringResource(R.string.map_picker_hint),
+    radiusLabel: (Int) -> String = withinKm(LocalResources.current),
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
   // The preview's view, to turn a tap on the box above it into a place on the map

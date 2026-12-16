@@ -33,8 +33,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -173,7 +175,10 @@ fun DirectionPickerContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("Point your phone", style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft))
+          Text(
+              stringResource(R.string.direction_point_phone),
+              style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
+          )
           DirectionArrow(
               degrees = (compassHeadingDegrees ?: 0.0).toFloat(),
               color = SpottedTheme.colors.blue,
@@ -186,7 +191,10 @@ fun DirectionPickerContent(
             modifier = Modifier.fillMaxWidth().testTag("sighting_useCompass"),
             colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
         ) {
-          Text("Use this direction", style = jakarta(11, 14f, 700, SpottedTheme.colors.onAccent))
+          Text(
+              stringResource(R.string.direction_use),
+              style = jakarta(11, 14f, 700, SpottedTheme.colors.onAccent),
+          )
         }
       }
     }

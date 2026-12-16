@@ -105,7 +105,9 @@ private fun AlertCarouselCard(
               .clip(shape)
               .background(colors.surface)
               .border(1.5.dp, colors.tabBarBorder, shape)
-              .clickable(onClickLabel = "See ${alert.petName}'s alert") { onAlertClick(alert.id) }
+              .clickable(onClickLabel = stringResource(R.string.home_see_alert, alert.petName)) {
+                onAlertClick(alert.id)
+              }
               .testTag(HomeScreenTestTags.alertCard(alert.id)),
   ) {
     PetPhoto(
@@ -129,7 +131,10 @@ private fun AlertCarouselCard(
             modifier = Modifier.weight(1f, fill = false),
         )
         StatusPill(
-            "Lost ${timeAgo(alert.lostAtMillis, nowMillis)}",
+            stringResource(
+                R.string.home_lost_since,
+                timeAgo(alert.lostAtMillis, nowMillis, LocalResources.current),
+            ),
             colors.missingChipBackground,
             colors.missingChipText,
         )
@@ -181,7 +186,9 @@ private fun ColumnScope.SeenPetButton(alert: Alert, onSeenPetClick: (alertId: St
               .heightIn(min = 36.dp)
               .clip(RoundedCornerShape(18.dp))
               .background(SpottedTheme.colors.blueTint)
-              .clickable(onClickLabel = "Report a sighting of ${alert.petName}") {
+              .clickable(
+                  onClickLabel = stringResource(R.string.home_report_sighting_of, alert.petName)
+              ) {
                 onSeenPetClick(alert.id)
               }
               .padding(horizontal = 8.dp, vertical = 6.dp)

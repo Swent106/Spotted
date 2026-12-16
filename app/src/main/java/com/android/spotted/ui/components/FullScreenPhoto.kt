@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.request.ImageRequest
 import coil.size.Size as CoilSize
+import com.android.spotted.R
 import com.android.spotted.ui.theme.jakarta
 import kotlin.math.min
 
@@ -77,6 +79,7 @@ fun FullScreenPhotos(urls: List<String>, contentDescriptions: List<String>, onCl
       properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     val pagerState = rememberPagerState { urls.size }
+    val closeDescription = stringResource(R.string.full_screen_photo_close)
     Box(Modifier.fillMaxSize().background(Color.Black).testTag(FullScreenPhotoTestTags.SCREEN)) {
       HorizontalPager(
           state = pagerState,
@@ -105,7 +108,7 @@ fun FullScreenPhotos(urls: List<String>, contentDescriptions: List<String>, onCl
                   .size(48.dp)
                   .clip(CircleShape)
                   .background(Color.Black.copy(alpha = 0.5f))
-                  .semantics { this.contentDescription = "Close photo" }
+                  .semantics { this.contentDescription = closeDescription }
                   .testTag(FullScreenPhotoTestTags.CLOSE),
       ) {
         Text("✕", style = jakarta(20, 24f, 700, Color.White))
