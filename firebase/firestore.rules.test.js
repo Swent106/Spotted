@@ -2662,6 +2662,59 @@ describe("Firestore photo access rules", () => {
     );
   });
 
+  // The largest photo the app sends: base64 of 500,000 bytes is 666,668 characters
+  const LARGEST_APP_PHOTO = "A".repeat(666664) + "AAA=";
+  const LIMIT = 700000;
+
+  async function seedOwner(collectionName, id, data) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), collectionName, id), data);
+    });
+  }
+
+  function writePhoto(userId, photoId, data = photo(userId)) {
+    return setDoc(doc(firestoreForUser(userId), "photos", photoId), data);
+  }
+
+  it("photo size: the largest app photo and the limit are allowed, one more character is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "pet-1_a", photo("user-1", { data: LARGEST_APP_PHOTO })));
+    await assertSucceeds(writePhoto("user-1", "pet-1_b", photo("user-1", { data: "A".repeat(LIMIT) })));
+    await assertFails(writePhoto("user-1", "pet-1_c", photo("user-1", { data: "A".repeat(LIMIT + 1) })));
+  });
+
+  for (const data of ["not base64!", "aGVsbG8===", "aGVs\nbG8=", "<svg/>"]) {
+    it(`photo data: ${JSON.stringify(data)} is denied, it is not base64`, async () => {
+      await assertFails(writePhoto("user-1", "pet-1_a", photo("user-1", { data })));
+    });
+  }
+
+  it("photo of a pet: its owner is allowed, another user is denied", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_uuid"));
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // Without a uuid, the id is the pet's too
+    await assertFails(writePhoto("user-2", "pet-1"));
+  });
+
+  it("photo of a sighting: its reporter is allowed, another user is denied", async () => {
+    await seedOwner("sightings", "sighting-1", { reporterId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "sighting-1_uuid"));
+    await assertFails(writePhoto("user-2", "sighting-1_uuid"));
+  });
+
+  it("photo of a pet or sighting not saved yet: is allowed, the app uploads it first", async () => {
+    await assertSucceeds(writePhoto("user-1", "new-pet_uuid"));
+    await assertSucceeds(writePhoto("user-2", "new-sighting_uuid"));
+  });
+
+  it("profile photo: the user's own is allowed, another user's is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "profile_user-1"));
+    await assertFails(writePhoto("user-2", "profile_user-1"));
+    await assertFails(writePhoto("user-1", "profile_user-1_extra"));
+  });
+
   it("photo delete: the owner is allowed, other users are denied", async () => {
     // A pet photo and a profile photo follow the same rule
     for (const id of ["pet-1", "profile_user-1"]) {
