@@ -54,12 +54,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -114,6 +116,7 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
+  const val REPORTER_PREFIX = "myAlertReporter_"
   /** Why "It's my pet" and "Restore" are disabled while offline. */
   const val OFFLINE_REASON = "myAlert_offlineReason"
   /** The full-screen "pet is home" celebration. */
@@ -140,6 +143,9 @@ object MyAlertScreenTestTags {
   fun hidden(id: String) = "$HIDDEN_PREFIX$id"
 
   fun restore(id: String) = "$RESTORE_PREFIX$id"
+
+  /** Who reported the sighting: "Marc D." or "A Spotted user". */
+  fun reporter(id: String) = "$REPORTER_PREFIX$id"
 }
 
 /**
@@ -334,6 +340,7 @@ fun MyAlertContent(
               number = numbers.getValue(sighting.id),
               sighting = sighting,
               title = state.sightingTitle(sighting),
+              reporter = state.reporterName(sighting),
               trustLevel = state.reporterTrustLevels[sighting.reporterId],
               canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
@@ -356,6 +363,7 @@ fun MyAlertContent(
                   number = numbers.getValue(sighting.id),
                   sighting = sighting,
                   title = state.sightingTitle(sighting),
+                  reporter = state.reporterName(sighting),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
                   canRestore = state.canConfirmOrRestore,
@@ -452,6 +460,7 @@ private fun SightingRow(
     number: Int,
     sighting: Sighting,
     title: String,
+    reporter: String,
     trustLevel: TrustLevel?,
     canConfirm: Boolean,
     onConfirm: () -> Unit,
@@ -483,6 +492,7 @@ private fun SightingRow(
       Spacer(Modifier.width(8.dp))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = jakarta(13, 17f, 700, SpottedTheme.colors.ink))
+        ReporterName(sighting.id, reporter)
         trustLevel?.let { TrustBadge(it) }
         SightingDetails(sighting)
       }
@@ -520,6 +530,7 @@ private fun HiddenSightingRow(
     number: Int,
     sighting: Sighting,
     title: String,
+    reporter: String,
     trustLevel: TrustLevel?,
     voteCount: Int?,
     canRestore: Boolean,
@@ -542,6 +553,7 @@ private fun HiddenSightingRow(
       Spacer(Modifier.width(8.dp))
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = jakarta(13, 17f, 700, SpottedTheme.colors.ink))
+        ReporterName(sighting.id, reporter)
         trustLevel?.let { TrustBadge(it) }
         Text(
             "Flagged as false" +
@@ -803,6 +815,22 @@ private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
 private fun MyAlertUiState.sightingTitle(sighting: Sighting): String =
     "${timeAgo(sighting.seenAtMillis, nowMillis)} · " +
         (streetNames[sighting.id] ?: formatPlace(sighting.location))
+
+/** The short name of the sighting's reporter, or "A Spotted user" when it is unknown. */
+@Composable
+private fun MyAlertUiState.reporterName(sighting: Sighting): String =
+    reporterNames[sighting.reporterId] ?: stringResource(R.string.sighting_reporter_unknown)
+
+@Composable
+private fun ReporterName(sightingId: String, name: String) {
+  Text(
+      name,
+      style = jakarta(12, 16f, 600, SpottedTheme.colors.textSecondary),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.testTag(MyAlertScreenTestTags.reporter(sightingId)),
+  )
+}
 
 private fun formatPlace(location: Location): String =
     String.format(Locale.US, "%.4f, %.4f", location.latitude, location.longitude)

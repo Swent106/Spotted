@@ -33,6 +33,7 @@ import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -136,7 +137,29 @@ class AlertDetailViewModel(
           likelyArea = estimateLikelyArea(visible, alert.petSpecies, now()),
       )
     }
-    loadSightingPlaces(visible)
+    coroutineScope {
+      launch { loadReporterNames(visible) }
+      loadSightingPlaces(visible)
+    }
+  }
+
+  /**
+   * Reads the short name of each reporter of [sightings], all at once. Part of the load of their
+   * alert, so a newer [loadAlert] cancels it. A reporter whose name can't be read gets none.
+   */
+  private suspend fun loadReporterNames(sightings: List<Sighting>) {
+    val repository = userRepository ?: return
+    coroutineScope {
+      sightings
+          .map { it.reporterId }
+          .distinct()
+          .forEach { reporterId ->
+            launch {
+              val name = repository.getShortName(reporterId).getOrNull() ?: return@launch
+              _uiState.update { it.copy(reporterNames = it.reporterNames + (reporterId to name)) }
+            }
+          }
+    }
   }
 
   /**

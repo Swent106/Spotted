@@ -15,6 +15,7 @@ import com.android.spotted.data.moderation.ReportRepositoryFirestore
 import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
+import com.android.spotted.data.user.UserRepositoryFirestore
 import com.android.spotted.data.vote.VoteRepositoryFirestore
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
@@ -33,6 +34,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.trust.TrustRepository
+import com.android.spotted.model.user.UserRepository
 import com.android.spotted.model.vote.VoteRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,8 @@ class MyAlertViewModel(
     private val reportRepository: ReportRepository? = null,
     /** Offline, confirm and restore are disabled with a reason; null: always taken as online. */
     private val networkMonitor: NetworkMonitor? = null,
+    /** Reads the reporters' short names ("Marc D."); null: no names. */
+    private val userRepository: UserRepository? = null,
 ) : ViewModel() {
 
   private val _uiState =
@@ -71,6 +75,8 @@ class MyAlertViewModel(
   private var trustLevelsRequestId = 0L
   // Sightings whose street was already asked for, so a failure or a new snapshot never re-asks
   private val streetRequested = mutableSetOf<String>()
+  // Reporters whose short name was read or is being read, so each one is read once
+  private val nameRequested = mutableSetOf<String>()
 
   init {
     loadAlert()
@@ -180,6 +186,9 @@ class MyAlertViewModel(
                             it.reporterTrustLevels.filterKeys { reporterId ->
                               reporterId in reporterIds
                             },
+                        // A blocked reporter's name goes with their sightings
+                        reporterNames =
+                            it.reporterNames.filterKeys { reporterId -> reporterId in reporterIds },
                         likelyArea = estimateLikelyArea(sightings, alert.petSpecies, now()),
                         nowMillis = now(),
                         errorMessage =
@@ -187,6 +196,9 @@ class MyAlertViewModel(
                     )
                   }
                   sightingsError = null
+                  // Read again if they come back (unblocked)
+                  nameRequested.retainAll(reporterIds)
+                  loadReporterNames(reporterIds)
                   loadTrustLevels(sightings)
                   loadHiddenVoteCounts(hiddenIds)
                   loadStreetNames(sightings)
@@ -289,6 +301,33 @@ class MyAlertViewModel(
             repository.streetName(sighting.location).onSuccess { street ->
               _uiState.update { it.copy(streetNames = it.streetNames + (sighting.id to street)) }
             }
+          }
+        }
+  }
+
+  /**
+   * Reads the short name of each reporter in [reporterIds], once. A failed read is tried again with
+   * the next sightings; meanwhile, and for a reporter without a name, the card shows none.
+   */
+  private fun loadReporterNames(reporterIds: Set<String>) {
+    val repository = userRepository ?: return
+    reporterIds
+        .filter { nameRequested.add(it) }
+        .forEach { reporterId ->
+          viewModelScope.launch {
+            repository
+                .getShortName(reporterId)
+                .fold(
+                    onSuccess = { name ->
+                      if (name == null) return@fold
+                      _uiState.update { state ->
+                        // Blocked while their name was being read
+                        if (state.sightings.none { it.reporterId == reporterId }) state
+                        else state.copy(reporterNames = state.reporterNames + (reporterId to name))
+                      }
+                    },
+                    onFailure = { nameRequested.remove(reporterId) },
+                )
           }
         }
   }
@@ -502,6 +541,7 @@ class MyAlertViewModel(
               alertRepository = AlertRepositoryFirestore(),
               sightingRepository = SightingRepositoryFirestore(),
               trustRepository = TrustRepositoryFirestore(),
+              userRepository = UserRepositoryFirestore(),
               authRepository = AuthRepositoryProvider.authRepository,
               addressRepository =
                   this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let {

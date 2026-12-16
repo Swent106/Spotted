@@ -136,6 +136,9 @@ object AlertDetailTestTags {
   /** "20 min ago · Ouchy, Lausanne". */
   fun sightingPlace(id: String) = "alertDetail_sightingPlace_$id"
 
+  /** Who reported the sighting: "Marc D." or "A Spotted user". */
+  fun sightingReporter(id: String) = "alertDetail_sightingReporter_$id"
+
   /** "New" or "Confirmed", when the user can't flag the sighting. */
   fun sightingStatus(id: String) = "alertDetail_sightingStatus_$id"
 
@@ -231,6 +234,7 @@ fun AlertDetailContent(
                   sightings = state.sightings,
                   numbers = state.sightingNumbers,
                   places = state.sightingPlaces,
+                  reporterNames = state.reporterNames,
                   errorMessage = state.sightingsErrorMessage,
                   // Their own alert, e.g. opened from a link they shared: they dismiss in My alert
                   voteStates = if (state.isOwnAlert) emptyMap() else voteStates,
@@ -821,6 +825,7 @@ private fun LatestSightings(
     sightings: List<Sighting>,
     numbers: Map<String, Int>,
     places: Map<String, String>,
+    reporterNames: Map<String, String>,
     errorMessage: String?,
     voteStates: Map<String, VoteUiState>,
     onVote: (sightingId: String) -> Unit,
@@ -856,7 +861,9 @@ private fun LatestSightings(
       val vote = voteStates[sighting.id]
       // Until the place is named, or if it can't be, the coordinates
       val place = places[sighting.id] ?: locationCoordinates(sighting.location)
-      SightingVoteRow(numbers[sighting.id], sighting, place, vote) { onVote(sighting.id) }
+      val reporter =
+          reporterNames[sighting.reporterId] ?: stringResource(R.string.sighting_reporter_unknown)
+      SightingVoteRow(numbers[sighting.id], sighting, place, reporter, vote) { onVote(sighting.id) }
       // E.g. the rules refused the vote: the user must know it was not counted
       vote?.errorMessage?.let {
         Text(
@@ -874,6 +881,7 @@ private fun SightingVoteRow(
     number: Int?,
     sighting: Sighting,
     place: String,
+    reporter: String,
     vote: VoteUiState?,
     onVote: () -> Unit,
 ) {
@@ -889,13 +897,22 @@ private fun SightingVoteRow(
     // Same look as the sighting's pin on the map, and as on My alert
     number?.let { NumberPin(it, AlertDetailTestTags.sightingNumber(sighting.id)) }
     Spacer(Modifier.width(12.dp))
-    Text(
-        "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis())} · $place",
-        style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f).testTag(AlertDetailTestTags.sightingPlace(sighting.id)),
-    )
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+          "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis())} · $place",
+          style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.testTag(AlertDetailTestTags.sightingPlace(sighting.id)),
+      )
+      Text(
+          reporter,
+          style = jakarta(12, 16f, 600, SpottedTheme.colors.textSecondary),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.testTag(AlertDetailTestTags.sightingReporter(sighting.id)),
+      )
+    }
     val canVote = vote?.canVote == true
     // Offline, the button stays in place, disabled: the offline reason above says why
     val blockedOffline = vote?.isBlockedOffline == true

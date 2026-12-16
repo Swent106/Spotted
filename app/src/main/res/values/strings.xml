@@ -19,6 +19,8 @@
     <string name="alert_detail_report_sighting">Report a sighting</string>
     <string name="alert_detail_latest_sightings">LATEST SIGHTINGS</string>
     <string name="alert_detail_sighting_new">New</string>
+    <!-- On a sighting card, when its reporter's short name is unknown (#678) -->
+    <string name="sighting_reporter_unknown">A Spotted user</string>
     <string name="alert_detail_sighting_confirmed">Confirmed</string>
     <plurals name="alert_detail_likely_area">
         <item quantity="one">Most likely still inside the marked area, based on %d sighting.</item>
