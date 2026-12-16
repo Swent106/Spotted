@@ -167,6 +167,25 @@ service cloud.firestore {
       allow delete: if isOwner(userId);
     }
 
+    // publicProfiles/{uid}: what any signed-in user may know about {uid} (#678), only their short
+    // name ("Marc D."), written by UserRepositoryFirestore in the same batch as users/{uid}. It can
+    // be read by uid (the reporter of a sighting), never listed.
+    match /publicProfiles/{userId} {
+      // UserProfile.MAX_SHORT_NAME_LENGTH in model/user/UserProfile.kt. ShortNameTest fails if the
+      // two differ.
+      function maxShortNameLength() {
+        return 34;
+      }
+
+      allow get: if isAuthenticated();
+      allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['shortName'])
+          && request.resource.data.shortName is string
+          && request.resource.data.shortName.size() > 0
+          && request.resource.data.shortName.size() <= maxShortNameLength();
+      allow delete: if isOwner(userId);
+    }
+
     // users/{uid}/blocks/{blockedUid}: the users {uid} blocked, written by BlockRepositoryFirestore.
     // Private to its owner: nobody else can read it, and the blocked user isn't told. One document
     // per blocked user, holding only its uid; blocking yourself is refused.

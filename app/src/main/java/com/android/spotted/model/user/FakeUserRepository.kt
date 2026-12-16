@@ -20,6 +20,13 @@ class FakeUserRepository : UserRepository {
   override fun observeUser(uid: String): Flow<Result<UserProfile>> =
       users.map { it[uid] }.distinctUntilChanged().map { find(uid, it) }
 
+  override suspend fun getShortName(uid: String): Result<String?> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    return Result.success(users.value[uid]?.let { shortNameOf(it.name) })
+  }
+
   override suspend fun saveUser(user: UserProfile): Result<Unit> {
     saveCalls += 1
     failure?.let {

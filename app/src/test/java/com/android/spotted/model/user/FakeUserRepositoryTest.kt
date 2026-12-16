@@ -1,3 +1,4 @@
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.model.user
 
 import kotlinx.coroutines.Dispatchers
@@ -6,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,6 +96,28 @@ class FakeUserRepositoryTest {
     assertSame(expectedFailure, result.exceptionOrNull())
     repository.failure = null
     assertTrue(repository.getUser(user.uid).isFailure)
+  }
+
+  @Test
+  fun getShortName_followsTheSavedProfile_untilItIsDeleted() = runTest {
+    repository.saveUser(user(uid = "user-1", name = "Marc Dupont"))
+    repository.saveUser(user(uid = "user-2", name = "Alex Martin"))
+    assertEquals("Marc D.", repository.getShortName("user-1").getOrThrow())
+    assertEquals("Alex M.", repository.getShortName("user-2").getOrThrow())
+
+    repository.saveUser(user(uid = "user-1", name = "Zoe Dupont"))
+    assertEquals("Zoe D.", repository.getShortName("user-1").getOrThrow())
+
+    repository.deleteUser("user-1")
+    assertNull(repository.getShortName("user-1").getOrThrow())
+  }
+
+  @Test
+  fun getShortName_returnsConfiguredFailure() = runTest {
+    val expectedFailure = IllegalStateException("lookup failed")
+    repository.failure = expectedFailure
+
+    assertSame(expectedFailure, repository.getShortName("user-1").exceptionOrNull())
   }
 
   @Test

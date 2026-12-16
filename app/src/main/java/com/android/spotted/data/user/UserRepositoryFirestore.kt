@@ -9,6 +9,7 @@ import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.model.user.shortNameOf
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
@@ -17,6 +18,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.WriteBatch
 import java.lang.reflect.Modifier
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,7 @@ class UserRepositoryFirestore(
     private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : UserRepository {
   private val users = firestore.collection(USERS_COLLECTION)
+  private val publicProfiles = firestore.collection(PUBLIC_PROFILES_COLLECTION)
 
   override suspend fun getUser(uid: String): Result<UserProfile> = firestoreResult {
     withContext(Dispatchers.IO) { Tasks.await(users.document(uid).get()).toUserProfile(uid) }
@@ -68,9 +71,18 @@ class UserRepositoryFirestore(
     return document.toUserProfile()
   }
 
+  override suspend fun getShortName(uid: String): Result<String?> = firestoreResult {
+    withContext(Dispatchers.IO) {
+      // A document that doesn't exist has no fields: null
+      Tasks.await(publicProfiles.document(uid).get()).getString(SHORT_NAME_FIELD)
+    }
+  }
+
   /**
-   * Saves the whole profile. `createdAt` is never changed: the vote rules read it to require an
-   * account at least 7 days old, and the Firestore rules require it and never let it change.
+   * Saves the whole profile, and the short name others see in the same batch: both are saved or
+   * refused together, so a rename always reaches it. `createdAt` is never changed: the vote rules
+   * read it to require an account at least 7 days old, and the Firestore rules require it and never
+   * let it change.
    * - A profile that already exists (on the server, or in this phone's cache when offline) is an
    *   edit, which may be made offline: it is merged without `createdAt` (so the stored one is kept;
    *   an old profile without one gets the server time) and returns at once (see [startWrite]); a
@@ -96,7 +108,11 @@ class UserRepositoryFirestore(
               if (stored.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
               else EDITABLE_FIELDS + CREATED_AT_FIELD
           startWrite(rejections, profile, WriteKind.PROFILE) {
-            it.set(document, SetOptions.mergeFields(fields))
+            firestore
+                .batch()
+                .set(it, document, SetOptions.mergeFields(fields))
+                .savePublicProfile(user)
+                .commit()
           }
         } else {
           document.createdAt =
@@ -106,11 +122,24 @@ class UserRepositoryFirestore(
           // On IO, so the time limit is real time whatever the caller's dispatcher
           withContext(Dispatchers.IO) {
             writeAndWaitBriefly(rejections, profile, WriteKind.PROFILE) {
-              it.set(document, SetOptions.merge())
+              firestore
+                  .batch()
+                  .set(it, document, SetOptions.merge())
+                  .savePublicProfile(user)
+                  .commit()
             }
           }
         }
     write.getOrThrow()
+  }
+
+  /**
+   * Adds the public profile of [user] to this batch: its short name, or no document without one.
+   */
+  private fun WriteBatch.savePublicProfile(user: UserProfile): WriteBatch {
+    val publicProfile = publicProfiles.document(user.uid)
+    val shortName = shortNameOf(user.name) ?: return delete(publicProfile)
+    return set(publicProfile, mapOf(SHORT_NAME_FIELD to shortName))
   }
 
   /**
@@ -131,7 +160,13 @@ class UserRepositoryFirestore(
 
   override suspend fun deleteUser(uid: String): Result<Unit> = firestoreResult {
     withContext(Dispatchers.IO) {
-      Tasks.await(users.document(uid).delete())
+      Tasks.await(
+          firestore
+              .batch()
+              .delete(users.document(uid))
+              .delete(publicProfiles.document(uid))
+              .commit()
+      )
       Unit
     }
   }
@@ -193,6 +228,8 @@ class UserRepositoryFirestore(
 
   private companion object {
     const val USERS_COLLECTION = "users"
+    const val PUBLIC_PROFILES_COLLECTION = "publicProfiles"
+    const val SHORT_NAME_FIELD = "shortName"
     const val CREATED_AT_FIELD = "createdAt"
 
     /**
