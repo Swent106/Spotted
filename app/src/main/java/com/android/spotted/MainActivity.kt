@@ -350,8 +350,14 @@ fun WithAppOfflineBanner(
         OfflineBanner(
             bannerModifier,
             syncBannerText(syncBanner) ?: stringResource(R.string.offline_banner_text),
-            // Sending is good news, so it doesn't use the amber of a warning (#673)
-            if (syncBanner is SyncBanner.Sending) BannerStyle.Neutral else BannerStyle.Warning,
+            // Sending is good news, so it doesn't use the amber of a warning (#673). Exhaustive, so
+            // a new banner type must pick its style
+            when (syncBanner) {
+              is SyncBanner.Sending -> BannerStyle.Neutral
+              null,
+              is SyncBanner.Waiting,
+              is SyncBanner.Refused -> BannerStyle.Warning
+            },
         )
       }
       // The banner already leaves room for the status bar: the screens must not add it again

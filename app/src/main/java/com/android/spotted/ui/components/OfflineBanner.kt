@@ -3,6 +3,7 @@ package com.android.spotted.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,18 +54,24 @@ fun OfflineBanner(
     style: BannerStyle = BannerStyle.Warning,
 ) {
   val colors = SpottedTheme.colors
+  val shape = RoundedCornerShape(10.dp)
   val (background, textColor) =
       when (style) {
         BannerStyle.Warning -> colors.warningTint to colors.warning
         BannerStyle.Neutral -> colors.surface to colors.textSecondary
       }
+  // A white card on the light screen background needs an edge, like the tab bar
+  val edge =
+      if (style == BannerStyle.Neutral) Modifier.border(1.dp, colors.tabBarBorder, shape)
+      else Modifier
   Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
           modifier
               .fillMaxWidth()
               .heightIn(min = 32.dp)
-              .background(background, RoundedCornerShape(10.dp))
+              .background(background, shape)
+              .then(edge)
               .padding(horizontal = 14.dp, vertical = 6.dp)
               .testTag(OfflineBannerTestTags.BANNER),
   ) {
