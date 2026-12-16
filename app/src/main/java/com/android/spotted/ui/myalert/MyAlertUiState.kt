@@ -72,6 +72,10 @@ data class MyAlertUiState(
   val canConfirmOrRestore: Boolean
     get() = !isOffline
 
+  /** The reporter of [sighting] can be blocked and reported: anyone but the owner. */
+  fun canModerate(sighting: Sighting): Boolean =
+      alert != null && sighting.reporterId != alert.ownerId
+
   /** Why "It's my pet" and "Restore" are disabled; null online or when neither is shown. */
   @get:StringRes
   val offlineReason: Int?

@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.alertShareText
+import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -74,9 +76,12 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.model.trust.TrustLevel
+import com.android.spotted.ui.components.BlockDialog
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.ModerationActions
 import com.android.spotted.ui.components.NumberPin
 import com.android.spotted.ui.components.OfflineReason
+import com.android.spotted.ui.components.ReportDialog
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.rememberMapView
@@ -114,6 +119,10 @@ object MyAlertScreenTestTags {
   const val HIDDEN_SECTION = "myAlertHiddenSection"
   const val HIDDEN_PREFIX = "myAlertHidden_"
   const val RESTORE_PREFIX = "myAlertRestore_"
+  const val REPORT_PREFIX = "myAlertReport_"
+  const val BLOCK_PREFIX = "myAlertBlock_"
+  /** A block or report that failed. */
+  const val MODERATION_ERROR = "myAlertModerationError"
   /** Why "It's my pet" and "Restore" are disabled while offline. */
   const val OFFLINE_REASON = "myAlert_offlineReason"
   /** The full-screen "pet is home" celebration. */
@@ -140,6 +149,10 @@ object MyAlertScreenTestTags {
   fun hidden(id: String) = "$HIDDEN_PREFIX$id"
 
   fun restore(id: String) = "$RESTORE_PREFIX$id"
+
+  fun report(id: String) = "$REPORT_PREFIX$id"
+
+  fun block(id: String) = "$BLOCK_PREFIX$id"
 }
 
 /**
@@ -179,12 +192,21 @@ fun MyAlertScreen(
   LaunchedEffect(state.isClosed, state.showFoundNextSteps) {
     if (state.isClosed && !state.showFoundNextSteps) onBack()
   }
+  // "Blocked." or "Reported.": shown once, then cleared
+  LaunchedEffect(state.moderationMessage) {
+    state.moderationMessage?.let {
+      Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+      viewModel.clearModerationMessage()
+    }
+  }
   MyAlertContent(
       state = state,
       onBack = onBack,
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
+      onBlock = viewModel::blockReporter,
+      onReport = viewModel::reportReporter,
       onMarkFound = onMarkFound,
       onThankHelpers = onThankHelpers,
       onSkipFoundNextSteps = onBack,
@@ -209,6 +231,10 @@ fun MyAlertContent(
     onConfirm: (sightingId: String) -> Unit = {},
     onDismiss: (sightingId: String) -> Unit = {},
     onRestore: (sightingId: String) -> Unit = {},
+    /** Blocks the reporter of the sighting, once the owner confirmed. */
+    onBlock: (sightingId: String) -> Unit = {},
+    /** Reports the reporter of the sighting, for the reason the owner picked. */
+    onReport: (sightingId: String, reason: ReportReason) -> Unit = { _, _ -> },
     onMarkFound: () -> Unit = {},
     onThankHelpers: () -> Unit = {},
     onHowFound: () -> Unit = {},
@@ -227,6 +253,9 @@ fun MyAlertContent(
         },
 ) {
   var askPetHome by rememberSaveable { mutableStateOf(false) }
+  // The sighting whose reporter the owner is about to block or report, while its dialog is open
+  var blockSightingId by rememberSaveable { mutableStateOf<String?>(null) }
+  var reportSightingId by rememberSaveable { mutableStateOf<String?>(null) }
   val closedAlert = state.alert
   // The pet is home: the celebration replaces the whole screen until the owner moves on
   if (state.showFoundNextSteps && closedAlert != null) {
@@ -320,6 +349,13 @@ fun MyAlertContent(
         state.offlineReason?.let {
           OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
         }
+        state.moderationErrorMessage?.let {
+          Text(
+              it,
+              style = jakarta(14, 20f, 600, SpottedTheme.colors.error),
+              modifier = Modifier.testTag(MyAlertScreenTestTags.MODERATION_ERROR),
+          )
+        }
 
         Text("LATEST SIGHTINGS", style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel))
         if (state.sightings.isEmpty()) {
@@ -338,6 +374,18 @@ fun MyAlertContent(
               canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
               onDismiss = { onDismiss(sighting.id) },
+              moderation =
+                  if (state.canModerate(sighting)) {
+                    {
+                      ModerationActions(
+                          reported = sighting.id in state.reportedSightingIds,
+                          onReport = { reportSightingId = sighting.id },
+                          onBlock = { blockSightingId = sighting.id },
+                          reportTestTag = MyAlertScreenTestTags.report(sighting.id),
+                          blockTestTag = MyAlertScreenTestTags.block(sighting.id),
+                      )
+                    }
+                  } else null,
           )
         }
 
@@ -431,6 +479,25 @@ fun MyAlertContent(
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
     )
   }
+
+  blockSightingId?.let { sightingId ->
+    BlockDialog(
+        onConfirm = {
+          blockSightingId = null
+          onBlock(sightingId)
+        },
+        onDismiss = { blockSightingId = null },
+    )
+  }
+  reportSightingId?.let { sightingId ->
+    ReportDialog(
+        onSend = { reason ->
+          reportSightingId = null
+          onReport(sightingId, reason)
+        },
+        onDismiss = { reportSightingId = null },
+    )
+  }
 }
 
 /** The screen's error, alone when the alert couldn't be loaded, else above it. */
@@ -445,7 +512,8 @@ private fun ErrorMessage(message: String) {
 
 /**
  * One sighting card (Figma "20e"): number, photo, "20 min ago · Rue de Veyrier", reporter trust,
- * details, heading and status, and the review buttons while it waits for the owner.
+ * details, heading and status, the review buttons while it waits for the owner, then [moderation]
+ * (Report and Block) when its reporter can be moderated.
  */
 @Composable
 private fun SightingRow(
@@ -456,6 +524,7 @@ private fun SightingRow(
     canConfirm: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    moderation: (@Composable () -> Unit)? = null,
 ) {
   val dismissed = sighting.status == SightingStatus.DISMISSED
   Column(
@@ -508,6 +577,7 @@ private fun SightingRow(
         }
       }
     }
+    moderation?.invoke()
   }
 }
 

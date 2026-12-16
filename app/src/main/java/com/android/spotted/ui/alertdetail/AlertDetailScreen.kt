@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,14 +68,18 @@ import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertStatus
+import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.ui.components.BlockDialog
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.FullScreenPhotos
 import com.android.spotted.ui.components.LikelyAreaLegend
+import com.android.spotted.ui.components.ModerationActions
 import com.android.spotted.ui.components.NumberPin
 import com.android.spotted.ui.components.OfflineReason
+import com.android.spotted.ui.components.ReportDialog
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
@@ -127,6 +132,11 @@ object AlertDetailTestTags {
   const val SIGHTINGS_ERROR = "alertDetail_sightingsError"
   /** Why voting is disabled while offline, shown once above the sightings. */
   const val OFFLINE_REASON = "alertDetail_offlineReason"
+  /** "Report" and "Block" for the owner of someone else's alert. */
+  const val REPORT_OWNER = "alertDetail_reportOwner"
+  const val BLOCK_OWNER = "alertDetail_blockOwner"
+  /** A block or report that failed. */
+  const val MODERATION_ERROR = "alertDetail_moderationError"
 
   fun sighting(id: String) = "alertDetail_sighting_$id"
 
@@ -171,11 +181,22 @@ fun AlertDetailScreen(
       if (state.isOwnAlert) emptyMap()
       else state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
   val voteStates = voteViewModels.mapValues { (_, vm) -> vm.uiState.collectAsState().value }
+  // Their alerts are hidden from now on: nothing left to show
+  LaunchedEffect(state.ownerBlocked) { if (state.ownerBlocked) onBack() }
+  // "Reported. Thank you.": shown once, then cleared
+  LaunchedEffect(state.moderationMessage) {
+    state.moderationMessage?.let {
+      Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+      viewModel.clearModerationMessage()
+    }
+  }
   AlertDetailContent(
       state = state,
       onReportSighting = onReportSighting,
       modifier = modifier,
       onBack = onBack,
+      onBlockOwner = viewModel::blockOwner,
+      onReportOwner = viewModel::reportOwner,
       // The system share sheet, launched from the View
       onShare = { alert -> viewModel.prepareShare(alert).onSuccess(context::shareText) },
       voteStates = voteStates,
@@ -191,6 +212,8 @@ fun AlertDetailScreen(
  *
  * @param voteStates the vote state of each sighting of [state], by sighting ID.
  * @param onVote flags the sighting with the given ID as false.
+ * @param onBlockOwner blocks the alert's owner, once the user confirmed.
+ * @param onReportOwner reports the alert's owner, for the reason the user picked.
  */
 @Composable
 fun AlertDetailContent(
@@ -202,7 +225,29 @@ fun AlertDetailContent(
     voteStates: Map<String, VoteUiState> = emptyMap(),
     onVote: (sightingId: String) -> Unit = {},
     onOpenLocation: (Location) -> Unit = {},
+    onBlockOwner: () -> Unit = {},
+    onReportOwner: (ReportReason) -> Unit = {},
 ) {
+  var askBlock by rememberSaveable { mutableStateOf(false) }
+  var askReport by rememberSaveable { mutableStateOf(false) }
+  if (askBlock) {
+    BlockDialog(
+        onConfirm = {
+          askBlock = false
+          onBlockOwner()
+        },
+        onDismiss = { askBlock = false },
+    )
+  }
+  if (askReport) {
+    ReportDialog(
+        onSend = { reason ->
+          askReport = false
+          onReportOwner(reason)
+        },
+        onDismiss = { askReport = false },
+    )
+  }
   when {
     state.isLoading || (state.alert == null && !state.notFound && state.errorMessage == null) ->
         StatusMessage(onBack, modifier) {
@@ -236,6 +281,24 @@ fun AlertDetailContent(
                   voteStates = if (state.isOwnAlert) emptyMap() else voteStates,
                   onVote = onVote,
               )
+            },
+            moderation = {
+              if (state.canModerate) {
+                state.moderationErrorMessage?.let {
+                  Text(
+                      it,
+                      style = jakarta(13, 18f, 600, SpottedTheme.colors.error),
+                      modifier = Modifier.testTag(AlertDetailTestTags.MODERATION_ERROR),
+                  )
+                }
+                ModerationActions(
+                    reported = state.isReported,
+                    onReport = { askReport = true },
+                    onBlock = { askBlock = true },
+                    reportTestTag = AlertDetailTestTags.REPORT_OWNER,
+                    blockTestTag = AlertDetailTestTags.BLOCK_OWNER,
+                )
+              }
             },
         )
   }
@@ -346,6 +409,7 @@ private fun AlertDetails(
     onOpenLocation: () -> Unit,
     modifier: Modifier = Modifier,
     sightings: @Composable () -> Unit = {},
+    moderation: @Composable () -> Unit = {},
 ) {
   BoxWithConstraints(
       modifier =
@@ -365,6 +429,7 @@ private fun AlertDetails(
           onReportSighting,
           onShare,
           sightings,
+          moderation,
           Modifier.align(Alignment.CenterEnd)
               .width(maxWidth - mapWidth)
               .fillMaxHeight()
@@ -379,6 +444,7 @@ private fun AlertDetails(
           onReportSighting,
           onShare,
           sightings,
+          moderation,
           Modifier.align(Alignment.BottomCenter)
               .fillMaxWidth()
               .height(maxHeight - mapHeight + SHEET_OVERLAP)
@@ -389,8 +455,8 @@ private fun AlertDetails(
 }
 
 /**
- * The sheet beside or under the map: the pet, the sightings and the warnings scroll, the actions
- * stay pinned at the bottom.
+ * The sheet beside or under the map: the pet, the sightings, the warnings and [moderation] (Report
+ * and Block) scroll, the actions stay pinned at the bottom.
  */
 @Composable
 private fun DetailsSheet(
@@ -399,6 +465,7 @@ private fun DetailsSheet(
     onReportSighting: () -> Unit,
     onShare: () -> Unit,
     sightings: @Composable () -> Unit,
+    moderation: @Composable () -> Unit,
     modifier: Modifier,
 ) {
   Column(modifier = modifier.background(SpottedTheme.colors.surface)) {
@@ -426,6 +493,7 @@ private fun DetailsSheet(
       }
       sightings()
       PetWarnings(alert)
+      moderation()
     }
     BottomActions(
         canReportSighting = state.canReportSighting,
