@@ -103,6 +103,7 @@ fun LinkTagScreen(
       modifier = modifier,
       onShowPhoneChange = viewModel::onShowPhoneChanged,
       onShowEmailChange = viewModel::onShowEmailChanged,
+      onRetryPhone = viewModel::retryOwnerPhone,
       onStart = { viewModel.start(writer) },
       onRetry = { viewModel.start(writer) },
       onDone = onDone,
@@ -137,6 +138,7 @@ fun LinkTagContent(
     nfcAvailability: NfcAvailability,
     onShowPhoneChange: (Boolean) -> Unit,
     onShowEmailChange: (Boolean) -> Unit,
+    onRetryPhone: () -> Unit,
     onStart: () -> Unit,
     onRetry: () -> Unit,
     onDone: () -> Unit,
@@ -165,7 +167,7 @@ fun LinkTagContent(
         if (!nfcReady && state.step in NFC_STEPS) {
           NfcNotice(nfcAvailability, onOpenNfcSettings)
         }
-        ContactsCard(state, onShowPhoneChange, onShowEmailChange)
+        ContactsCard(state, onShowPhoneChange, onShowEmailChange, onRetryPhone)
         Text(
             stringResource(R.string.link_tag_address_note),
             style = jakarta(12, 16f, 600, SpottedTheme.colors.warning),
@@ -321,6 +323,7 @@ private fun ContactsCard(
     state: LinkTagUiState,
     onShowPhoneChange: (Boolean) -> Unit,
     onShowEmailChange: (Boolean) -> Unit,
+    onRetryPhone: () -> Unit,
 ) {
   // Same rule as the ViewModel: contacts can change only before starting or after an error.
   val editable = state.step == LinkTagStep.Idle || state.step == LinkTagStep.Error
@@ -348,6 +351,8 @@ private fun ContactsCard(
         detail = phoneDetail(state),
         // Greyed out only without a number (Figma 15f), not while a tag is being linked
         muted = !state.hasPhone,
+        // The profile couldn't be read: tapping the row reads it again
+        onRetry = if (editable && state.phoneLoadFailed) onRetryPhone else null,
     )
     HorizontalDivider(color = SpottedTheme.colors.inputBackground)
     ContactRow(
@@ -362,12 +367,13 @@ private fun ContactsCard(
 
 /**
  * What the phone row says under its label, as in the Figma: the owner's number, or that there is
- * none yet once the profile says so. `null` while the profile is loading: the row then says whether
- * the phone is shown, like the email row.
+ * none yet once the profile says so, or that it couldn't be loaded. `null` while the profile is
+ * loading: the row then says whether the phone is shown, like the email row.
  */
 @Composable
 private fun phoneDetail(state: LinkTagUiState): String? =
     when {
+      state.phoneLoadFailed -> stringResource(R.string.link_tag_phone_load_error)
       state.ownerPhone == null -> null
       !state.hasPhone -> stringResource(R.string.link_tag_no_phone)
       else -> state.ownerPhone
@@ -375,7 +381,8 @@ private fun phoneDetail(state: LinkTagUiState): String? =
 
 /**
  * One contact and its switch. The whole row toggles, so its touch target is large enough. [muted]
- * greys out the label, for a contact the owner doesn't have.
+ * greys out the label, for a contact the owner doesn't have. With [onRetry], tapping the row calls
+ * it instead of toggling.
  */
 @Composable
 private fun ContactRow(
@@ -386,20 +393,22 @@ private fun ContactRow(
     onChange: (Boolean) -> Unit,
     detail: String? = null,
     muted: Boolean = false,
+    onRetry: (() -> Unit)? = null,
 ) {
   val colors = SpottedTheme.colors
   val status = stringResource(if (shown) R.string.link_tag_shown else R.string.link_tag_hidden)
+  val action =
+      if (onRetry != null) Modifier.clickable(role = Role.Button, onClick = onRetry)
+      else
+          Modifier.toggleable(
+              value = shown,
+              enabled = enabled,
+              role = Role.Switch,
+              onValueChange = onChange,
+          )
   Row(
       verticalAlignment = Alignment.CenterVertically,
-      modifier =
-          Modifier.fillMaxWidth()
-              .toggleable(
-                  value = shown,
-                  enabled = enabled,
-                  role = Role.Switch,
-                  onValueChange = onChange,
-              )
-              .testTag(testTag),
+      modifier = Modifier.fillMaxWidth().then(action).testTag(testTag),
   ) {
     Column(Modifier.weight(1f)) {
       Text(

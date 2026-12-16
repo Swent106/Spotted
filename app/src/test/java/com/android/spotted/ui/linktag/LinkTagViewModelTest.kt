@@ -511,6 +511,68 @@ class LinkTagViewModelTest {
       }
 
   @Test
+  fun profileThatCannotBeLoaded_saysSoAndTheEmailCanStillBeUsed() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.phoneLoadFailed)
+        assertNull(state.ownerPhone)
+        assertFalse(state.hasPhone)
+        assertTrue(state.canStart) // The email is enough
+      }
+
+  @Test
+  fun retryAfterAFailedProfileLoad_readsThePhoneAndTheSwitchCanBeTurnedOn() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        users.saveUser(owner)
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+        viewModel.onShowPhoneChanged(false)
+        viewModel.onShowPhoneChanged(true)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.phoneLoadFailed)
+        assertEquals(owner.phone, state.ownerPhone)
+        assertTrue(state.isPhoneShown)
+      }
+
+  @Test
+  fun retryThatFailsAgain_stillSaysTheProfileCouldNotBeLoaded() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.phoneLoadFailed)
+        assertNull(viewModel.uiState.value.ownerPhone)
+      }
+
+  @Test
+  fun linkAfterAFailedProfileLoad_showsThePhoneButLeavesItOffLikeTheTag() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        users.saveUser(owner)
+
+        linkWith(viewModel)
+
+        val state = viewModel.uiState.value
+        assertEquals(LinkTagStep.Success, state.step)
+        assertFalse(state.phoneLoadFailed)
+        assertEquals(owner.phone, state.ownerPhone)
+        // The phone was off when linking started: the row says so, like the tag
+        assertFalse(state.isPhoneShown)
+        assertFalse(tags.linkedTags.single().showPhone)
+      }
+
+  @Test
   fun phoneRemovedAfterTheScreenOpened_isNotShownOnTheTag() =
       runTest(testDispatcher) {
         val viewModel = loadedViewModel()

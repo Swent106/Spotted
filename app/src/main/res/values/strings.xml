@@ -347,6 +347,7 @@
     <string name="link_tag_shown">Shown</string>
     <string name="link_tag_hidden">Hidden</string>
     <string name="link_tag_no_phone">No number yet · add it in Edit profile</string>
+    <string name="link_tag_phone_load_error">Couldn\'t load your phone number · Tap to retry</string>
     <string name="link_tag_address_note">Your home address is never shown on the tag.</string>
     <string name="link_tag_nfc_disabled">NFC is turned off. Turn it on to link the tag.</string>
     <string name="link_tag_nfc_unsupported">This phone can\'t write NFC tags.</string>

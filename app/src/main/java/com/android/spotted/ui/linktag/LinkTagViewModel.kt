@@ -80,6 +80,11 @@ class LinkTagViewModel(
     if (isEditable()) _uiState.update { it.copy(showEmail = show) }
   }
 
+  /** Reads the owner's profile again after [LinkTagUiState.phoneLoadFailed]; ignored otherwise. */
+  fun retryOwnerPhone() {
+    if (isEditable() && _uiState.value.phoneLoadFailed) loadOwnerPhone()
+  }
+
   /**
    * Starts linking when [LinkTagUiState.canStart]: waits for a tag tapped on [tagWriter], then
    * links it. Ends in [LinkTagStep.Success], or in [LinkTagStep.Error] with nothing linked.
@@ -134,6 +139,11 @@ class LinkTagViewModel(
         loadOwner().getOrElse {
           return Result.failure(it)
         }
+    // The profile was read: the phone row shows the number, even if it failed to load when the
+    // screen opened. showPhone becomes what this link uses, so the row matches the tag.
+    _uiState.update {
+      it.copy(ownerPhone = owner.phone.trim(), phoneLoadFailed = false, showPhone = showPhone)
+    }
     // The owner's current number: if it was removed since the screen opened, the tag doesn't show
     // an empty one (a "Call" that dials nothing).
 
@@ -175,14 +185,20 @@ class LinkTagViewModel(
 
   /**
    * Reads the owner's phone number, so the phone switch is off and disabled when there is none. If
-   * the profile can't be read, the switch stays disabled: the email can still be shown, and [link]
-   * reads the profile again anyway.
+   * the profile can't be read, the switch stays disabled and [LinkTagUiState.phoneLoadFailed] says
+   * so: the email can still be shown, and [retryOwnerPhone] or [link] read the profile again.
    */
   private fun loadOwnerPhone() {
     viewModelScope.launch {
-      loadOwner().onSuccess { owner ->
-        _uiState.update { it.copy(ownerPhone = owner.phone.trim()) }
-      }
+      loadOwner()
+          .fold(
+              onSuccess = { owner ->
+                _uiState.update {
+                  it.copy(ownerPhone = owner.phone.trim(), phoneLoadFailed = false)
+                }
+              },
+              onFailure = { _uiState.update { it.copy(phoneLoadFailed = true) } },
+          )
     }
   }
 
