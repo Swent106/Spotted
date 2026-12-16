@@ -228,9 +228,8 @@ class ReportSightingViewModel(
       NearbyAlertOption(
           alertId = alert.id,
           petName = alert.petName,
-          description = alert.petSpecies.name.lowercase().replaceFirstChar(Char::titlecase),
-          photoUrl = alert.petPhotoUrl,
           species = alert.petSpecies,
+          photoUrl = alert.petPhotoUrl,
       )
 
   /**

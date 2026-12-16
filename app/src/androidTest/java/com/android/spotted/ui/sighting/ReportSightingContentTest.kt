@@ -58,7 +58,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )
@@ -135,7 +135,7 @@ class ReportSightingContentTest {
                           NearbyAlertOption(
                               alertId = "alert_1",
                               petName = "Milo",
-                              description = "Orange tabby",
+                              species = Species.CAT,
                           ),
                       ),
               ),
@@ -273,6 +273,37 @@ class ReportSightingContentTest {
   }
 
   @Test
+  fun detectedSpecies_dogOrCatIsNamed() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule.onNodeWithText("Looks like a cat · you can correct this").assertIsDisplayed()
+  }
+
+  @Test
+  fun detectedSpecies_otherReadsAsAnAnimal() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.OTHER,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule
+        .onNodeWithText("Looks like an animal · you can correct this")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Looks like a other", substring = true).assertDoesNotExist()
+  }
+
+  @Test
   fun loader_displayedWhenSubmitting() {
     val state = ReportSightingUiState(isSubmitting = true)
 
@@ -379,7 +410,7 @@ class ReportSightingContentTest {
                   isOffline = true,
                   savedOffline = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -406,7 +437,7 @@ class ReportSightingContentTest {
                   savedOffline = true,
                   isNoMatchingAlertSelected = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -448,7 +479,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange cat",
+                        species = Species.CAT,
                         photoUrl = "https://example.com/photo.jpg",
                     ),
                 ),
@@ -481,7 +512,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )

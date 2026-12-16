@@ -14,9 +14,8 @@ import com.android.spotted.model.sighting.PlaceType
 data class NearbyAlertOption(
     val alertId: String,
     val petName: String,
-    val description: String,
+    val species: Species,
     val photoUrl: String? = null,
-    val species: Species? = null,
 )
 
 /** Where the check that the sighting photo shows an animal is at. */

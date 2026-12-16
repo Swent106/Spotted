@@ -556,7 +556,7 @@ private fun PetSummary(
 @Composable
 private fun petDetailsLine(species: Species, ageYears: Int?, sex: Sex, size: PetSize): String =
     listOfNotNull(
-            species.displayName(),
+            stringResource(species.labelRes()),
             ageYears?.let { ageLabel(it) },
             sex.labelRes()?.let { stringResource(it) },
             size.labelRes()?.let { stringResource(it) },
@@ -937,13 +937,6 @@ private fun SightingVoteRow(
 
 private fun locationCoordinates(location: Location) =
     "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
-
-private fun Species.displayName() =
-    when (this) {
-      Species.DOG -> "Dog"
-      Species.CAT -> "Cat"
-      Species.OTHER -> "Other"
-    }
 
 private fun Behavior.displayName() =
     when (this) {

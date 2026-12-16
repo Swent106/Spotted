@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,13 +51,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.model.Pet.Behavior
-import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.ScannedTag
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.NfcTagScanEffect
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.theme.SpottedTheme
@@ -454,7 +455,7 @@ private fun FoundPetContent(
     )
     state.species?.let {
       Text(
-          it.label(),
+          stringResource(it.labelRes()),
           style = jakarta(14, 18f, FontWeight.Normal, SpottedTheme.colors.textSecondary),
       )
     }
@@ -566,13 +567,6 @@ private fun SecondaryAction(text: String, tag: String, onClick: () -> Unit) {
     Text(text, style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.ink))
   }
 }
-
-private fun Species.label(): String =
-    when (this) {
-      Species.DOG -> "Dog"
-      Species.CAT -> "Cat"
-      Species.OTHER -> "Other"
-    }
 
 private fun Behavior.label(): String =
     when (this) {
