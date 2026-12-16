@@ -53,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -206,11 +207,14 @@ fun ReportSightingContent(
                     .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
                     .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
+          // ML Kit says OTHER for an animal that is neither a dog nor a cat: "a other" reads wrong
           Text(
-              stringResource(
-                  R.string.sighting_photo_detected_species,
-                  stringResource(species.labelRes()).lowercase(),
-              ),
+              if (species == Species.OTHER) stringResource(R.string.sighting_photo_detected_animal)
+              else
+                  stringResource(
+                      R.string.sighting_photo_detected_species,
+                      stringResource(species.labelRes()).lowercase(),
+                  ),
               style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
           )
         }

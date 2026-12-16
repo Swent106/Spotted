@@ -273,6 +273,37 @@ class ReportSightingContentTest {
   }
 
   @Test
+  fun detectedSpecies_dogOrCatIsNamed() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule.onNodeWithText("Looks like a cat · you can correct this").assertIsDisplayed()
+  }
+
+  @Test
+  fun detectedSpecies_otherReadsAsAnAnimal() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.OTHER,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule
+        .onNodeWithText("Looks like an animal · you can correct this")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Looks like a other", substring = true).assertDoesNotExist()
+  }
+
+  @Test
   fun loader_displayedWhenSubmitting() {
     val state = ReportSightingUiState(isSubmitting = true)
 

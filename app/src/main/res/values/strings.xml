@@ -188,6 +188,7 @@
     <string name="cancel">Cancel</string>
     <string name="sighting_photo_gallery">Gallery</string>
     <string name="sighting_photo_detected_species">Looks like a %1$s · you can correct this</string>
+    <string name="sighting_photo_detected_animal">Looks like an animal · you can correct this</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
     <!-- Report sighting: optional details (chips) -->
