@@ -5,6 +5,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.distanceKm
 import com.android.spotted.model.fakes.FakeAlertRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -122,6 +123,7 @@ class FakeAlertRepositoryTest {
     )
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   @Test
   fun observeOpenAlertsNear_emitsCurrentListThenEveryNearbyChange() = runTest {
     val older = alert(id = "alert-older", lostAtMillis = 1L, latitude = 0.0, longitude = 0.001)
@@ -270,6 +272,42 @@ class FakeAlertRepositoryTest {
     val stored = repository.getAlertById(alert.id).getOrThrow()
     assertEquals(42L, stored?.closedAtMillis)
     assertEquals(FoundHow.TAG_SCAN, stored?.found?.how)
+  }
+
+  @Test
+  fun addFoundDetails_onClosedAlert_savesThemOnceAndKeepsTheClosing() = runTest {
+    val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
+    repository.publishAlert(alert)
+    nowMillis = 42L
+    repository.closeAlert(alert.id)
+    nowMillis = 99L
+    val found = FoundDetails(how = FoundHow.TAG_SCAN, condition = FoundCondition.FINE)
+
+    assertTrue(repository.addFoundDetails(alert.id, found).isSuccess)
+    assertTrue(repository.addFoundDetails(alert.id, FoundDetails(how = FoundHow.OTHER)).isSuccess)
+
+    val stored = repository.getAlertById(alert.id).getOrThrow()
+    assertEquals(found, stored?.found)
+    assertEquals(AlertStatus.CLOSED, stored?.status)
+    assertEquals(42L, stored?.closedAtMillis)
+  }
+
+  @Test
+  fun addFoundDetails_onOpenAlert_failsAndWritesNothing() = runTest {
+    val alert = alert(id = "alert-1", latitude = 0.0, longitude = 0.0)
+    repository.publishAlert(alert)
+
+    val result = repository.addFoundDetails(alert.id, FoundDetails(how = FoundHow.TAG_SCAN))
+
+    assertTrue(result.exceptionOrNull() is IllegalStateException)
+    assertEquals(alert, repository.getAlertById(alert.id).getOrThrow())
+  }
+
+  @Test
+  fun addFoundDetails_returnsFailureWhenAlertIsMissing() = runTest {
+    val result = repository.addFoundDetails("missing", FoundDetails(how = FoundHow.TAG_SCAN))
+
+    assertTrue(result.exceptionOrNull() is NoSuchElementException)
   }
 
   @Test
