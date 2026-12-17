@@ -413,6 +413,8 @@ class AlertDetailScreenTest {
         .onNodeWithTag(AlertDetailTestTags.NO_WARNINGS)
         .performScrollTo()
         .assertTextEquals("No behaviours listed")
+    // The new line replaces both old ones, not only the "nothing listed" case
+    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(0)
   }
 
   @Test
@@ -431,6 +433,7 @@ class AlertDetailScreenTest {
         .onNodeWithTag(AlertDetailTestTags.NO_WARNINGS)
         .performScrollTo()
         .assertTextEquals("No allergies listed")
+    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(0)
   }
 
   @Test
@@ -442,7 +445,8 @@ class AlertDetailScreenTest {
                   alert =
                       warningsAlert(
                           behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
-                          allergies = listOf("chicken"),
+                          // Capitalised, so the sentence checks it is lowercased
+                          allergies = listOf("Chicken"),
                       )
               )
       )
@@ -450,6 +454,11 @@ class AlertDetailScreenTest {
 
     composeTestRule.onNodeWithTag("${AlertDetailTestTags.ALLERGY_PREFIX}0").performScrollTo()
     composeTestRule.onNodeWithTag(AlertDetailTestTags.NO_WARNINGS).assertDoesNotExist()
+    // The texts this PR moved to strings.xml still get their arguments
+    composeTestRule.onNodeWithText("IF YOU FIND MILO").assertExists()
+    composeTestRule
+        .onNodeWithText("Please don't give this pet food containing chicken.")
+        .assertExists()
   }
 
   private fun warningsAlert(
