@@ -154,19 +154,19 @@ object HomeScreenTestTags {
   fun waitingDelete(sightingId: String) = "home_waitingDelete_$sightingId"
 }
 
-/** Texts of the Home screen that tests check. */
+/** String resources of the Home screen that tests check. */
 object HomeScreenTexts {
-  const val PETS_TITLE = "Your pets"
-  const val NO_PETS = "No pets yet. Add one so people know how to care for them."
-  const val NO_LOST_PETS = "No missing pets near you"
-  const val RETRY = "Retry"
+  val PETS_TITLE = R.string.home_pets_title
+  val NO_PETS = R.string.home_no_pets
+  val NO_LOST_PETS = R.string.home_no_lost_pets
+  val RETRY = R.string.retry
   /** The app-wide banner already says the phone is offline: this only says which alerts show. */
-  const val OFFLINE_ALERTS = "Showing the last 5 alerts"
-  const val ADD_PET = "Add a pet"
-  const val SEEN_PET = "I have seen this pet"
-  const val REPORT_MISSING = "Report my pet missing"
+  val OFFLINE_ALERTS = R.string.home_offline_alerts
+  val ADD_PET = R.string.home_add_pet
+  val SEEN_PET = R.string.home_seen_pet
+  val REPORT_MISSING = R.string.home_report_missing
   /** Read by accessibility services for the NFC button of the header. */
-  const val SCAN_TAG = "Scan a pet’s tag"
+  val SCAN_TAG = R.string.home_scan_tag
 }
 
 /**
@@ -535,7 +535,7 @@ private fun ReportMissingButton(onClick: () -> Unit) {
     )
     Spacer(Modifier.width(10.dp))
     Text(
-        HomeScreenTexts.REPORT_MISSING,
+        stringResource(HomeScreenTexts.REPORT_MISSING),
         style = jakarta(16, 20f, FontWeight.Bold, SpottedTheme.colors.onAccent),
     )
   }
@@ -603,7 +603,7 @@ private fun Header(
     )
     HeaderButton(
         R.drawable.ic_nfc,
-        HomeScreenTexts.SCAN_TAG,
+        stringResource(HomeScreenTexts.SCAN_TAG),
         onScanTagClick,
         HomeScreenTestTags.SCAN_TAG_BUTTON,
     )
@@ -706,7 +706,7 @@ private fun PetsSection(
     // "Your pets" keeps its own node, so it can still be found by its exact text
     Row {
       Text(
-          HomeScreenTexts.PETS_TITLE,
+          stringResource(HomeScreenTexts.PETS_TITLE),
           style = titleStyle,
           modifier = Modifier.testTag(HomeScreenTestTags.PETS_TITLE),
       )
@@ -717,7 +717,7 @@ private fun PetsSection(
       error != null && pets.items.isEmpty() -> PetsError(error.asString(), onRetryClick)
       pets.isEmpty ->
           SectionMessage(
-              HomeScreenTexts.NO_PETS,
+              stringResource(HomeScreenTexts.NO_PETS),
               SpottedTheme.colors.textSecondary,
               HomeScreenTestTags.PETS_EMPTY,
           )
@@ -777,7 +777,7 @@ internal fun SectionError(
     SectionMessage(message, SpottedTheme.colors.error, tag)
     TextButton(onClick = onRetryClick, modifier = Modifier.testTag(retryTag)) {
       Text(
-          HomeScreenTexts.RETRY,
+          stringResource(HomeScreenTexts.RETRY),
           style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.blueText),
       )
     }
@@ -885,6 +885,7 @@ internal fun StatusPill(
 @Composable
 private fun AddPetBubble(onClick: () -> Unit) {
   val blue = SpottedTheme.colors.blue
+  val addPet = stringResource(HomeScreenTexts.ADD_PET)
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier =
@@ -893,7 +894,7 @@ private fun AddPetBubble(onClick: () -> Unit) {
               .clickable(onClick = onClick)
               // Read as one "Add a pet" button, not as "+" and "Add"
               .clearAndSetSemantics {
-                contentDescription = HomeScreenTexts.ADD_PET
+                contentDescription = addPet
                 role = Role.Button
                 onClick {
                   onClick()

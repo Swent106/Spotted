@@ -202,7 +202,11 @@ private fun ColumnScope.SeenPetButton(alert: Alert, onSeenPetClick: (alertId: St
           modifier = Modifier.size(15.dp),
       )
     }
-    Text(HomeScreenTexts.SEEN_PET, style = jakarta(14, 18f, FontWeight.Bold, blue), maxLines = 1)
+    Text(
+        stringResource(HomeScreenTexts.SEEN_PET),
+        style = jakarta(14, 18f, FontWeight.Bold, blue),
+        maxLines = 1,
+    )
   }
 }
 

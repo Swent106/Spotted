@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import org.junit.Assert.assertEquals
@@ -27,6 +28,7 @@ import org.junit.Test
 
 /** UI tests for the stateless [HomeScreenContent], with hand-built states. */
 class HomeScreenContentTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -76,7 +78,9 @@ class HomeScreenContentTest {
     scrollTo(HomeScreenTestTags.petCard(REX.id)).assertIsDisplayed()
     nameInCard("Luna", LUNA).assertExists()
     nameInCard("Rex", REX).assertExists()
-    composeTestRule.onAllNodesWithText(HomeScreenTexts.PETS_TITLE).assertCountEquals(1)
+    composeTestRule
+        .onAllNodesWithText(resources.getString(HomeScreenTexts.PETS_TITLE))
+        .assertCountEquals(1)
     node(HomeScreenTestTags.PETS_EMPTY).assertDoesNotExist()
   }
 
@@ -84,8 +88,10 @@ class HomeScreenContentTest {
   fun noPets_showsTheTitleAndTheEmptyState() {
     setContent(HomeUiState(pets = HomeSection()))
 
-    node(HomeScreenTestTags.PETS_TITLE).assertTextEquals(HomeScreenTexts.PETS_TITLE)
-    scrollTo(HomeScreenTestTags.PETS_EMPTY).assertTextEquals(HomeScreenTexts.NO_PETS)
+    node(HomeScreenTestTags.PETS_TITLE)
+        .assertTextEquals(resources.getString(HomeScreenTexts.PETS_TITLE))
+    scrollTo(HomeScreenTestTags.PETS_EMPTY)
+        .assertTextEquals(resources.getString(HomeScreenTexts.NO_PETS))
   }
 
   @Test
@@ -156,7 +162,9 @@ class HomeScreenContentTest {
     setContent(HomeUiState(isOffline = true))
 
     scrollTo(HomeScreenTestTags.OFFLINE_BANNER).assertIsDisplayed()
-    composeTestRule.onNodeWithText(HomeScreenTexts.OFFLINE_ALERTS).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(HomeScreenTexts.OFFLINE_ALERTS))
+        .assertIsDisplayed()
     scrollTo(HomeScreenTestTags.OFFLINE_RETRY).performClick()
 
     assertEquals(1, clicks["retry"])
@@ -217,7 +225,9 @@ class HomeScreenContentTest {
     setContent(HomeUiState())
 
     // The NFC icon of the header is only an icon: accessibility services read what it does
-    composeTestRule.onNodeWithContentDescription(HomeScreenTexts.SCAN_TAG).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithContentDescription(resources.getString(HomeScreenTexts.SCAN_TAG))
+        .assertIsDisplayed()
   }
 
   @Test
@@ -268,7 +278,9 @@ class HomeScreenContentTest {
     setContent(HomeUiState(pets = pets))
 
     node(HomeScreenTestTags.REPORT_MISSING_BUTTON).assertIsDisplayed().performClick()
-    composeTestRule.onNodeWithText(HomeScreenTexts.REPORT_MISSING).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(HomeScreenTexts.REPORT_MISSING))
+        .assertIsDisplayed()
 
     assertEquals(1, clicks["report"])
   }

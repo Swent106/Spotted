@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
@@ -23,6 +24,7 @@ import org.junit.Test
  * hand-built states.
  */
 class LostPetsSectionTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -106,7 +108,7 @@ class LostPetsSectionTest {
     composeTestRule
         .onNodeWithTag(HomeScreenTestTags.seenPetButton(MILO.id))
         .assertIsDisplayed()
-        .assertTextEquals(HomeScreenTexts.SEEN_PET)
+        .assertTextEquals(resources.getString(HomeScreenTexts.SEEN_PET))
         .performClick()
 
     assertEquals(listOf(MILO.id), seen)
@@ -155,7 +157,8 @@ class LostPetsSectionTest {
   fun noLostPets_showsTheirEmptyState() {
     setContent(HomeUiState(carouselAlerts = HomeSection()))
 
-    scrollTo(HomeScreenTestTags.ALERTS_EMPTY).assertTextEquals(HomeScreenTexts.NO_LOST_PETS)
+    scrollTo(HomeScreenTestTags.ALERTS_EMPTY)
+        .assertTextEquals(resources.getString(HomeScreenTexts.NO_LOST_PETS))
     node(HomeScreenTestTags.ALERTS_TITLE).assertTextEquals("0 pets missing near you")
   }
 

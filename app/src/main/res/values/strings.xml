@@ -724,4 +724,35 @@
     <string name="my_sightings_alert_load_failed">Couldn\'t check that alert</string>
     <string name="notifications_load_failed">Couldn\'t load your notifications</string>
     <string name="pet_profile_load_failed">Unable to load pet</string>
+
+    <!-- Texts of the Home, Settings and Notifications sections -->
+    <string name="home_pets_title">Your pets</string>
+    <string name="home_no_pets">No pets yet. Add one so people know how to care for them.</string>
+    <string name="home_no_lost_pets">No missing pets near you</string>
+    <string name="home_offline_alerts">Showing the last 5 alerts</string>
+    <string name="home_add_pet">Add a pet</string>
+    <string name="home_seen_pet">I have seen this pet</string>
+    <string name="home_report_missing">Report my pet missing</string>
+    <string name="home_scan_tag">Scan a pet’s tag</string>
+    <string name="notifications_section_title">NOTIFICATIONS</string>
+    <string name="notifications_section_lost_pet_near_home">Lost pets near me</string>
+    <string name="notifications_section_lost_pet_near_home_detail">Push when an alert is published in your radius</string>
+    <string name="notifications_section_new_sighting_on_my_alert">Sightings of my pets</string>
+    <string name="notifications_section_new_sighting_on_my_alert_detail">Push when someone reports one of your pets</string>
+    <string name="notifications_section_thanks_received">Thanks received</string>
+    <string name="notifications_section_thanks_received_detail">Push when someone thanks you for a sighting</string>
+    <string name="notifications_section_quiet_hours">Quiet hours</string>
+    <string name="notifications_section_quiet_hours_detail">No sound or pop-up during these hours</string>
+    <string name="notifications_section_from">FROM</string>
+    <string name="notifications_section_to">TO</string>
+    <string name="notifications_section_start_title">QUIET HOURS START</string>
+    <string name="notifications_section_end_title">QUIET HOURS END</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">APPEARANCE</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_account">ACCOUNT</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_delete_account">Delete account</string>
 </resources>

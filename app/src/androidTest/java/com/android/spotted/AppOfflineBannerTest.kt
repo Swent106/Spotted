@@ -39,6 +39,7 @@ import org.junit.Test
  * plain flag here; [SpottedAppOfflineBannerTest] checks the real app wiring.
  */
 class AppOfflineBannerTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -174,7 +175,9 @@ class AppOfflineBannerTest {
         .onNodeWithTag(HomeScreenTestTags.BODY)
         .performScrollToNode(hasTestTag(HomeScreenTestTags.OFFLINE_BANNER))
     composeTestRule.onNodeWithTag(HomeScreenTestTags.OFFLINE_BANNER).assertIsDisplayed()
-    composeTestRule.onNodeWithText(HomeScreenTexts.OFFLINE_ALERTS).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(HomeScreenTexts.OFFLINE_ALERTS))
+        .assertIsDisplayed()
   }
 
   @Test
