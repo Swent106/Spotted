@@ -23,6 +23,9 @@ import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
 import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.text.cleanLines
+import com.android.spotted.model.text.cleanText
+import com.android.spotted.model.text.limitLength
 import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.ui.components.messageRes
 import java.time.Instant
@@ -60,7 +63,7 @@ class EditPetViewModel(
 
   /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
+    _uiState.update { it.copy(name = limitLength(name, Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
   /** A breed of the previous species is cleared, so a dog breed is never saved on a cat. */
@@ -100,7 +103,7 @@ class EditPetViewModel(
   /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
     _uiState.update {
-      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+      it.copy(description = limitLength(description, Pet.MAX_NOTE_LENGTH), errorMessage = null)
     }
   }
 
@@ -175,14 +178,14 @@ class EditPetViewModel(
 
       val updatedPet =
           pet.copy(
-              name = state.name.trim(),
+              name = state.cleanName,
               species = state.species ?: pet.species,
-              breed = state.breed.trim(),
+              breed = cleanText(state.breed, singleLine = true),
               breedId = state.breedId,
               photoUrls = photoUrls,
-              allergies = state.allergies,
+              allergies = cleanLines(state.allergies),
               behaviors = state.behaviors,
-              note = state.description.trim(),
+              note = cleanText(state.description, singleLine = false),
               birthYear = state.birthYear,
               sex = state.details.sex,
               neutered = state.details.neutered,

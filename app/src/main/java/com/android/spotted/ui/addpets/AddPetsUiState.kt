@@ -6,6 +6,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.text.cleanText
 import com.android.spotted.ui.components.PetDetailsInput
 
 /** The two pages of the form (Figma 03 then 03c): the pet first, then its optional details. */
@@ -42,11 +43,15 @@ data class AddPetsUiState(
     val needsSignIn: Boolean = false,
     val errorMessage: AddPetsMessage? = null,
 ) {
+  /** [name] as it is checked and saved: see [cleanText]. Empty when nothing visible is typed. */
+  val cleanName: String
+    get() = cleanText(name, singleLine = true)
+
   /**
    * A name and a species are required to save a pet, and the birth year, if given, must be valid.
    */
   val canSave: Boolean
-    get() = name.isNotBlank() && species != null && birthYearError == null && !isSaving
+    get() = cleanName.isNotEmpty() && species != null && birthYearError == null && !isSaving
 
   /** False once the pet has [Pet.MAX_PHOTOS] photos. */
   val canAddPhoto: Boolean
@@ -61,7 +66,7 @@ data class AddPetsUiState(
    * so a refused birth year is fixed on the details page instead of locking the first one.
    */
   val canContinue: Boolean
-    get() = !isSaving && !isDone && (!hasFormInput || (name.isNotBlank() && species != null))
+    get() = !isSaving && !isDone && (!hasFormInput || (cleanName.isNotEmpty() && species != null))
 
   /**
    * Why the started pet can't be saved yet, shown above the buttons so they are never disabled
@@ -71,9 +76,9 @@ data class AddPetsUiState(
     get() =
         when {
           !hasFormInput || isSaving -> null
-          name.isBlank() -> AddPetsMessage.Resource(R.string.add_pets_missing_name)
+          cleanName.isEmpty() -> AddPetsMessage.Resource(R.string.add_pets_missing_name)
           species == null ->
-              AddPetsMessage.Resource(R.string.add_pets_missing_species, listOf(name.trim()))
+              AddPetsMessage.Resource(R.string.add_pets_missing_species, listOf(cleanName))
           else -> null
         }
 

@@ -17,6 +17,7 @@ import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.text.limitLength
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
 import com.android.spotted.ui.components.messageRes
@@ -99,7 +100,7 @@ class PersonalInfoViewModel(
   fun onUsernameChanged(username: String) {
     _uiState.update {
       it.copy(
-          username = username.take(UserProfile.MAX_USERNAME_LENGTH),
+          username = limitLength(username, UserProfile.MAX_USERNAME_LENGTH),
           isSaved = false,
           errorMessage = null,
       )
@@ -288,10 +289,10 @@ class PersonalInfoViewModel(
       val profile =
           UserProfile(
               uid = signedInUser.uid,
-              name = currentState.name.trim(),
+              name = currentState.cleanName,
               phone = currentState.cleanPhone,
               email = signedInUser.email,
-              homeArea = currentState.homeArea.trim(),
+              homeArea = currentState.cleanHomeArea,
               homeLocation = currentState.homeLocation,
               alertRadiusKm = currentState.alertRadiusKm,
               username = currentState.cleanUsername,

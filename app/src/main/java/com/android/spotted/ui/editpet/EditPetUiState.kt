@@ -7,6 +7,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.text.cleanText
 import com.android.spotted.ui.components.PetDetailsInput
 
 data class EditPetUiState(
@@ -58,13 +59,17 @@ data class EditPetUiState(
         if (isOffline && !isLoading && !loadFailed && !deleted) R.string.edit_pet_delete_offline
         else null
 
+  /** [name] as it is checked and saved: see [cleanText]. Empty when nothing visible is typed. */
+  val cleanName: String
+    get() = cleanText(name, singleLine = true)
+
   val canSave: Boolean
     get() =
         !isLoading &&
             !loadFailed &&
             !saving &&
             !deleted &&
-            name.isNotBlank() &&
+            cleanName.isNotEmpty() &&
             species != null &&
             birthYearError == null &&
             !tooManyAllergies

@@ -294,6 +294,51 @@ class PersonalInfoViewModelTest {
         assertFalse(viewModel.uiState.value.isSaved)
       }
 
+  // Text cleaning (#684): each required field needs something visible
+  @Test
+  fun saveProfile_withInvisibleFields_asksForThem_andDoesNotSave() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("\u200B@\u200B")
+        viewModel.onFirstNameChanged("\u3164")
+        viewModel.onHomeAreaChanged("\uFEFF\n")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(R.string.personal_info_username_missing, state.usernameError)
+        assertEquals(R.string.personal_info_first_name_missing, state.firstNameError)
+        assertEquals(R.string.personal_info_home_missing, state.homeAreaError)
+        assertTrue(userRepository.getUser("user-1").isFailure)
+      }
+
+  @Test
+  fun saveProfile_savesTheTextCleaned() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("\u200B@jamie")
+        viewModel.onFirstNameChanged("Ja\u202Emie")
+        viewModel.onLastNameChanged("Lee\t")
+        viewModel.onHomeAreaChanged("Ouchy,\nLausanne")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val saved = userRepository.getUser("user-1").getOrThrow()
+        assertEquals("jamie", saved.username)
+        assertEquals("Jamie Lee", saved.name)
+        assertEquals("Ouchy, Lausanne", saved.homeArea)
+      }
+
+  @Test
+  fun onUsernameChanged_atTheLimit_neverKeepsHalfAnEmoji() {
+    viewModel.onUsernameChanged("j".repeat(UserProfile.MAX_USERNAME_LENGTH - 1) + "\uD83D\uDC15")
+
+    assertEquals(
+        "j".repeat(UserProfile.MAX_USERNAME_LENGTH - 1),
+        viewModel.uiState.value.username,
+    )
+  }
+
   private fun fillRequiredFields() {
     viewModel.onUsernameChanged("jamie")
     viewModel.onFirstNameChanged("Jamie")
