@@ -47,6 +47,19 @@ const INVALID_PHOTO_LISTS = [
   ),
 ];
 
+/** Names that look fine to a person (#685): Latin, accent, Arabic, emoji joined with U+200D. */
+const VISIBLE_NAMES = ["Milo", "Zo\u00e9", "\u0645\u064a\u0644\u0648", "Milo \u{1F469}\u200D\u{1F467}"];
+
+/** Names refused (#685): nothing visible, a line break, or a right-to-left override. */
+const HIDDEN_NAMES = [
+  { what: "only a zero-width space", name: "\u200B" },
+  { what: "only a Hangul filler", name: "\u3164" },
+  { what: "only a joiner between spaces", name: " \u200D " },
+  { what: "a line break", name: "Mi\nlo" },
+  { what: "a right-to-left override", name: "Mi\u202Elo" },
+  { what: "a BOM", name: "\uFEFFMilo" },
+];
+
 describe("Firestore security rules", () => {
   let testEnvironment;
 
@@ -364,6 +377,90 @@ describe("Firestore security rules", () => {
       await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies })));
       await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies }));
     }
+  });
+
+  // Names (#685): the server refuses what the app's cleanText removes
+  it("names: a visible pet name is accepted on create and update", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    for (const [i, name] of VISIBLE_NAMES.entries()) {
+      await assertSucceeds(setDoc(doc(db, "pets", `pet-ok-${i}`), petWith({ name })));
+      await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    }
+  });
+
+  for (const { what, name } of HIDDEN_NAMES) {
+    it(`names: a pet name with ${what} is denied on create and update`, async () => {
+      await seedPet("pet-1", "owner-1");
+      const db = firestoreForUser("owner-1");
+
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    });
+  }
+
+  it("names: an allergy with a hidden character is denied, a visible one accepted", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { allergies: ["Chicken", "Bl\u00e9"] }));
+    for (const allergy of ["\u200B", "Chick\nen", "Chick\u202Een"]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies: ["Beef", allergy] })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies: [allergy] }));
+    }
+  });
+
+  it("names: a pet saved before #685 with a hidden name can still be updated", async () => {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "pets", "pet-old"), {
+        ownerId: "owner-1",
+        name: "Mi\nlo",
+        allergies: ["\u200B"],
+      });
+    });
+    const pet = doc(firestoreForUser("owner-1"), "pets", "pet-old");
+
+    await assertSucceeds(updateDoc(pet, { note: "Shy" }));
+    await assertFails(updateDoc(pet, { name: "Mi\u202Elo" }));
+    await assertSucceeds(updateDoc(pet, { name: "Milo" }));
+  });
+
+  it("names: a visible user name and username are accepted", async () => {
+    for (const [i, name] of VISIBLE_NAMES.entries()) {
+      const uid = `user-ok-${i}`;
+      await assertSucceeds(
+        setDoc(doc(firestoreForUser(uid), "users", uid), userProfile(uid, { name, username: name })),
+      );
+    }
+  });
+
+  for (const { what, name } of HIDDEN_NAMES) {
+    it(`names: a user name or username with ${what} is denied`, async () => {
+      await seedUser("user-1");
+      const db = firestoreForUser("user-1");
+
+      await assertFails(setDoc(doc(firestoreForUser("user-2"), "users", "user-2"), userProfile("user-2", { name })));
+      await assertFails(
+        setDoc(doc(firestoreForUser("user-3"), "users", "user-3"), userProfile("user-3", { username: name })),
+      );
+      await assertFails(updateDoc(doc(db, "users", "user-1"), { name }));
+      await assertFails(updateDoc(doc(db, "users", "user-1"), { username: name }));
+    });
+  }
+
+  it("names: a profile saved before #685 with a hidden name can still be updated", async () => {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(
+        doc(context.firestore(), "users", "user-1"),
+        userProfile("user-1", { name: "\u200B", username: "ja\nmie", createdAt: SEEDED_CREATED_AT }),
+      );
+    });
+    const profile = doc(firestoreForUser("user-1"), "users", "user-1");
+
+    await assertSucceeds(updateDoc(profile, { homeArea: "Ouchy" }));
+    await assertFails(updateDoc(profile, { username: "\u3164" }));
+    await assertSucceeds(updateDoc(profile, { name: "Jamie", username: "jamie" }));
   });
 
   const deleteCases = [
@@ -1457,6 +1554,26 @@ describe("Firestore alert access rules", () => {
   it("pet limits: a longer name or more allergies are denied when publishing", async () => {
     await assertFails(publish("alert-name", "pet-name", { petName: "x".repeat(101) }));
     await assertFails(publish("alert-allergies", "pet-allergies", { petAllergies: petAllergyList(51) }));
+  });
+
+  // Names (#685): the alert copies the pet's name and allergies, checked the same way
+  it("names: an alert with a visible pet name can be published", async () => {
+    for (const [i, petName] of VISIBLE_NAMES.entries()) {
+      await assertSucceeds(publish(`alert-ok-${i}`, `pet-ok-${i}`, { petName }));
+    }
+  });
+
+  it("names: an alert with a hidden pet name or allergy is denied", async () => {
+    for (const [i, { name }] of HIDDEN_NAMES.entries()) {
+      await assertFails(publish(`alert-name-${i}`, `pet-name-${i}`, { petName: name }));
+    }
+    await assertFails(publish("alert-allergy", "pet-allergy", { petAllergies: ["Beef\u200B"] }));
+  });
+
+  it("names: an alert published before #685 with a hidden pet name can still be closed", async () => {
+    await seedAlert({ petName: "Mi\nlo", petAllergies: ["\u200B"] });
+
+    await assertSucceeds(updateDoc(doc(firestoreForUser("owner-1"), "alerts", "alert-1"), closing));
   });
 
   it("pet details: unknown values or a future birth year are denied", async () => {

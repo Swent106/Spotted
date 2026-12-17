@@ -66,6 +66,36 @@ service cloud.firestore {
       return 50;
     }
 
+    // Names a person reads (#685): they must show something and hide nothing, as the app's
+    // cleanText (model/text/TextCleaning.kt) makes sure. Refused: control and format characters
+    // (line breaks, zero-width spaces, BOM, right-to-left overrides) and the Hangul fillers, which
+    // show as nothing. The zero-width joiner (U+200D) is allowed: it joins emoji.
+    function noHiddenChars(s) {
+      return !s.replace('\\x{200D}', '')
+          .matches('(?s).*[\\p{Cc}\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}].*');
+    }
+
+    // No hidden character, and at least one that isn't a space or the joiner
+    function visibleName(s) {
+      return noHiddenChars(s) && s.matches('(?s).*[^\\s\\p{Z}\\x{200D}].*');
+    }
+
+    // The name at key in d, checked only when this write sets a new one: a document saved before
+    // #685 can still be updated (an alert closed, a profile edited) without changing its name.
+    function visibleNameAt(d, key) {
+      return !(key in d)
+          || (resource != null && resource.data.get(key, null) == d[key])
+          || (d[key] is string && visibleName(d[key]));
+    }
+
+    // The same for a list of names (allergies), joined: rules have no loops. Each one can't be
+    // checked for a visible character, only the list for hidden ones.
+    function noHiddenCharsInListAt(d, key) {
+      return !(key in d)
+          || (resource != null && resource.data.get(key, null) == d[key])
+          || (d[key] is list && noHiddenChars(d[key].join(' ')));
+    }
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -96,12 +126,14 @@ service cloud.firestore {
           && data.name is string
           && data.name.size() > 0
           && data.name.size() <= 100
+          && visibleNameAt(data, 'name')
           // Optional here, required by the app: the M2 APK doesn't send it.
           // Make it required once nobody uses that APK anymore.
           && (!('username' in data)
               || (data.username is string
                   && data.username.size() > 0
-                  && data.username.size() <= 30))
+                  && data.username.size() <= 30
+                  && visibleNameAt(data, 'username')))
           && data.phone is string
           && data.phone.size() <= 32
           && data.email is string
@@ -213,10 +245,12 @@ service cloud.firestore {
       // year can't be in the future; null means "not given" for it and for the breed id.
       function validPet(d) {
         return d.name is string && d.name.size() > 0 && d.name.size() <= maxPetNameLength()
+          && visibleNameAt(d, 'name')
           // Optional: pets saved by tests or older versions may not have them
           && d.get('note', '') is string && d.get('note', '').size() <= maxPetNoteLength()
           && d.get('allergies', []) is list
           && d.get('allergies', []).size() <= maxPetAllergies()
+          && noHiddenCharsInListAt(d, 'allergies')
           && (d.get('birthYear', null) == null
               || (d.birthYear is int && d.birthYear >= 1950
                   && d.birthYear <= request.time.year()))
@@ -324,6 +358,7 @@ service cloud.firestore {
                   && d.closedAtMillis >= d.lostAtMillis
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
           && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
+          && visibleNameAt(d, 'petName')
           && d.petSpecies is string && d.petSpecies.size() <= 50
           && (!('petPhotoUrls' in d) || validPhotoUrls(d.petPhotoUrls))
           // Single photo of the alerts published before #545: still accepted, or they couldn't be
@@ -331,6 +366,7 @@ service cloud.firestore {
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
           && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()
+          && noHiddenCharsInListAt(d, 'petAllergies')
           && d.petBehaviors is list && d.petBehaviors.size() <= 50
           // Set when a confirmed sighting moves the last seen place: after the pet was lost, and
           // at most 5 minutes in the future, like a sighting
