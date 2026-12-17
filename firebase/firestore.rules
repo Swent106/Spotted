@@ -721,15 +721,39 @@ service cloud.firestore {
     }
 
     // Photos of pets and sightings, saved in base64 by PhotoRepositoryFirestore (no Storage).
-    // photos/{id}: ownerId, contentType and data; a document holds at most 1 MiB.
+    // photos/{id}: ownerId, contentType and data (base64 of a JPEG).
     match /photos/{photoId} {
+
+      // The app sends a JPEG of at most 500 KB: 666,668 characters in base64, plus a margin.
+      function validPhotoData(data) {
+        return data is string
+          && data.size() <= 700000
+          && data.matches('^[A-Za-z0-9+/]*={0,2}$');
+      }
+
+      // The id starts with what the photo belongs to: profile_{uid}, {petId}_{uuid} or
+      // {sightingId}_{uuid}. A profile photo is only the user's own. A pet or sighting that exists
+      // must be the user's. One that doesn't exist yet is allowed: the app uploads the photos of a
+      // new pet or sighting before saving it. So a modified client can still create photos for
+      // made-up ids; rules can't count documents, only their size is limited.
+      function mayWritePhoto(photoId) {
+        let prefix = photoId.split('_')[0];
+        let petPath = /databases/$(database)/documents/pets/$(prefix);
+        let sightingPath = /databases/$(database)/documents/sightings/$(prefix);
+        return prefix == 'profile'
+          ? photoId == 'profile_' + request.auth.uid
+          : (!exists(petPath) || get(petPath).data.ownerId == request.auth.uid)
+            && (!exists(sightingPath) || get(sightingPath).data.reporterId == request.auth.uid);
+      }
+
       allow get: if request.auth != null;
       allow create, update: if request.auth != null
           && request.resource.data.keys().hasOnly(['ownerId', 'contentType', 'data'])
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.contentType == 'image/jpeg'
-          && request.resource.data.data is string
-          && (resource == null || resource.data.ownerId == request.auth.uid);
+          && validPhotoData(request.resource.data.data)
+          && (resource == null || resource.data.ownerId == request.auth.uid)
+          && mayWritePhoto(photoId);
       allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 

@@ -475,13 +475,12 @@
     <!-- Alert detail -->
     <string name="alert_detail_lost_at">Perdu %1$s · %2$s</string>
     <string name="alert_detail_if_you_find">SI VOUS TROUVEZ %1$s</string>
-    <string name="alert_detail_none_listed">Aucune indiquée</string>
     <string name="alert_detail_allergic_to">Allergique à</string>
     <string name="alert_detail_allergy_detail">Merci de ne pas lui donner de nourriture contenant %1$s.</string>
     <string name="alert_detail_open_map_description">Ouvrir le dernier lieu où il a été vu dans votre appli de cartes</string>
     <string name="alert_detail_no_sightings">Aucun signalement pour l’instant.</string>
     <string name="alert_detail_flag_false">⚑ Cela semble faux</string>
-    <string name="alert_detail_flagged">✓ Signalé</string>
+    <string name="alert_detail_flagged">✓ Rapport envoyé</string>
     <string name="alert_detail_behavior_stressed_in_crowds">Approchez calmement et laissez-lui de l’espace.</string>
     <string name="alert_detail_behavior_doesnt_like_being_touched">N’essayez pas de le caresser ni de le prendre dans vos bras.</string>
     <string name="alert_detail_behavior_reactive_to_other_animals">Gardez une distance avec les autres animaux.</string>
@@ -663,9 +662,9 @@
     <string name="my_alert_close_failed">Impossible d’indiquer que l’animal a été retrouvé. Veuillez réessayer.</string>
     <string name="my_alert_blocked">Bloqué. Vous ne verrez plus ses signalements.</string>
     <string name="my_alert_block_failed">Impossible de bloquer cet utilisateur. Veuillez réessayer.</string>
-    <string name="my_alert_reported">Signalé. Merci.</string>
-    <string name="my_alert_report_failed">Impossible d’envoyer le signalement. Vous l’avez peut-être déjà signalé.</string>
-    <string name="my_alert_already_reported">Vous avez déjà fait un rapport sur ce signalement.</string>
+    <string name="my_alert_reported">Rapport envoyé. Merci.</string>
+    <string name="my_alert_report_failed">Impossible d’envoyer votre rapport. Vous l’avez peut-être déjà envoyé.</string>
+    <string name="my_alert_already_reported">Vous avez déjà envoyé un rapport sur cette observation.</string>
     <string name="found_form_not_owner">Vous ne pouvez fermer que vos propres alertes.</string>
     <string name="found_form_alert_not_found">Alerte introuvable.</string>
     <string name="found_form_load_failed">Impossible de charger l’alerte. Veuillez réessayer.</string>
@@ -676,9 +675,9 @@
     <string name="alert_detail_share_failed">Impossible de préparer le lien de l’alerte. Veuillez réessayer.</string>
     <string name="alert_detail_sightings_load_failed">Impossible de charger les signalements.</string>
     <string name="alert_detail_block_failed">Impossible de bloquer cet utilisateur. Veuillez réessayer.</string>
-    <string name="alert_detail_reported">Signalé. Merci.</string>
-    <string name="alert_detail_report_failed">Impossible d’envoyer le signalement. Vous l’avez peut-être déjà signalée.</string>
-    <string name="alert_detail_already_reported">Vous avez déjà signalé cette alerte.</string>
+    <string name="alert_detail_reported">Rapport envoyé. Merci.</string>
+    <string name="alert_detail_report_failed">Impossible d’envoyer votre rapport. Vous l’avez peut-être déjà envoyé.</string>
+    <string name="alert_detail_already_reported">Vous avez déjà envoyé un rapport sur cette alerte.</string>
     <string name="thanks_load_failed">Impossible de charger les personnes qui vous ont aidé. Veuillez réessayer.</string>
     <string name="thanks_alert_not_found">Alerte introuvable.</string>
     <string name="thanks_not_signed_in">Connectez-vous pour remercier ceux qui vous ont aidé.</string>
@@ -774,4 +773,7 @@
     <string name="settings_account">COMPTE</string>
     <string name="settings_sign_out">Se déconnecter</string>
     <string name="settings_delete_account">Supprimer le compte</string>
+    <string name="alert_detail_no_warnings">Aucun comportement ni allergie à connaître</string>
+    <string name="alert_detail_no_behaviors">Aucun comportement indiqué</string>
+    <string name="alert_detail_no_allergies">Aucune allergie indiquée</string>
 </resources>
