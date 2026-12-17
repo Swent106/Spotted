@@ -119,6 +119,8 @@ object AlertDetailTestTags {
   const val ALLERGY_PREFIX = "alertDetail_allergy_"
   const val BEHAVIORS = "alertDetail_behaviors"
   const val BEHAVIOR_PREFIX = "alertDetail_behavior_"
+  /** The one line saying what the owner didn't list: behaviours, allergies or both. */
+  const val NO_WARNINGS = "alertDetail_noWarnings"
   const val FOUND_MESSAGE = "alertDetail_foundMessage"
   const val REPORT_SIGHTING = "alertDetail_reportSighting"
   const val BACK = "alertDetail_back"
@@ -636,7 +638,7 @@ internal fun likelyAreaExplanation(confirmedSightings: Int): String =
 private fun PetWarnings(alert: Alert) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(
-        "IF YOU FIND ${alert.petName.uppercase()}",
+        stringResource(R.string.alert_detail_if_you_find, alert.petName.uppercase()),
         style = jakarta(11, 14f, 600, SpottedTheme.colors.textSecondary),
     )
     alert.petBehaviors
@@ -649,23 +651,37 @@ private fun PetWarnings(alert: Alert) {
               valueTag = "${AlertDetailTestTags.BEHAVIOR_PREFIX}$index",
           )
         }
-    if (alert.petBehaviors.isEmpty()) {
-      Text("None listed", style = jakarta(11, 15f, 500, SpottedTheme.colors.textSecondary))
-    }
     alert.petAllergies.forEachIndexed { index, allergy ->
       WarningCard(
-          title = "Allergic to",
-          detail = "Please don't give this pet food containing ${allergy.lowercase()}.",
+          title = stringResource(R.string.alert_detail_allergic_to),
+          detail = stringResource(R.string.alert_detail_allergy_detail, allergy.lowercase()),
           warning = false,
           emphasis = allergy.replaceFirstChar(Char::titlecase),
           valueTag = "${AlertDetailTestTags.ALLERGY_PREFIX}$index",
       )
     }
-    if (alert.petAllergies.isEmpty()) {
-      Text("None listed", style = jakarta(11, 15f, 500, SpottedTheme.colors.textSecondary))
+    missingWarningsText(alert.petBehaviors.isEmpty(), alert.petAllergies.isEmpty())?.let {
+      Text(
+          it,
+          style = jakarta(11, 15f, 500, SpottedTheme.colors.textSecondary),
+          modifier = Modifier.testTag(AlertDetailTestTags.NO_WARNINGS),
+      )
     }
   }
 }
+
+/**
+ * One line naming what the owner didn't list, so an empty section isn't read as "None listed" twice
+ * without context. Null when both behaviours and allergies are listed.
+ */
+@Composable
+private fun missingWarningsText(noBehaviors: Boolean, noAllergies: Boolean): String? =
+    when {
+      noBehaviors && noAllergies -> stringResource(R.string.alert_detail_no_warnings)
+      noBehaviors -> stringResource(R.string.alert_detail_no_behaviors)
+      noAllergies -> stringResource(R.string.alert_detail_no_allergies)
+      else -> null
+    }
 
 @Composable
 private fun WarningCard(

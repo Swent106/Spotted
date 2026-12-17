@@ -20,6 +20,12 @@
     <string name="alert_detail_latest_sightings">LATEST SIGHTINGS</string>
     <string name="alert_detail_sighting_new">New</string>
     <string name="alert_detail_sighting_confirmed">Confirmed</string>
+    <string name="alert_detail_if_you_find">IF YOU FIND %1$s</string>
+    <string name="alert_detail_allergic_to">Allergic to</string>
+    <string name="alert_detail_allergy_detail">Please don\'t give this pet food containing %1$s.</string>
+    <string name="alert_detail_no_warnings">No behaviour or allergy to know about</string>
+    <string name="alert_detail_no_behaviors">No behaviours listed</string>
+    <string name="alert_detail_no_allergies">No allergies listed</string>
     <plurals name="alert_detail_likely_area">
         <item quantity="one">Most likely still inside the marked area, based on %d sighting.</item>
         <item quantity="other">Most likely still inside the marked area, based on %d sightings.</item>
