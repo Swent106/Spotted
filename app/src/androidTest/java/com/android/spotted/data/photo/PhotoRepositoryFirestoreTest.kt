@@ -363,22 +363,26 @@ class PhotoRepositoryFirestoreTest {
   }
 
   @Test
-  fun deleteProfilePhoto_whenOwnerDoesNotMatch_returnsFailureAndKeepsThePhoto() = runTest {
-    // Saved by the signed-in user under another user's profile photo id
-    val otherUserId = "other-${UUID.randomUUID()}"
-    savedPhotoIds += "profile_$otherUserId"
+  fun deleteProfilePhoto_ofAnotherUser_isRefusedByTheRules_andKeepsThePhoto() = runTest {
+    // The rules only let a user save their own profile photo: another user saves it first. The
+    // emulator keeps it after the test, as the cleanup runs as a user who can't delete it.
+    val otherUserId =
+        withContext(Dispatchers.IO) {
+          auth.signOut()
+          Tasks.await(auth.signInAnonymously()).user!!.uid
+        }
+    repository.uploadProfilePhoto(otherUserId, jpeg(width = 256, height = 256)).getOrThrow()
     withContext(Dispatchers.IO) {
-      Tasks.await(
-          firestore
-              .collection(PhotoRepositoryFirestore.PHOTOS_COLLECTION)
-              .document("profile_$otherUserId")
-              .set(mapOf("ownerId" to ownerId, "contentType" to "image/jpeg", "data" to ""))
-      )
+      Tasks.await(firestore.waitForPendingWrites())
+      auth.signOut()
+      Tasks.await(auth.signInAnonymously())
     }
 
     val result = repository.deleteProfilePhoto(otherUserId)
 
-    assertTrue(result.isFailure)
+    // Like any write, the delete returns at once and the rules' refusal is reported
+    assertTrue(result.isSuccess)
+    rejections.assertReported(listOf(WriteRejectionReason.PERMISSION_DENIED), firestore)
     assertTrue(photoExists("profile_$otherUserId"))
   }
 
