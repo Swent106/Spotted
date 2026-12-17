@@ -1,7 +1,9 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.sighting
 
-import com.android.spotted.data.photo.NotAnImageException
+import com.android.spotted.model.photo.NotAnImageException
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreException.Code
 import java.io.FileNotFoundException
@@ -47,6 +49,13 @@ class SightingRefusalTest {
   fun aMissingOrInvalidPhoto_isARefusal_butANetworkErrorIsNot() {
     assertEquals(true, isSightingRefusal(FileNotFoundException("photo copy gone")))
     assertEquals(true, isSightingRefusal(NotAnImageException("file:///pending/s1.jpg")))
+    // #687: sending a photo too small or too narrow again fails the same way
+    assertEquals(true, isSightingRefusal(PhotoTooSmallException("file:///pending/s1.jpg", 40, 40)))
+    assertEquals(
+        true,
+        isSightingRefusal(PhotoTooNarrowException("file:///pending/s1.jpg", 4000, 200)),
+    )
+
     assertEquals(false, isSightingRefusal(IOException("offline")))
   }
 

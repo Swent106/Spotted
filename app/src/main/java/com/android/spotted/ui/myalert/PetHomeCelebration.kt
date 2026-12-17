@@ -87,6 +87,8 @@ fun PetHomeCelebrationContent(
     onHowFound: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False once the owner told how the pet was found: the details are saved only once. */
+    showHowFound: Boolean = true,
 ) {
   BackHandler(onBack = onSkip)
   val colors = SpottedTheme.colors
@@ -165,20 +167,22 @@ fun PetHomeCelebrationContent(
           )
         }
       }
-      Button(
-          onClick = onHowFound,
-          colors = ButtonDefaults.buttonColors(containerColor = colors.blueTint),
-          shape = RoundedCornerShape(14.dp),
-          modifier =
-              Modifier.fillMaxWidth()
-                  .heightIn(min = 50.dp)
-                  .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
-      ) {
-        Text(
-            stringResource(R.string.found_form_title, petName),
-            style = jakarta(16, 20f, 700, colors.ink, TextAlign.Center),
-            modifier = Modifier.fillMaxWidth(),
-        )
+      if (showHowFound) {
+        Button(
+            onClick = onHowFound,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.blueTint),
+            shape = RoundedCornerShape(14.dp),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
+        ) {
+          Text(
+              stringResource(R.string.found_form_title, petName),
+              style = jakarta(16, 20f, 700, colors.ink, TextAlign.Center),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        }
       }
       TextButton(
           onClick = onSkip,

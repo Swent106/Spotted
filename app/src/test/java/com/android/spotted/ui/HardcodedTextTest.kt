@@ -77,6 +77,7 @@ class HardcodedTextTest {
             "report/ReportMissingScreen.kt",
             "scantag/ScanTagScreen.kt",
             "sighting/ReportSightingScreen.kt",
+            "sighting/ReportSightingViewModel.kt",
         )
 
     private const val LITERAL = "\"((?:[^\"\\\\\\n]|\\\\.)*)\""

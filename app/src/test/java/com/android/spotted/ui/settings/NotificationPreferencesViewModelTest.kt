@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -159,6 +160,25 @@ class NotificationPreferencesViewModelTest {
     assertEquals(expected, savedPreferences())
     assertEquals(expected, viewModel.uiState.value.preferences)
     assertEquals(3, repository.saveCalls)
+  }
+
+  @Test
+  fun aSwitchChangedOnAnotherPhone_notSeenYet_isKept_whenThisPhoneChangesAnother() = runTest {
+    // This phone hasn't received the other phone's change yet (offline): it shows what it loaded
+    val notSynced =
+        object : NotificationPreferencesRepository by repository {
+          override fun observePreferences(uid: String) =
+              flowOf(Result.success(NotificationPreferences()))
+        }
+    val viewModel = createViewModel(notSynced)
+    repository.savePreferences(uid, NotificationPreferences(lostPetNearHome = false))
+
+    viewModel.onThanksReceivedChanged(false)
+
+    assertEquals(
+        NotificationPreferences(lostPetNearHome = false, thanksReceived = false),
+        savedPreferences(),
+    )
   }
 
   @Test
@@ -463,9 +483,10 @@ class NotificationPreferencesViewModelTest {
     override suspend fun savePreferences(
         uid: String,
         preferences: NotificationPreferences,
+        before: NotificationPreferences?,
     ): Result<Unit> {
       val outcome = CompletableDeferred<Boolean>().also { outcomes += it }
-      return if (outcome.await()) delegate.savePreferences(uid, preferences)
+      return if (outcome.await()) delegate.savePreferences(uid, preferences, before)
       else Result.failure(RuntimeException("offline"))
     }
 

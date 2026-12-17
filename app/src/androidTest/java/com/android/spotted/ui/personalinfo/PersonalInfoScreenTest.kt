@@ -327,12 +327,24 @@ class PersonalInfoScreenTest {
 
   @Test
   fun errorMessage_isShown() {
-    setContent(validState.copy(errorMessage = "Unable to save profile"))
+    setContent(validState.copy(errorMessage = PersonalInfoMessage.Text("Unable to save profile")))
 
     composeTestRule
         .onNodeWithTag(PersonalInfoScreenTestTags.ERROR_MESSAGE)
         .performScrollTo()
         .assertTextEquals("Unable to save profile")
+  }
+
+  @Test
+  fun errorMessage_aRefusedPhoto_showsItsReason() {
+    setContent(
+        validState.copy(errorMessage = PersonalInfoMessage.Resource(R.string.photo_too_small))
+    )
+
+    composeTestRule
+        .onNodeWithTag(PersonalInfoScreenTestTags.ERROR_MESSAGE)
+        .performScrollTo()
+        .assertTextEquals(context().getString(R.string.photo_too_small))
   }
 
   @Test

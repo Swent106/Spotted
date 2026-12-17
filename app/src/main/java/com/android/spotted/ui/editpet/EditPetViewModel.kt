@@ -21,8 +21,10 @@ import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,9 +162,11 @@ class EditPetViewModel(
         if (uri in pet.photoUrls || uri in uploadedPhotos) continue
         val upload = photoRepository.addPetPhoto(pet.ownerId, pet.id, uri)
         if (upload.isFailure) {
-          _uiState.update {
-            it.copy(saving = false, errorMessage = R.string.edit_pet_photo_upload_error)
-          }
+          // A refused photo says why, so the user can pick another one
+          val message =
+              (upload.exceptionOrNull() as? InvalidPhotoException)?.messageRes()
+                  ?: R.string.edit_pet_photo_upload_error
+          _uiState.update { it.copy(saving = false, errorMessage = message) }
           return@launch
         }
         uploadedPhotos[uri] = upload.getOrThrow()
