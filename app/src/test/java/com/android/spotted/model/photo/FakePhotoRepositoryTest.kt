@@ -21,6 +21,33 @@ class FakePhotoRepositoryTest {
   }
 
   @Test
+  fun checkPhoto_passesByDefault_andRecordsTheCheckedUris() = runTest {
+    assertTrue(repository.checkPhoto("content://photos/1").isSuccess)
+    assertTrue(repository.checkPhoto("content://photos/2").isSuccess)
+
+    assertEquals(listOf("content://photos/1", "content://photos/2"), repository.checkedUris)
+    assertTrue("Checking uploads nothing", repository.uploadedPhotos.isEmpty())
+  }
+
+  @Test
+  fun checkPhoto_whenCheckFailureIsSet_returnsIt_andUploadsStillWork() = runTest {
+    val refusal = PhotoTooSmallException("content://photos/1", 40, 40)
+    repository.checkFailure = refusal
+
+    val result = repository.checkPhoto("content://photos/1")
+
+    assertSame(refusal, result.exceptionOrNull())
+    assertTrue(repository.uploadPetPhoto("owner-1", "pet-1", "content://photos/1").isSuccess)
+  }
+
+  @Test
+  fun checkPhoto_ignoresTheUploadFailure() = runTest {
+    repository.failure = IllegalStateException("upload failed")
+
+    assertTrue(repository.checkPhoto("content://photos/1").isSuccess)
+  }
+
+  @Test
   fun uploadPetPhoto_returnsDifferentUrlsForDifferentPets() = runTest {
     val firstUrl = repository.uploadPetPhoto("owner-1", "pet-1", "content://photos/1").getOrThrow()
     val secondUrl = repository.uploadPetPhoto("owner-1", "pet-2", "content://photos/2").getOrThrow()

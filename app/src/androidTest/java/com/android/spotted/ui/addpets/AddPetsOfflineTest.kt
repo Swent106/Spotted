@@ -122,7 +122,7 @@ class AddPetsOfflineTest {
     viewModel.onNameChanged("Rex")
     viewModel.onSpeciesChanged(Species.DOG)
     PICKED_WIDTHS.forEach { width ->
-      viewModel.onPhotoAdded(testJpeg(context, width, height = 30, files = localFiles))
+      viewModel.onPhotoAdded(testJpeg(context, width, height = 300, files = localFiles))
     }
     viewModel.savePet()
     // Fails if saving waits for the server, which never answers offline
@@ -181,7 +181,7 @@ class AddPetsOfflineTest {
     const val PETS = "pets"
 
     /** Different widths, so each photo document can be matched to the photo picked. */
-    val PICKED_WIDTHS = listOf(40, 60)
+    val PICKED_WIDTHS = listOf(400, 600)
 
     /**
      * A second app, whose Firestore the restart test terminates, so the other tests keep using the

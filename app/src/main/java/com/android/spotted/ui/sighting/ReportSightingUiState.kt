@@ -3,6 +3,7 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.sighting
 
+import androidx.annotation.StringRes
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.sighting.AnimalActivity
@@ -14,10 +15,16 @@ import com.android.spotted.model.sighting.PlaceType
 data class NearbyAlertOption(
     val alertId: String,
     val petName: String,
-    val description: String,
+    val species: Species,
     val photoUrl: String? = null,
-    val species: Species? = null,
 )
+
+/** A message shown under the form: a string from strings.xml, or text written in the code. */
+sealed interface ReportSightingMessage {
+  data class Resource(@StringRes val id: Int) : ReportSightingMessage
+
+  data class Text(val text: String) : ReportSightingMessage
+}
 
 /** Where the check that the sighting photo shows an animal is at. */
 enum class PhotoCheck {
@@ -41,7 +48,7 @@ data class ReportSightingUiState(
     val isNearbyAlertsLoaded: Boolean = false,
     val isOffline: Boolean = false,
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: ReportSightingMessage? = null,
     val submitted: Boolean = false,
     /** Sent while offline: kept on the phone, and sent automatically once the network is back. */
     val savedOffline: Boolean = false,

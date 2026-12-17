@@ -17,8 +17,10 @@ import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.User
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -226,14 +228,20 @@ class AddPetsViewModel(
     viewModelScope.launch {
       val petId = pendingPetId ?: petRepository.getNewId().also { pendingPetId = it }
       // Photos are optional: if some can't be uploaded, the pet is still saved with the others, and
-      // the user is told
+      // the user is told. A refused photo (too small, too narrow, not a photo) is told by its
+      // reason
+      var refusedPhoto: InvalidPhotoException? = null
       for (uri in state.photoUris) {
         if (uri !in uploadedPhotos) {
-          photoRepository.addPetPhoto(ownerId, petId, uri).onSuccess { uploadedPhotos[uri] = it }
+          photoRepository
+              .addPetPhoto(ownerId, petId, uri)
+              .onSuccess { uploadedPhotos[uri] = it }
+              .onFailure { if (it is InvalidPhotoException) refusedPhoto = refusedPhoto ?: it }
         }
       }
       val photoUrls = state.photoUris.mapNotNull { uploadedPhotos[it] }
       val photoFailed = photoUrls.size < state.photoUris.size
+      val photoMessage = refusedPhoto?.messageRes() ?: R.string.add_pets_photo_upload_error
       val pet =
           Pet(
               id = petId,
@@ -265,7 +273,7 @@ class AddPetsViewModel(
                       isDone = finishAfterSaving,
                       errorMessage =
                           if (photoFailed) {
-                            AddPetsMessage.Resource(R.string.add_pets_photo_upload_error)
+                            AddPetsMessage.Resource(photoMessage)
                           } else {
                             null
                           },

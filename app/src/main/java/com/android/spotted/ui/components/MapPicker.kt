@@ -4,6 +4,7 @@ package com.android.spotted.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.ColorMatrixColorFilter
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -88,6 +90,11 @@ object MapPickerTestTags {
 /** Where the map is centred while no location is chosen yet: Lausanne. */
 val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
 
+/** "Within 3 km", the default [MapPicker] radius label. */
+private fun withinKm(resources: Resources): (Int) -> String = { km ->
+  resources.getString(R.string.map_picker_within_km, km)
+}
+
 /**
  * Reusable OpenStreetMap map on which the user places a pin, with a circle of [radiusKm] around it.
  * No API key is needed.
@@ -114,8 +121,8 @@ fun MapPicker(
     onLocationChange: (Location) -> Unit,
     title: String,
     modifier: Modifier = Modifier,
-    hint: String = "Tap the map to place a pin",
-    radiusLabel: (Int) -> String = { "Within $it km" },
+    hint: String = stringResource(R.string.map_picker_hint),
+    radiusLabel: (Int) -> String = withinKm(LocalResources.current),
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
   // The preview's view, to turn a tap on the box above it into a place on the map

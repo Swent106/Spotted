@@ -3,6 +3,7 @@
 package com.android.spotted.ui.myalert
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -63,6 +65,7 @@ import coil.compose.AsyncImage
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
+import com.android.spotted.model.alert.FoundDetails
 import com.android.spotted.model.alert.alertShareText
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
@@ -157,12 +160,17 @@ data class SightingMarker(
  * actions to the ViewModel. Calls [onBack] on Back, and once the alert is closed ("My pet is
  * home"), since there is nothing left to review. Calls [onThankHelpers] from "Thank your helpers"
  * on the "My pet is home" screen.
+ *
+ * "Yes, Milo is home" always closes the alert through the ViewModel, so the "Milo is home!" screen
+ * shows right away (#666). [onHowFound] opens the optional found form from that screen: it has no
+ * default, so it can't be left unwired again.
  */
 @Composable
 fun MyAlertScreen(
     viewModel: MyAlertViewModel,
     onBack: () -> Unit,
-    onMarkFound: () -> Unit = viewModel::markFound,
+    onHowFound: () -> Unit,
+    /** True once the found form saved its details: the alert is read again to show them. */
     reloadAfterFound: Boolean = false,
     /** Called once [reloadAfterFound] was handled, so the caller can clear it. */
     onReloadAfterFoundHandled: () -> Unit = {},
@@ -185,8 +193,9 @@ fun MyAlertScreen(
       onConfirm = viewModel::confirm,
       onDismiss = viewModel::dismiss,
       onRestore = viewModel::restore,
-      onMarkFound = onMarkFound,
+      onMarkFound = viewModel::markFound,
       onThankHelpers = onThankHelpers,
+      onHowFound = onHowFound,
       onSkipFoundNextSteps = onBack,
       // The system share sheet, launched from the View
       onShare = {
@@ -239,6 +248,8 @@ fun MyAlertContent(
         onThankHelpers = onThankHelpers,
         onHowFound = onHowFound,
         onSkip = onSkipFoundNextSteps,
+        // The details can be saved once: after that, the button would lead nowhere
+        showHowFound = closedAlert.found == FoundDetails(),
     )
     return
   }
@@ -333,7 +344,7 @@ fun MyAlertContent(
           SightingRow(
               number = numbers.getValue(sighting.id),
               sighting = sighting,
-              title = state.sightingTitle(sighting),
+              title = state.sightingTitle(sighting, LocalResources.current),
               trustLevel = state.reporterTrustLevels[sighting.reporterId],
               canConfirm = state.canConfirmOrRestore,
               onConfirm = { onConfirm(sighting.id) },
@@ -355,7 +366,7 @@ fun MyAlertContent(
               HiddenSightingRow(
                   number = numbers.getValue(sighting.id),
                   sighting = sighting,
-                  title = state.sightingTitle(sighting),
+                  title = state.sightingTitle(sighting, LocalResources.current),
                   trustLevel = state.reporterTrustLevels[sighting.reporterId],
                   voteCount = state.hiddenVoteCounts[sighting.id],
                   canRestore = state.canConfirmOrRestore,
@@ -611,7 +622,7 @@ private fun PetHeader(alert: Alert, sightingCount: Int, nowMillis: Long) {
     Column {
       Text(alert.petName, style = jakarta(21, 27f, 800, SpottedTheme.colors.ink))
       Text(
-          "Your alert · lost ${timeAgo(alert.lostAtMillis, nowMillis)} · $sightingCount " +
+          "Your alert · lost ${timeAgo(alert.lostAtMillis, nowMillis, LocalResources.current)} · $sightingCount " +
               if (sightingCount == 1) "sighting" else "sightings",
           style = jakarta(13, 17f, 500, SpottedTheme.colors.textSecondary),
       )
@@ -800,8 +811,8 @@ private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
 }
 
 /** "20 min ago · Rue de Veyrier"; the coordinates while the street is unknown. */
-private fun MyAlertUiState.sightingTitle(sighting: Sighting): String =
-    "${timeAgo(sighting.seenAtMillis, nowMillis)} · " +
+private fun MyAlertUiState.sightingTitle(sighting: Sighting, resources: Resources): String =
+    "${timeAgo(sighting.seenAtMillis, nowMillis, resources)} · " +
         (streetNames[sighting.id] ?: formatPlace(sighting.location))
 
 private fun formatPlace(location: Location): String =

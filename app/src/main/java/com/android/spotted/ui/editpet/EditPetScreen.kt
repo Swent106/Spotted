@@ -50,6 +50,7 @@ import com.android.spotted.ui.addpets.SectionLabel
 import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 

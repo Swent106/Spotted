@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -536,7 +537,7 @@ private fun PetSummary(
     }
     Text(
         // The place's name once it is known, e.g. "Ouchy, Lausanne"; until then, the coordinates
-        "Lost ${timeAgo(alert.lostAtMillis, System.currentTimeMillis())} · " +
+        "Lost ${timeAgo(alert.lostAtMillis, System.currentTimeMillis(), LocalResources.current)} · " +
             (placeName ?: locationCoordinates(alert.lastKnownLocation)),
         style = jakarta(12, 17f, 600, SpottedTheme.colors.error),
         modifier = Modifier.testTag(AlertDetailTestTags.LOST_AT),
@@ -556,7 +557,7 @@ private fun PetSummary(
 @Composable
 private fun petDetailsLine(species: Species, ageYears: Int?, sex: Sex, size: PetSize): String =
     listOfNotNull(
-            species.displayName(),
+            stringResource(species.labelRes()),
             ageYears?.let { ageLabel(it) },
             sex.labelRes()?.let { stringResource(it) },
             size.labelRes()?.let { stringResource(it) },
@@ -890,7 +891,7 @@ private fun SightingVoteRow(
     number?.let { NumberPin(it, AlertDetailTestTags.sightingNumber(sighting.id)) }
     Spacer(Modifier.width(12.dp))
     Text(
-        "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis())} · $place",
+        "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis(), LocalResources.current)} · $place",
         style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -937,13 +938,6 @@ private fun SightingVoteRow(
 
 private fun locationCoordinates(location: Location) =
     "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
-
-private fun Species.displayName() =
-    when (this) {
-      Species.DOG -> "Dog"
-      Species.CAT -> "Cat"
-      Species.OTHER -> "Other"
-    }
 
 private fun Behavior.displayName() =
     when (this) {

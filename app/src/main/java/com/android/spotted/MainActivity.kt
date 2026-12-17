@@ -63,6 +63,7 @@ import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import com.android.spotted.ui.authentification.SignInScreen
+import com.android.spotted.ui.components.BannerStyle
 import com.android.spotted.ui.components.OfflineBanner
 import com.android.spotted.ui.components.RequestNotificationPermissionOnce
 import com.android.spotted.ui.components.isResumed
@@ -132,7 +133,8 @@ object Route {
   /** Optional details about how and where the owner's pet was found. */
   private const val FOUND_FORM_BASE = "found_form"
   const val FOUND_FORM = "$FOUND_FORM_BASE/{$ALERT_ID}"
-  const val FOUND_CLOSED_RESULT = "found_closed"
+  /** Set on My alert once the found form saved its details, so "Milo is home!" reads them. */
+  const val FOUND_SENT_RESULT = "found_sent"
   /** New sightings on all the owner's alerts, opened from the Home bell. */
   const val NOTIFICATIONS = "notifications"
   /** The app settings, opened from the Home gear. */
@@ -274,9 +276,8 @@ fun SpottedApp(
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
   // Added here once, so every screen gets it without adding it itself
-  WithAppOfflineBanner(state.isOnline, navController, modifier, syncBannerText(state.syncBanner)) {
-      contentModifier ->
-    AppNavHost(navController, contentModifier)
+  WithAppOfflineBanner(state.isOnline, navController, modifier, state.syncBanner) {
+    AppNavHost(navController, it)
   }
 }
 
@@ -321,10 +322,10 @@ fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
     !isOnline && showsAppBanner(route)
 
 /**
- * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController]:
- * offline (see [showsAppOfflineBanner]), or online when [syncText] has something to say about
- * syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the banner never
- * hides anything whatever the screen's top bar.
+ * The app-wide [OfflineBanner] (Figma 14b and 14c) at the top, above the current screen of
+ * [navController]: offline (see [showsAppOfflineBanner]), or online when [syncBanner] has something
+ * to say about syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the
+ * banner never hides anything whatever the screen's top bar. "Sending…" is neutral, the rest amber.
  *
  * @param content the screens, drawn with the modifier it is given.
  */
@@ -333,13 +334,13 @@ fun WithAppOfflineBanner(
     isOnline: Boolean,
     navController: NavController,
     modifier: Modifier = Modifier,
-    syncText: String? = null,
+    syncBanner: SyncBanner? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   // The sync status (#623) also shows online: what is being sent, or a refused change
   val showsBanner =
-      showsAppOfflineBanner(isOnline, route) || (syncText != null && showsAppBanner(route))
+      showsAppOfflineBanner(isOnline, route) || (syncBanner != null && showsAppBanner(route))
   // The screens' background behind the banner, so the strip above the screen looks like part of it
   // in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
@@ -347,7 +348,18 @@ fun WithAppOfflineBanner(
       if (showsBanner) {
         val bannerModifier =
             Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp)
-        OfflineBanner(bannerModifier, syncText ?: stringResource(R.string.offline_banner_text))
+        OfflineBanner(
+            bannerModifier,
+            syncBannerText(syncBanner) ?: stringResource(R.string.offline_banner_text),
+            // Sending is good news, so it doesn't use the amber of a warning (#673). Exhaustive, so
+            // a new banner type must pick its style
+            when (syncBanner) {
+              is SyncBanner.Sending -> BannerStyle.Neutral
+              null,
+              is SyncBanner.Waiting,
+              is SyncBanner.Refused -> BannerStyle.Warning
+            },
+        )
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =
@@ -499,18 +511,18 @@ fun NavGraphBuilder.homeDestinations(
         @Composable
         (
             alertId: String,
-            foundClosed: Boolean,
-            onFoundClosedHandled: () -> Unit,
-            onMarkFound: () -> Unit,
+            foundSent: Boolean,
+            onFoundSentHandled: () -> Unit,
+            onHowFound: () -> Unit,
             onBack: () -> Unit,
         ) -> Unit =
-        { alertId, foundClosed, onFoundClosedHandled, onMarkFound, onBack ->
+        { alertId, foundSent, onFoundSentHandled, onHowFound, onBack ->
           MyAlertScreen(
               viewModel = viewModel(key = alertId, factory = MyAlertViewModel.Factory(alertId)),
               onBack = onBack,
-              onMarkFound = onMarkFound,
-              reloadAfterFound = foundClosed,
-              onReloadAfterFoundHandled = onFoundClosedHandled,
+              onHowFound = onHowFound,
+              reloadAfterFound = foundSent,
+              onReloadAfterFoundHandled = onFoundSentHandled,
               onThankHelpers = { navController.navigate(Route.thanks(alertId)) },
           )
         },
@@ -737,14 +749,16 @@ fun NavGraphBuilder.homeDestinations(
   composable(Route.MY_ALERT) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
     // Set by the found form; read as a flow and cleared once handled, not during composition
-    val foundClosed by
+    val foundSent by
         entry.savedStateHandle
-            .getStateFlow(Route.FOUND_CLOSED_RESULT, false)
+            .getStateFlow(Route.FOUND_SENT_RESULT, false)
             .collectAsStateWithLifecycle()
+    // "Yes, Milo is home" closes the alert in My alert itself (#666); only "How was Milo found?"
+    // on the "Milo is home!" screen opens the form
     myAlertContent(
         alertId,
-        foundClosed,
-        { entry.savedStateHandle[Route.FOUND_CLOSED_RESULT] = false },
+        foundSent,
+        { entry.savedStateHandle[Route.FOUND_SENT_RESULT] = false },
         dropUnlessResumed { navController.navigate(Route.foundForm(alertId)) },
     ) {
       navController.popBackStackSafely()
@@ -756,6 +770,7 @@ fun NavGraphBuilder.homeDestinations(
       navController.popBackStackSafely()
     }
   }
+  // Send, Skip and Back all return to "Milo is home!" in My alert
   composable(Route.FOUND_FORM) { entry ->
     val alertId = entry.arguments?.getString(Route.ALERT_ID).orEmpty()
     foundFormContent(
@@ -764,7 +779,7 @@ fun NavGraphBuilder.homeDestinations(
           navController
               .getBackStackEntry(Route.MY_ALERT)
               .savedStateHandle
-              .set(Route.FOUND_CLOSED_RESULT, true)
+              .set(Route.FOUND_SENT_RESULT, true)
           navController.popBackStackSafely()
         },
         { navController.popBackStackSafely() },

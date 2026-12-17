@@ -7,6 +7,13 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.user.UserProfile
 
+/** A message shown under the form: a string from strings.xml, or text written in the code. */
+sealed interface PersonalInfoMessage {
+  data class Resource(@StringRes val id: Int) : PersonalInfoMessage
+
+  data class Text(val text: String) : PersonalInfoMessage
+}
+
 data class PersonalInfoUiState(
     val username: String = "",
     val firstName: String = "",
@@ -32,7 +39,8 @@ data class PersonalInfoUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isSignedOut: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: PersonalInfoMessage? = null,
+
     /**
      * True once Save was tapped with a required field empty: each empty required field then says so
      * under it. Errors for text that is too long show right away.

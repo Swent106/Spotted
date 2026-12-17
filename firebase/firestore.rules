@@ -352,8 +352,8 @@ service cloud.firestore {
                   && d.petBirthYear <= request.time.year()))
           && (!('petSex' in d) || d.petSex in ['MALE', 'FEMALE', 'UNKNOWN'])
           && (!('petSize' in d) || d.petSize in ['SMALL', 'MEDIUM', 'LARGE', 'UNKNOWN'])
-          // Only a closed alert says how its pet was found (older ones don't). An update can only
-          // change an open alert, so the owner writes it in the update that closes the alert.
+          // Only a closed alert says how its pet was found (older ones don't). The owner writes it
+          // when closing the alert, or once afterwards from the found form (#666).
           && (d.get('found', null) == null || (d.status == 'CLOSED' && validFound(d.found)));
       }
 
@@ -387,14 +387,24 @@ service cloud.firestore {
       // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
-      allow update: if request.auth != null
+      allow update: if (request.auth != null
           && resource.data.ownerId == request.auth.uid
           && resource.data.get('status', 'OPEN') == 'OPEN'
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
                          'found', 'petPhotoUrls'])
-          && lastSeenNotMovedBack();
+          && lastSeenNotMovedBack())
+        // #666: "Milo is home" closes the alert first; the found form comes after. So the owner
+        // may add how the pet was found to a closed alert, once (when it has none yet), and
+        // change nothing else.
+        || (request.auth != null
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.get('status', 'OPEN') == 'CLOSED'
+          && resource.data.get('found', null) == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['found'])
+          && validAlert(request.resource.data)
+          && validFound(request.resource.data.found));
 
       allow delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
@@ -711,15 +721,39 @@ service cloud.firestore {
     }
 
     // Photos of pets and sightings, saved in base64 by PhotoRepositoryFirestore (no Storage).
-    // photos/{id}: ownerId, contentType and data; a document holds at most 1 MiB.
+    // photos/{id}: ownerId, contentType and data (base64 of a JPEG).
     match /photos/{photoId} {
+
+      // The app sends a JPEG of at most 500 KB: 666,668 characters in base64, plus a margin.
+      function validPhotoData(data) {
+        return data is string
+          && data.size() <= 700000
+          && data.matches('^[A-Za-z0-9+/]*={0,2}$');
+      }
+
+      // The id starts with what the photo belongs to: profile_{uid}, {petId}_{uuid} or
+      // {sightingId}_{uuid}. A profile photo is only the user's own. A pet or sighting that exists
+      // must be the user's. One that doesn't exist yet is allowed: the app uploads the photos of a
+      // new pet or sighting before saving it. So a modified client can still create photos for
+      // made-up ids; rules can't count documents, only their size is limited.
+      function mayWritePhoto(photoId) {
+        let prefix = photoId.split('_')[0];
+        let petPath = /databases/$(database)/documents/pets/$(prefix);
+        let sightingPath = /databases/$(database)/documents/sightings/$(prefix);
+        return prefix == 'profile'
+          ? photoId == 'profile_' + request.auth.uid
+          : (!exists(petPath) || get(petPath).data.ownerId == request.auth.uid)
+            && (!exists(sightingPath) || get(sightingPath).data.reporterId == request.auth.uid);
+      }
+
       allow get: if request.auth != null;
       allow create, update: if request.auth != null
           && request.resource.data.keys().hasOnly(['ownerId', 'contentType', 'data'])
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.contentType == 'image/jpeg'
-          && request.resource.data.data is string
-          && (resource == null || resource.data.ownerId == request.auth.uid);
+          && validPhotoData(request.resource.data.data)
+          && (resource == null || resource.data.ownerId == request.auth.uid)
+          && mayWritePhoto(photoId);
       allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
