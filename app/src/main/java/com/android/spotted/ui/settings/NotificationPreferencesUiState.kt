@@ -2,6 +2,7 @@
 package com.android.spotted.ui.settings
 
 import com.android.spotted.model.notification.NotificationPreferences
+import com.android.spotted.ui.components.UiText
 
 /** State of the Notifications section of Settings, filled by [NotificationPreferencesViewModel]. */
 data class NotificationPreferencesUiState(
@@ -10,11 +11,11 @@ data class NotificationPreferencesUiState(
     /** True until the saved preferences are read for the first time. */
     val isLoading: Boolean = true,
     /** Shown instead of the switches when the preferences can't be read. */
-    val loadErrorMessage: String? = null,
+    val loadErrorMessage: UiText? = null,
     /** Shown under the section when the last change couldn't be saved. */
-    val saveErrorMessage: String? = null,
+    val saveErrorMessage: UiText? = null,
     /** Shown under the quiet hours when the picked start and end are the same time. */
-    val quietHoursErrorMessage: String? = null,
+    val quietHoursErrorMessage: UiText? = null,
 ) {
   /** The switches and times can be changed: the preferences are read and can be saved. */
   val canEdit: Boolean

@@ -80,6 +80,7 @@ import com.android.spotted.ui.components.CameraPhotoFile
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.PlusJakartaSans
 import com.android.spotted.ui.theme.SpottedTheme
@@ -203,7 +204,7 @@ fun PersonalInfoContent(
           Text(
               when (message) {
                 is PersonalInfoMessage.Resource -> stringResource(message.id)
-                is PersonalInfoMessage.Text -> message.text
+                is PersonalInfoMessage.Text -> message.text.asString()
               },
               Modifier.fillMaxWidth().testTag(PersonalInfoScreenTestTags.ERROR_MESSAGE),
               style =

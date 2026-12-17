@@ -327,12 +327,14 @@ class PersonalInfoScreenTest {
 
   @Test
   fun errorMessage_isShown() {
-    setContent(validState.copy(errorMessage = PersonalInfoMessage.Text("Unable to save profile")))
+    setContent(
+        validState.copy(errorMessage = PersonalInfoMessage.Text(PersonalInfoViewModel.SAVE_FAILED))
+    )
 
     composeTestRule
         .onNodeWithTag(PersonalInfoScreenTestTags.ERROR_MESSAGE)
         .performScrollTo()
-        .assertTextEquals("Unable to save profile")
+        .assertTextEquals("Couldn't save your profile. Please try again.")
   }
 
   @Test

@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 /** The stateless Settings screen, drawn from a hand-built state. */
 @RunWith(AndroidJUnit4::class)
 class SettingsContentTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -208,7 +209,7 @@ class SettingsContentTest {
 
     node(SettingsScreenTestTags.THEME_ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(SettingsViewModel.THEME_SAVE_FAILED)
+        .assertTextEquals(SettingsViewModel.THEME_SAVE_FAILED.asString(resources))
     assertTrue(
         composeTestRule
             .onAllNodesWithTag(SettingsScreenTestTags.ERROR, useUnmergedTree = true)
@@ -281,7 +282,7 @@ class SettingsContentTest {
 
     scrolledTo(SettingsScreenTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(SettingsViewModel.SIGN_OUT_FAILED)
+        .assertTextEquals(SettingsViewModel.SIGN_OUT_FAILED.asString(resources))
     // The user can try again
     scrolledTo(SettingsScreenTestTags.SIGN_OUT).assertIsEnabled()
   }
@@ -324,7 +325,7 @@ class SettingsContentTest {
 
     scrolledTo(SettingsScreenTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(SettingsViewModel.DELETE_FAILED)
+        .assertTextEquals(SettingsViewModel.DELETE_FAILED.asString(resources))
     scrolledTo(SettingsScreenTestTags.DELETE_ACCOUNT).assertIsEnabled()
   }
 

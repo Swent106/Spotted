@@ -698,4 +698,21 @@
     <string name="report_sighting_location_from_gps">Taken from your GPS</string>
     <string name="report_sighting_location_on_map">Location on map</string>
     <string name="report_sighting_location_tap_to_set">Tap to set location</string>
+    <!-- Error messages of the account and settings screens -->
+    <string name="sign_in_sign_in_cancelled">Sign-in cancelled</string>
+    <string name="sign_in_sign_in_failed">Couldn\'t sign you in. Please try again.</string>
+    <string name="sign_in_no_google_account">Couldn\'t reach a Google account on this phone. Add one in Settings, then try again.</string>
+    <string name="sign_in_unexpected_error">Something went wrong. Please try again.</string>
+    <string name="personal_info_profile_load_failed">Couldn\'t load your profile. Check your connection, then tap the button to try again.</string>
+    <string name="personal_info_save_failed">Couldn\'t save your profile. Please try again.</string>
+    <string name="personal_info_photo_upload_failed">Couldn\'t upload your photo. Try again, or remove it to save without one.</string>
+    <string name="personal_info_photo_delete_failed">Couldn\'t remove your photo. Please try again.</string>
+    <string name="personal_info_location_unavailable">Couldn\'t find your position. Tap the map to place your home instead.</string>
+    <string name="personal_info_location_permission_denied">Location permission denied. Tap the map to place your home instead.</string>
+    <string name="settings_sign_out_failed">Couldn\'t sign you out. Please try again.</string>
+    <string name="settings_delete_failed">Couldn\'t delete your account. Please try again.</string>
+    <string name="settings_theme_save_failed">Couldn\'t save the theme. Please try again.</string>
+    <string name="notification_preferences_load_failed">Couldn\'t load your notification settings.</string>
+    <string name="notification_preferences_save_failed">Couldn\'t save your notification settings. Please try again.</string>
+    <string name="notification_preferences_quiet_hours_same_time">Start and end must be different.</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.R
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.ui.components.UiText
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlin.coroutines.cancellation.CancellationException
@@ -108,7 +109,7 @@ class SignInViewModel(private val repository: AuthRepository) : ViewModel() {
   }
 
   /** Shows [message] to the user; [cause] is only logged, its text never reaches the screen. */
-  private fun showError(message: String, cause: Throwable) {
+  private fun showError(message: UiText, cause: Throwable) {
     Log.w(TAG, "Sign-in failed: $message", cause)
     _uiState.update { it.copy(isLoading = false, errorMessage = message, user = null) }
   }
@@ -140,12 +141,10 @@ class SignInViewModel(private val repository: AuthRepository) : ViewModel() {
   companion object {
     private const val TAG = "SignInViewModel"
 
-    const val SIGN_IN_CANCELLED = "Sign-in cancelled"
-    const val SIGN_IN_FAILED = "Couldn't sign you in. Please try again."
-    const val NO_GOOGLE_ACCOUNT =
-        "Couldn't reach a Google account on this phone. Add one in Settings, then try again."
-    const val UNEXPECTED_ERROR = "Something went wrong. Please try again."
-
+    val SIGN_IN_CANCELLED = UiText(R.string.sign_in_sign_in_cancelled)
+    val SIGN_IN_FAILED = UiText(R.string.sign_in_sign_in_failed)
+    val NO_GOOGLE_ACCOUNT = UiText(R.string.sign_in_no_google_account)
+    val UNEXPECTED_ERROR = UiText(R.string.sign_in_unexpected_error)
     /** Builds the ViewModel with the app's single shared [AuthRepository]. */
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer { SignInViewModel(AuthRepositoryProvider.authRepository) }

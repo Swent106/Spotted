@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.ui.theme.SpottedTheme
@@ -25,6 +26,7 @@ import org.junit.runner.RunWith
 /** The stateless Notifications section of Settings, drawn from a hand-built state. */
 @RunWith(AndroidJUnit4::class)
 class NotificationsSectionTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -115,7 +117,7 @@ class NotificationsSectionTest {
 
     node(NotificationsSectionTestTags.LOAD_ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(NotificationPreferencesViewModel.LOAD_FAILED)
+        .assertTextEquals(NotificationPreferencesViewModel.LOAD_FAILED.asString(resources))
     node(NotificationsSectionTestTags.LOST_PET_NEAR_HOME).assertDoesNotExist()
   }
 
@@ -129,9 +131,11 @@ class NotificationsSectionTest {
     )
 
     node(NotificationsSectionTestTags.SAVE_ERROR)
-        .assertTextEquals(NotificationPreferencesViewModel.SAVE_FAILED)
+        .assertTextEquals(NotificationPreferencesViewModel.SAVE_FAILED.asString(resources))
     node(NotificationsSectionTestTags.QUIET_HOURS_ERROR)
-        .assertTextEquals(NotificationPreferencesViewModel.QUIET_HOURS_SAME_TIME)
+        .assertTextEquals(
+            NotificationPreferencesViewModel.QUIET_HOURS_SAME_TIME.asString(resources)
+        )
   }
 
   @Test

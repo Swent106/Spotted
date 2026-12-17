@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
@@ -19,6 +20,7 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,10 +163,9 @@ class SettingsViewModel(
   }
 
   companion object {
-    const val SIGN_OUT_FAILED = "Couldn't sign you out. Please try again."
-    const val DELETE_FAILED = "Couldn't delete your account. Please try again."
-    const val THEME_SAVE_FAILED = "Couldn't save the theme. Please try again."
-
+    val SIGN_OUT_FAILED = UiText(R.string.settings_sign_out_failed)
+    val DELETE_FAILED = UiText(R.string.settings_delete_failed)
+    val THEME_SAVE_FAILED = UiText(R.string.settings_theme_save_failed)
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!

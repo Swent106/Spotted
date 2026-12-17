@@ -45,6 +45,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -348,7 +349,10 @@ class SignInViewModelTest {
           advanceUntilIdle()
 
           val message = viewModel.uiState.value.errorMessage!!
-          assertFalse("raw text shown for ${failure::class.simpleName}", secret in message)
+          assertFalse(
+              "raw text shown for ${failure::class.simpleName}",
+              secret in message.asString(RuntimeEnvironment.getApplication().resources),
+          )
           viewModel.clearErrorMsg()
         }
       }
