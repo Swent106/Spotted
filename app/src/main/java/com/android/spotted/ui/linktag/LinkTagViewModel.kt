@@ -62,6 +62,7 @@ class LinkTagViewModel(
 
   private val linker = TagLinker(petTagRepository)
   private var linkJob: Job? = null
+  private var phoneJob: Job? = null
 
   init {
     loadPet()
@@ -80,8 +81,12 @@ class LinkTagViewModel(
     if (isEditable()) _uiState.update { it.copy(showEmail = show) }
   }
 
-  /** Reads the owner's profile again after [LinkTagUiState.phoneLoadFailed]; ignored otherwise. */
+  /**
+   * Reads the owner's profile again after [LinkTagUiState.phoneLoadFailed]; ignored otherwise, and
+   * while a read is still running, so a late failure can't overwrite a newer success.
+   */
   fun retryOwnerPhone() {
+    if (phoneJob?.isActive == true) return
     if (isEditable() && _uiState.value.phoneLoadFailed) loadOwnerPhone()
   }
 
@@ -189,7 +194,7 @@ class LinkTagViewModel(
    * so: the email can still be shown, and [retryOwnerPhone] or [link] read the profile again.
    */
   private fun loadOwnerPhone() {
-    viewModelScope.launch {
+    phoneJob = viewModelScope.launch {
       loadOwner()
           .fold(
               onSuccess = { owner ->
