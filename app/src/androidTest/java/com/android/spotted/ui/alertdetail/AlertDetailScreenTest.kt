@@ -338,19 +338,21 @@ class AlertDetailScreenTest {
     composeTestRule
         .onNodeWithTag(AlertDetailTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(AlertDetailViewModel.SHARE_FAILED)
+        .assertTextEquals("Couldn't prepare the alert link. Please try again.")
   }
 
   @Test
   fun errorState_showsFailureMessage() {
     composeTestRule.setContent {
-      AlertDetailContent(state = AlertDetailUiState(errorMessage = "Couldn't load the alert."))
+      AlertDetailContent(
+          state = AlertDetailUiState(errorMessage = AlertDetailViewModel.LOAD_FAILED)
+      )
     }
 
     composeTestRule
         .onNodeWithTag(AlertDetailTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals("Couldn't load the alert.")
+        .assertTextEquals("Couldn't load the alert. Please try again.")
   }
 
   @Test

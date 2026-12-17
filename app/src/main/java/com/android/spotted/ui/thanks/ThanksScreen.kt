@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.spotted.R
 import com.android.spotted.ui.components.AvatarKind
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.home.PetPhoto
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -133,7 +134,7 @@ fun ThanksContent(
                   modifier = Modifier.testTag(ThanksScreenTestTags.LOADING),
               )
             }
-        state.loadErrorMessage != null -> LoadError(state.loadErrorMessage, onRetry)
+        state.loadErrorMessage != null -> LoadError(state.loadErrorMessage.asString(), onRetry)
         state.isEmpty ->
             Text(
                 stringResource(R.string.thanks_empty),
@@ -144,7 +145,7 @@ fun ThanksContent(
       }
       state.submitErrorMessage?.let {
         Text(
-            it,
+            it.asString(),
             style = jakarta(13, 17f, 600, colors.error),
             modifier = Modifier.padding(top = 12.dp).testTag(ThanksScreenTestTags.SUBMIT_ERROR),
         )

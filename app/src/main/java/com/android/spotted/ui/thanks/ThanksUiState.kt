@@ -3,6 +3,7 @@ package com.android.spotted.ui.thanks
 
 import androidx.annotation.StringRes
 import com.android.spotted.R
+import com.android.spotted.ui.components.UiText
 
 /**
  * A helper the owner can thank: someone who sent at least one confirmed sighting on the alert.
@@ -42,8 +43,8 @@ data class ThanksUiState(
     val helpers: List<ThankableHelper> = emptyList(),
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
-    val loadErrorMessage: String? = null,
-    val submitErrorMessage: String? = null,
+    val loadErrorMessage: UiText? = null,
+    val submitErrorMessage: UiText? = null,
     val done: Boolean = false,
     val isOffline: Boolean = false,
 ) {

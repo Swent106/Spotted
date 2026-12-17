@@ -6,6 +6,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.ui.components.UiText
 
 /**
  * State for loading and presenting one alert. It intentionally contains no owner address.
@@ -36,18 +37,18 @@ data class AlertDetailUiState(
     val alert: Alert? = null,
     val isLoading: Boolean = false,
     val notFound: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val distanceText: String? = null,
     val placeName: String? = null,
     val ageYears: Int? = null,
     val isOwnAlert: Boolean = false,
-    val shareErrorMessage: String? = null,
+    val shareErrorMessage: UiText? = null,
     val sightings: List<Sighting> = emptyList(),
-    val sightingsErrorMessage: String? = null,
+    val sightingsErrorMessage: UiText? = null,
     val ownerBlocked: Boolean = false,
     val isReported: Boolean = false,
-    val moderationMessage: String? = null,
-    val moderationErrorMessage: String? = null,
+    val moderationMessage: UiText? = null,
+    val moderationErrorMessage: UiText? = null,
     val likelyArea: LikelyArea? = null,
     val sightingPlaces: Map<String, String> = emptyMap(),
 ) {

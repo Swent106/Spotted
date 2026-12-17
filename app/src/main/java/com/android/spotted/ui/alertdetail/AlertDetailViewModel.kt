@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
@@ -32,6 +33,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +108,7 @@ class AlertDetailViewModel(
                 _uiState.update {
                   it.copy(
                       isLoading = false,
-                      errorMessage = failure.localizedMessage ?: LOAD_FAILED,
+                      errorMessage = LOAD_FAILED,
                   )
                 }
               },
@@ -237,15 +239,14 @@ class AlertDetailViewModel(
   }
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load the alert. Please try again."
-    const val SHARE_FAILED = "Couldn't prepare the alert link. Please try again."
-    const val SIGHTINGS_LOAD_FAILED = "Couldn't load the sightings."
-    const val BLOCK_FAILED = "Couldn't block this user. Please try again."
-    const val REPORTED = "Reported. Thank you."
+    val LOAD_FAILED = UiText(R.string.alert_detail_load_failed)
+    val SHARE_FAILED = UiText(R.string.alert_detail_share_failed)
+    val SIGHTINGS_LOAD_FAILED = UiText(R.string.alert_detail_sightings_load_failed)
+    val BLOCK_FAILED = UiText(R.string.alert_detail_block_failed)
+    val REPORTED = UiText(R.string.alert_detail_reported)
     /** Also when it was already reported before: the server refuses a second report. */
-    const val REPORT_FAILED = "Couldn't send the report. You may have reported it already."
-    const val ALREADY_REPORTED = "You already reported this alert."
-
+    val REPORT_FAILED = UiText(R.string.alert_detail_report_failed)
+    val ALREADY_REPORTED = UiText(R.string.alert_detail_already_reported)
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
           // Without the application, the distance can't use the GPS nor the home area

@@ -100,13 +100,11 @@ class MyAlertContentTest {
 
   @Test
   fun error_showsTheMessage() {
-    setContent(
-        MyAlertUiState(isLoading = false, errorMessage = "Only the owner can open this alert.")
-    )
+    setContent(MyAlertUiState(isLoading = false, errorMessage = MyAlertViewModel.NOT_OWNER))
 
     node(MyAlertScreenTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals("Only the owner can open this alert.")
+        .assertTextEquals("You can only view your own alerts.")
   }
 
   @Test
@@ -121,7 +119,7 @@ class MyAlertContentTest {
 
   @Test
   fun errorWithoutAnAlert_showsOnlyTheError() {
-    setContent(MyAlertUiState(isLoading = false, errorMessage = "Alert not found."))
+    setContent(MyAlertUiState(isLoading = false, errorMessage = MyAlertViewModel.ALERT_NOT_FOUND))
 
     node(MyAlertScreenTestTags.ERROR).assertIsDisplayed()
     node(MyAlertScreenTestTags.LOADING).assertDoesNotExist()
@@ -146,13 +144,15 @@ class MyAlertContentTest {
             isLoading = false,
             alert = MILO_ALERT,
             sightings = listOf(PENDING),
-            errorMessage = "Couldn't update the sighting. Please try again.",
+            errorMessage = MyAlertViewModel.CONFIRM_FAILED,
         )
     )
 
     node(MyAlertScreenTestTags.ERROR)
         .assertIsDisplayed()
-        .assertTextEquals("Couldn't update the sighting. Please try again.")
+        .assertTextEquals(
+            "Couldn't confirm the sighting or update the reporter's trust. Please try again."
+        )
     node(MyAlertScreenTestTags.LOADING).assertDoesNotExist()
     node(MyAlertScreenTestTags.MAP).assertIsDisplayed()
     node(MyAlertScreenTestTags.confirm(PENDING.id)).performScrollTo().assertIsDisplayed()

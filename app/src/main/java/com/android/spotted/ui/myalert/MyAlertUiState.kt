@@ -11,6 +11,7 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.thanks.helperIdsOf
 import com.android.spotted.model.trust.TrustLevel
+import com.android.spotted.ui.components.UiText
 
 /**
  * State of the owner's "My alert" screen: one of their alerts, the sightings reported on it, and
@@ -50,7 +51,7 @@ data class MyAlertUiState(
     val reporterTrustLevels: Map<String, TrustLevel> = emptyMap(),
     val likelyArea: LikelyArea? = null,
     val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     /**
      * Navigation flag set when the alert is closed on load or after [MyAlertViewModel.markFound].
      */
@@ -63,8 +64,8 @@ data class MyAlertUiState(
     val nowMillis: Long = 0L,
     /** True after a successful close, so the optional next-steps dialog can be shown. */
     val showFoundNextSteps: Boolean = false,
-    val moderationMessage: String? = null,
-    val moderationErrorMessage: String? = null,
+    val moderationMessage: UiText? = null,
+    val moderationErrorMessage: UiText? = null,
     val reportedSightingIds: Set<String> = emptySet(),
     val isOffline: Boolean = false,
 ) {

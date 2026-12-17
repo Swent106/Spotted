@@ -366,7 +366,7 @@ class MyAlertViewModelTest {
         )
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CONFIRM_FAILED, viewModel.uiState.value.errorMessage)
       }
 
   @Test
@@ -426,7 +426,7 @@ class MyAlertViewModelTest {
 
         sightingRepository.emitObservationFailure(IllegalStateException("permission denied"))
         advanceUntilIdle()
-        assertEquals("permission denied", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.SIGHTINGS_LOAD_FAILED, viewModel.uiState.value.errorMessage)
 
         val sighting = sighting(status = SightingStatus.PENDING)
         sightingRepository.emitObservationSuccess(listOf(sighting))
@@ -474,12 +474,12 @@ class MyAlertViewModelTest {
 
         viewModel.confirm(sighting.id)
         advanceUntilIdle()
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CONFIRM_FAILED, viewModel.uiState.value.errorMessage)
 
         sightingRepository.emitObservationSuccess(listOf(sighting))
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CONFIRM_FAILED, viewModel.uiState.value.errorMessage)
       }
 
   @Test
@@ -495,7 +495,7 @@ class MyAlertViewModelTest {
         viewModel.markFound()
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CLOSE_FAILED, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isClosed)
         assertFalse(viewModel.uiState.value.showFoundNextSteps)
         assertEquals(AlertStatus.OPEN, viewModel.uiState.value.alert?.status)
@@ -606,7 +606,7 @@ class MyAlertViewModelTest {
         viewModel.confirm(pending.id)
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CONFIRM_FAILED, viewModel.uiState.value.errorMessage)
         assertEquals(
             SightingStatus.PENDING,
             viewModel.uiState.value.sightings.first { it.id == pending.id }.status,
@@ -615,7 +615,7 @@ class MyAlertViewModelTest {
         viewModel.dismiss(confirmed.id)
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.DISMISS_FAILED, viewModel.uiState.value.errorMessage)
         assertEquals(
             SightingStatus.CONFIRMED,
             viewModel.uiState.value.sightings.first { it.id == confirmed.id }.status,
@@ -1143,7 +1143,7 @@ class MyAlertViewModelTest {
         advanceUntilIdle()
 
         assertEquals(alert, alertRepository.getAlertById(alert.id).getOrThrow())
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(MyAlertViewModel.CONFIRM_FAILED, viewModel.uiState.value.errorMessage)
       }
 
   @Test

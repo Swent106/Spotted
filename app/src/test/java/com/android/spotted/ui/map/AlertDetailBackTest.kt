@@ -28,6 +28,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.ui.alertdetail.AlertDetailContent
 import com.android.spotted.ui.alertdetail.AlertDetailTestTags
 import com.android.spotted.ui.alertdetail.AlertDetailUiState
+import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -150,7 +151,7 @@ class AlertDetailBackTest {
     val states =
         listOf(
             AlertDetailUiState(isLoading = true),
-            AlertDetailUiState(errorMessage = "Could not load the alert"),
+            AlertDetailUiState(errorMessage = AlertDetailViewModel.LOAD_FAILED),
             AlertDetailUiState(notFound = true),
         )
     var state by mutableStateOf(states.first())

@@ -226,7 +226,7 @@ class FoundFormViewModelTest {
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.alert)
-        assertEquals("offline", viewModel.uiState.value.errorMessage)
+        assertEquals(FoundFormViewModel.LOAD_FAILED, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isLoading)
       }
 
@@ -309,7 +309,7 @@ class FoundFormViewModelTest {
         assertFalse(viewModel.uiState.value.sent)
         assertFalse(viewModel.uiState.value.isSubmitting)
         assertTrue(viewModel.uiState.value.canSubmit)
-        assertEquals("save failed", viewModel.uiState.value.errorMessage)
+        assertEquals(FoundFormViewModel.SAVE_FAILED, viewModel.uiState.value.errorMessage)
       }
 
   @Test

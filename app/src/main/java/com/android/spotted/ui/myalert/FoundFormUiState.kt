@@ -6,6 +6,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.FoundCondition
 import com.android.spotted.model.alert.FoundHow
+import com.android.spotted.ui.components.UiText
 
 data class FoundFormUiState(
     val alert: Alert? = null,
@@ -23,7 +24,7 @@ data class FoundFormUiState(
     val isLocked: Boolean = false,
     /** True once Send saved the details on the closed alert. */
     val sent: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
   val canSubmit: Boolean
     get() = alert != null && !isLoading && !isSubmitting && !isLocked && !sent

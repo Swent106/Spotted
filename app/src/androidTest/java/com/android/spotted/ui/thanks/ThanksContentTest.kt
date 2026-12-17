@@ -121,7 +121,8 @@ class ThanksContentTest {
         )
     )
 
-    node(ThanksScreenTestTags.SUBMIT_ERROR).assertTextEquals(ThanksViewModel.SUBMIT_FAILED)
+    node(ThanksScreenTestTags.SUBMIT_ERROR)
+        .assertTextEquals("Some thanks couldn't be sent. Please try again.")
     node(ThanksScreenTestTags.helper("marc")).assertIsDisplayed()
     node(ThanksScreenTestTags.SEND).assertIsEnabled()
   }
@@ -163,7 +164,8 @@ class ThanksContentTest {
   fun loadError_showsTheMessage_andRetryCallsOnRetry() {
     setContent(ThanksUiState(isLoading = false, loadErrorMessage = ThanksViewModel.NOT_CLOSED))
 
-    node(ThanksScreenTestTags.LOAD_ERROR).assertTextEquals(ThanksViewModel.NOT_CLOSED)
+    node(ThanksScreenTestTags.LOAD_ERROR)
+        .assertTextEquals("You can thank helpers once your pet is marked as found.")
     node(ThanksScreenTestTags.RETRY).performClick()
 
     assertEquals(1, clicks("retry"))

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.moderation.BlockRepositoryFirestore
@@ -34,6 +35,7 @@ import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.sighting.estimateLikelyArea
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.vote.VoteRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +69,7 @@ class MyAlertViewModel(
       MutableStateFlow(MyAlertUiState(isOffline = networkMonitor?.isOnline() == false))
   val uiState: StateFlow<MyAlertUiState> = _uiState.asStateFlow()
   // Tracks the stream error so a successful snapshot clears only that error, not action errors.
-  private var sightingsError: String? = null
+  private var sightingsError: UiText? = null
   private var trustLevelsRequestId = 0L
   // Sightings whose street was already asked for, so a failure or a new snapshot never re-asks
   private val streetRequested = mutableSetOf<String>()
@@ -109,9 +111,7 @@ class MyAlertViewModel(
                   }
                 }
               },
-              onFailure = { failure ->
-                _uiState.update { it.copy(errorMessage = failure.localizedMessage ?: LOAD_FAILED) }
-              },
+              onFailure = { failure -> _uiState.update { it.copy(errorMessage = LOAD_FAILED) } },
           )
     }
   }
@@ -147,7 +147,7 @@ class MyAlertViewModel(
                 _uiState.update {
                   it.copy(
                       isLoading = false,
-                      errorMessage = failure.localizedMessage ?: LOAD_FAILED,
+                      errorMessage = LOAD_FAILED,
                   )
                 }
               },
@@ -193,7 +193,7 @@ class MyAlertViewModel(
                   loadStreetNames(sightings)
                 },
                 onFailure = { failure ->
-                  val message = failure.localizedMessage ?: SIGHTINGS_LOAD_FAILED
+                  val message = SIGHTINGS_LOAD_FAILED
                   sightingsError = message
                   _uiState.update { it.copy(errorMessage = message) }
                 },
@@ -389,7 +389,7 @@ class MyAlertViewModel(
    */
   private fun review(
       update: suspend () -> Result<Unit>,
-      failedMessage: String,
+      failedMessage: UiText,
       onUpdated: suspend () -> Unit = {},
   ) {
     if (!canManageAlert()) return
@@ -398,11 +398,7 @@ class MyAlertViewModel(
       update()
           .fold(
               onSuccess = { onUpdated() },
-              onFailure = { failure ->
-                _uiState.update {
-                  it.copy(errorMessage = failure.localizedMessage ?: failedMessage)
-                }
-              },
+              onFailure = { failure -> _uiState.update { it.copy(errorMessage = failedMessage) } },
           )
     }
   }
@@ -427,9 +423,7 @@ class MyAlertViewModel(
               }
             },
             onFailure = { failure ->
-              _uiState.update {
-                it.copy(errorMessage = failure.localizedMessage ?: LAST_SEEN_UPDATE_FAILED)
-              }
+              _uiState.update { it.copy(errorMessage = LAST_SEEN_UPDATE_FAILED) }
             },
         )
   }
@@ -462,7 +456,7 @@ class MyAlertViewModel(
               onFailure = { failure ->
                 _uiState.update {
                   it.copy(
-                      errorMessage = failure.localizedMessage ?: CLOSE_FAILED,
+                      errorMessage = CLOSE_FAILED,
                       isClosing = false,
                   )
                 }
@@ -478,23 +472,21 @@ class MyAlertViewModel(
           authRepository.currentUser.value?.uid == _uiState.value.alert?.ownerId
 
   companion object {
-    const val NOT_OWNER = "You can only view your own alerts."
-    const val ALERT_NOT_FOUND = "Alert not found."
-    const val LOAD_FAILED = "Couldn't load the alert. Please try again."
-    const val SIGHTINGS_LOAD_FAILED = "Couldn't load sightings. Please try again."
-    const val CONFIRM_FAILED =
-        "Couldn't confirm the sighting or update the reporter's trust. Please try again."
-    const val DISMISS_FAILED = "Couldn't dismiss the sighting. Please try again."
-    const val RESTORE_FAILED = "Couldn't restore the sighting. Please try again."
-    const val LAST_SEEN_UPDATE_FAILED = "Couldn't update the last seen place. Please try again."
-    const val CLOSE_FAILED = "Couldn't mark the alert as found. Please try again."
-    const val BLOCKED = "Blocked. You won't see their sightings any more."
-    const val BLOCK_FAILED = "Couldn't block this user. Please try again."
-    const val REPORTED = "Reported. Thank you."
+    val NOT_OWNER = UiText(R.string.my_alert_not_owner)
+    val ALERT_NOT_FOUND = UiText(R.string.my_alert_alert_not_found)
+    val LOAD_FAILED = UiText(R.string.my_alert_load_failed)
+    val SIGHTINGS_LOAD_FAILED = UiText(R.string.my_alert_sightings_load_failed)
+    val CONFIRM_FAILED = UiText(R.string.my_alert_confirm_failed)
+    val DISMISS_FAILED = UiText(R.string.my_alert_dismiss_failed)
+    val RESTORE_FAILED = UiText(R.string.my_alert_restore_failed)
+    val LAST_SEEN_UPDATE_FAILED = UiText(R.string.my_alert_last_seen_update_failed)
+    val CLOSE_FAILED = UiText(R.string.my_alert_close_failed)
+    val BLOCKED = UiText(R.string.my_alert_blocked)
+    val BLOCK_FAILED = UiText(R.string.my_alert_block_failed)
+    val REPORTED = UiText(R.string.my_alert_reported)
     /** Also when it was already reported before: the server refuses a second report. */
-    const val REPORT_FAILED = "Couldn't send the report. You may have reported it already."
-    const val ALREADY_REPORTED = "You already reported this sighting."
-
+    val REPORT_FAILED = UiText(R.string.my_alert_report_failed)
+    val ALREADY_REPORTED = UiText(R.string.my_alert_already_reported)
     val Factory: (String) -> ViewModelProvider.Factory = { alertId ->
       viewModelFactory {
         initializer {
