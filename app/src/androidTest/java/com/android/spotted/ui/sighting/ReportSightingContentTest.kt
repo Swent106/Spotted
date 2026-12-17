@@ -320,7 +320,9 @@ class ReportSightingContentTest {
   @Test
   fun errorMessage_displayedWhenPresent() {
     val state =
-        ReportSightingUiState(errorMessage = ReportSightingMessage.Text("Submission failed"))
+        ReportSightingUiState(
+            errorMessage = ReportSightingMessage.Lines(ReportSightingViewModel.REPORT_FAILED)
+        )
 
     composeTestRule.setContent { ReportSightingContent(state = state) }
 
@@ -328,7 +330,7 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.ERROR_MESSAGE)
         .performScrollTo()
         .assertIsDisplayed()
-        .assertTextEquals("Submission failed")
+        .assertTextEquals("Sighting report failed")
   }
 
   @Test
@@ -625,7 +627,7 @@ class ReportSightingContentTest {
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.location != null }
 
     // Set through setLocation, not the GPS, whose fake position is also near the map's centre
-    assertEquals("Location on map", viewModel.uiState.value.locationAddress)
+    assertEquals(ReportSightingViewModel.ON_MAP, viewModel.uiState.value.locationAddress)
     val location = viewModel.uiState.value.location ?: error("Map tap did not set a location")
     assertEquals(
         com.android.spotted.ui.components.DefaultMapCenter.latitude,

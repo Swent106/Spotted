@@ -62,6 +62,7 @@ import com.android.spotted.model.sighting.PlaceType
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.rememberDeviceHasCamera
@@ -287,7 +288,7 @@ fun ReportSightingContent(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
           Text(
-              state.locationAddress,
+              state.locationAddress.asString(),
               style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
           )
           Text(
@@ -530,7 +531,7 @@ fun ReportSightingContent(
         Text(
             when (msg) {
               is ReportSightingMessage.Resource -> stringResource(msg.id)
-              is ReportSightingMessage.Text -> msg.text
+              is ReportSightingMessage.Lines -> msg.lines.map { it.asString() }.joinToString("\n")
             },
             modifier = Modifier.fillMaxWidth().testTag(ReportSightingScreenTestTags.ERROR_MESSAGE),
             style = jakarta(13, 18f, 600, SpottedTheme.colors.error, TextAlign.Center),

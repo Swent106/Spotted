@@ -676,4 +676,26 @@
     <string name="helper_profile_load_failed">Couldn\'t load your profile.</string>
     <string name="helper_profile_blocked_load_failed">Couldn\'t load your blocked users.</string>
     <string name="helper_profile_unblock_failed">Couldn\'t unblock this user. Please try again.</string>
+    <!-- Error and status messages of the form screens -->
+    <string name="report_sighting_alert_not_loaded">Couldn\'t check this alert. Try again.</string>
+    <string name="report_sighting_photo_upload_failed">Couldn\'t upload your photo. Try again.</string>
+    <string name="report_sighting_offline_save_failed">Couldn\'t save your sighting on the phone. Try again.</string>
+    <string name="report_sighting_seen_in_the_future_message">The time of this sighting is in the future.</string>
+    <string name="report_sighting_seen_before_lost_message">This pet was seen before it was lost.</string>
+    <string name="report_sighting_too_far_message">This is too far from where the pet was lost for the time elapsed.</string>
+    <string name="report_sighting_own_alert_message">You can\'t report a sighting of your own pet.</string>
+    <string name="report_missing_not_signed_in">You need to be signed in to report a pet missing.</string>
+    <string name="report_missing_load_pets_failed">Couldn\'t load your pets. Please try again.</string>
+    <string name="report_missing_publish_failed">Couldn\'t publish the alert. Please try again.</string>
+    <string name="report_missing_already_missing_error">This pet is already reported missing.</string>
+    <string name="report_missing_name_too_long">This pet\'s name is too long for an alert (%1$d characters at most). Shorten it in Edit pet, then publish.</string>
+    <string name="report_missing_too_many_allergies">This pet has too many allergies for an alert (%1$d at most). Remove some in Edit pet, then publish.</string>
+    <string name="report_sighting_not_signed_in">You must be signed in to submit a sighting</string>
+    <string name="report_sighting_species_and_position_required">Species and position are required</string>
+    <string name="report_sighting_location_unavailable">Location unavailable. Tap to set location on map.</string>
+    <string name="report_sighting_report_failed">Sighting report failed</string>
+    <string name="report_sighting_unexpected_error">Unexpected error</string>
+    <string name="report_sighting_location_from_gps">Taken from your GPS</string>
+    <string name="report_sighting_location_on_map">Location on map</string>
+    <string name="report_sighting_location_tap_to_set">Tap to set location</string>
 </resources>

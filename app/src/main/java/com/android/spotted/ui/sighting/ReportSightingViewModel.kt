@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.network.NetworkMonitorAndroid
@@ -36,6 +37,7 @@ import com.android.spotted.model.sighting.PlausibilityIssue
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.checkPlausibility
+import com.android.spotted.ui.components.UiText
 import com.android.spotted.ui.components.messageRes
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -87,15 +89,11 @@ class ReportSightingViewModel(
     viewModelScope.launch {
       val result = repo.getCurrentLocation()
       result.fold(
-          onSuccess = { loc -> setLocation(loc, "Taken from your GPS") },
+          onSuccess = { loc -> setLocation(loc, FROM_GPS) },
           onFailure = { error ->
             _uiState.update {
               it.copy(
-                  errorMessage =
-                      ReportSightingMessage.Text(
-                          error.localizedMessage
-                              ?: "Location unavailable. Tap to set location on map."
-                      ),
+                  errorMessage = ReportSightingMessage.Lines(LOCATION_UNAVAILABLE),
               )
             }
           },
@@ -109,7 +107,7 @@ class ReportSightingViewModel(
     refreshNearbyAlertOptions()
   }
 
-  fun setLocation(location: Location, address: String = "Location on map") {
+  fun setLocation(location: Location, address: UiText = ON_MAP) {
     _uiState.update { it.copy(location = location, locationAddress = address) }
     loadNearbyAlerts(location)
   }
@@ -368,18 +366,14 @@ class ReportSightingViewModel(
   fun submitSighting() {
     val currentUser = authRepository.currentUser.value
     if (currentUser == null) {
-      _uiState.update {
-        it.copy(
-            errorMessage = ReportSightingMessage.Text("You must be signed in to submit a sighting")
-        )
-      }
+      _uiState.update { it.copy(errorMessage = ReportSightingMessage.Lines(NOT_SIGNED_IN)) }
       return
     }
 
     val currentState = _uiState.value
     if (!currentState.canSubmit) {
       _uiState.update {
-        it.copy(errorMessage = ReportSightingMessage.Text("Species and position are required"))
+        it.copy(errorMessage = ReportSightingMessage.Lines(SPECIES_AND_POSITION_REQUIRED))
       }
       return
     }
@@ -420,7 +414,7 @@ class ReportSightingViewModel(
         }
         if (refusal != null) {
           _uiState.update {
-            it.copy(isSubmitting = false, errorMessage = ReportSightingMessage.Text(refusal))
+            it.copy(isSubmitting = false, errorMessage = ReportSightingMessage.Lines(refusal))
           }
           return@launch
         }
@@ -469,7 +463,7 @@ class ReportSightingViewModel(
           _uiState.update {
             it.copy(
                 isSubmitting = false,
-                errorMessage = ReportSightingMessage.Text(PHOTO_UPLOAD_FAILED),
+                errorMessage = ReportSightingMessage.Lines(PHOTO_UPLOAD_FAILED),
             )
           }
           return@launch
@@ -485,10 +479,7 @@ class ReportSightingViewModel(
           _uiState.update {
             it.copy(
                 isSubmitting = false,
-                errorMessage =
-                    ReportSightingMessage.Text(
-                        reportResult.exceptionOrNull()?.message ?: "Sighting report failed"
-                    ),
+                errorMessage = ReportSightingMessage.Lines(REPORT_FAILED),
             )
           }
         }
@@ -498,7 +489,7 @@ class ReportSightingViewModel(
         _uiState.update {
           it.copy(
               isSubmitting = false,
-              errorMessage = ReportSightingMessage.Text(e.message ?: "Unexpected error"),
+              errorMessage = ReportSightingMessage.Lines(UNEXPECTED_ERROR),
           )
         }
       }
@@ -527,7 +518,7 @@ class ReportSightingViewModel(
       else
           it.copy(
               isSubmitting = false,
-              errorMessage = ReportSightingMessage.Text(OFFLINE_SAVE_FAILED),
+              errorMessage = ReportSightingMessage.Lines(OFFLINE_SAVE_FAILED),
           )
     }
   }
@@ -543,16 +534,16 @@ class ReportSightingViewModel(
       alertId: String,
       nowMillis: Long,
       online: Boolean,
-  ): String? {
+  ): List<UiText>? {
     val alert =
         alertRepository?.getAlertById(alertId)?.getOrNull()
-            ?: return if (online) ALERT_NOT_LOADED else null
+            ?: return if (online) listOf(ALERT_NOT_LOADED) else null
     val issues = checkPlausibility(sighting, alert, nowMillis)
-    return if (issues.isEmpty()) null else issues.joinToString("\n") { it.message() }
+    return if (issues.isEmpty()) null else issues.map { it.message() }
   }
 
   /** What the user is told about each [PlausibilityIssue]. */
-  private fun PlausibilityIssue.message(): String =
+  private fun PlausibilityIssue.message(): UiText =
       when (this) {
         PlausibilityIssue.SEEN_IN_THE_FUTURE -> SEEN_IN_THE_FUTURE_MESSAGE
         PlausibilityIssue.SEEN_BEFORE_LOST -> SEEN_BEFORE_LOST_MESSAGE
@@ -561,14 +552,22 @@ class ReportSightingViewModel(
       }
 
   companion object {
-    const val ALERT_NOT_LOADED = "Couldn't check this alert. Try again."
-    const val PHOTO_UPLOAD_FAILED = "Couldn't upload your photo. Try again."
-    const val OFFLINE_SAVE_FAILED = "Couldn't save your sighting on the phone. Try again."
-    const val SEEN_IN_THE_FUTURE_MESSAGE = "The time of this sighting is in the future."
-    const val SEEN_BEFORE_LOST_MESSAGE = "This pet was seen before it was lost."
-    const val TOO_FAR_MESSAGE = "This is too far from where the pet was lost for the time elapsed."
-    const val OWN_ALERT_MESSAGE = "You can't report a sighting of your own pet."
-
+    val ALERT_NOT_LOADED = UiText(R.string.report_sighting_alert_not_loaded)
+    val NOT_SIGNED_IN = UiText(R.string.report_sighting_not_signed_in)
+    val SPECIES_AND_POSITION_REQUIRED =
+        UiText(R.string.report_sighting_species_and_position_required)
+    val LOCATION_UNAVAILABLE = UiText(R.string.report_sighting_location_unavailable)
+    val REPORT_FAILED = UiText(R.string.report_sighting_report_failed)
+    val UNEXPECTED_ERROR = UiText(R.string.report_sighting_unexpected_error)
+    /** Where the location came from, shown on the location card. */
+    val FROM_GPS = UiText(R.string.report_sighting_location_from_gps)
+    val ON_MAP = UiText(R.string.report_sighting_location_on_map)
+    val PHOTO_UPLOAD_FAILED = UiText(R.string.report_sighting_photo_upload_failed)
+    val OFFLINE_SAVE_FAILED = UiText(R.string.report_sighting_offline_save_failed)
+    val SEEN_IN_THE_FUTURE_MESSAGE = UiText(R.string.report_sighting_seen_in_the_future_message)
+    val SEEN_BEFORE_LOST_MESSAGE = UiText(R.string.report_sighting_seen_before_lost_message)
+    val TOO_FAR_MESSAGE = UiText(R.string.report_sighting_too_far_message)
+    val OWN_ALERT_MESSAGE = UiText(R.string.report_sighting_own_alert_message)
     /** Radius of the alerts offered as "Which pet did you see?", in kilometres. */
     const val NEARBY_RADIUS_KM = 5.0
     private const val MAX_NEARBY_ALERTS = 5

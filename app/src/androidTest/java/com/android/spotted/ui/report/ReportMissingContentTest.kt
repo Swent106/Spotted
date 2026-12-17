@@ -552,7 +552,7 @@ class ReportMissingContentTest {
     var dismissed = false
     composeTestRule.setContent {
       ReportMissingContent(
-          state = whatHappened.copy(errorMessage = "Could not publish"),
+          state = whatHappened.copy(errorMessage = ReportMissingViewModel.PUBLISH_FAILED),
           onDismissError = { dismissed = true },
       )
     }
