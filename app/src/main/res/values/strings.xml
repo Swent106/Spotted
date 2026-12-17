@@ -576,4 +576,60 @@
     </plurals>
     <string name="thanks_send">Send thanks</string>
     <string name="thanks_send_count">Send thanks (%1$d)</string>
+    <!-- Shared -->
+    <string name="ok">OK</string>
+    <!-- Report missing -->
+    <string name="report_missing_title">Report a pet missing</string>
+    <string name="report_missing_subtitle">Everyone within %1$d km gets an alert right away</string>
+    <string name="report_missing_pet_section">Which pet is missing?</string>
+    <string name="report_missing_no_pets">You have no pets yet. Add one from your profile first.</string>
+    <string name="report_missing_all_pets_missing">All your pets are already reported missing.</string>
+    <string name="report_missing_map_hint">Tap where you last saw your pet</string>
+    <string name="report_missing_already_missing_title">%1$s is already reported missing</string>
+    <string name="report_missing_already_missing_text">Open its alert to follow the sightings.</string>
+    <string name="report_missing_open_alert">Open alert</string>
+    <string name="report_missing_already_missing">Already reported missing</string>
+    <!-- Scan a tag -->
+    <string name="scan_tag_title">Scan a pet’s tag</string>
+    <string name="scan_tag_subtitle">Hold your phone near the tag on its collar</string>
+    <string name="scan_tag_report_sighting">Report a sighting</string>
+    <string name="scan_tag_scan_another">Scan another tag</string>
+    <string name="scan_tag_try_again">Try again</string>
+    <string name="scan_tag_open_nfc_settings">Open NFC settings</string>
+    <string name="scan_tag_waiting_title">Hold your phone near the tag</string>
+    <string name="scan_tag_waiting_text">Usually on the collar. The back of the phone, near the camera, reads best.</string>
+    <string name="scan_tag_waiting_chip">Waiting for a tag…</string>
+    <string name="scan_tag_no_tag">Found a pet without a tag? Report a sighting instead.</string>
+    <string name="scan_tag_unknown_title">This tag isn’t linked to a pet</string>
+    <string name="scan_tag_unknown_text">It may belong to another app, or its owner unlinked it. You can still help by reporting a sighting.</string>
+    <string name="scan_tag_nfc_off_title">NFC is off</string>
+    <string name="scan_tag_nfc_off_text">Turn on NFC in your phone’s settings to read pet tags. It uses almost no battery.</string>
+    <string name="scan_tag_nfc_unsupported_title">NFC isn’t available</string>
+    <string name="scan_tag_nfc_unsupported_text">This phone can’t read NFC pet tags. You can still help by reporting a sighting.</string>
+    <string name="scan_tag_loading_title">Checking this tag</string>
+    <string name="scan_tag_loading_text">Please wait while we look up this pet.</string>
+    <string name="scan_tag_error_title">We couldn’t load this tag</string>
+    <string name="scan_tag_error_text">Check your connection and try again.</string>
+    <string name="scan_tag_pet_photo">%1$s’s photo</string>
+    <string name="scan_tag_pet_photo_unnamed">Pet photo</string>
+    <string name="scan_tag_photo_unavailable">Photo unavailable</string>
+    <string name="scan_tag_pet_found">Pet found</string>
+    <string name="scan_tag_allergies">Allergies</string>
+    <string name="scan_tag_behaviours">Behaviours</string>
+    <string name="scan_tag_call">Call</string>
+    <string name="scan_tag_email">Email</string>
+    <string name="scan_tag_no_contact">No contact details are available for this pet.</string>
+    <string name="scan_tag_reported_lost">This pet has been reported lost.</string>
+    <!-- Report a sighting -->
+    <string name="sighting_title">New sighting</string>
+    <string name="sighting_animal_photo">Animal photo</string>
+    <string name="sighting_photo_placeholder">[ PHOTO OF THE ANIMAL ]</string>
+    <string name="sighting_photo_checking">Checking the photo</string>
+    <string name="sighting_location_use_gps">Tap to use your GPS position</string>
+    <string name="sighting_map_hint">Tap the map to place or adjust the pin</string>
+    <string name="sighting_which_pet">WHICH PET DID YOU SEE?</string>
+    <string name="sighting_no_matching_alert">No matching alert</string>
+    <string name="sighting_report_as_stray">Report it as a stray I saw</string>
+    <string name="sighting_submitting">Submitting sighting</string>
+    <string name="sighting_send">Send sighting</string>
 </resources>

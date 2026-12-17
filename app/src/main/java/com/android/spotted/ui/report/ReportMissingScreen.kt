@@ -136,24 +136,24 @@ fun ReportMissingContent(
       verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     SpottedTopBar(
-        title = "Report a pet missing",
-        subtitle = "Everyone within $ALERT_RADIUS_KM km gets an alert right away",
+        title = stringResource(R.string.report_missing_title),
+        subtitle = stringResource(R.string.report_missing_subtitle, ALERT_RADIUS_KM),
         onBack = onBack,
         backTestTag = ReportMissingScreenTestTags.BACK_BUTTON,
     )
 
-    Section("Which pet is missing?") {
+    Section(stringResource(R.string.report_missing_pet_section)) {
       if (state.isLoadingPets) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
       } else if (state.pets.isEmpty()) {
         Text(
-            "You have no pets yet. Add one from your profile first.",
+            stringResource(R.string.report_missing_no_pets),
             style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
             modifier = Modifier.testTag(ReportMissingScreenTestTags.NO_PETS),
         )
       } else if (state.allPetsMissing) {
         Text(
-            "All your pets are already reported missing.",
+            stringResource(R.string.report_missing_all_pets_missing),
             style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
             modifier = Modifier.testTag(ReportMissingScreenTestTags.ALL_PETS_MISSING),
         )
@@ -168,14 +168,14 @@ fun ReportMissingContent(
       }
     }
 
-    Section("Last seen here") {
+    Section(stringResource(R.string.report_missing_map_title)) {
       MapPicker(
           location = state.location,
           radiusKm = ALERT_RADIUS_KM,
           onLocationChange = onLocationChange,
           title = stringResource(R.string.report_missing_map_title),
           modifier = Modifier.fillMaxWidth().height(180.dp),
-          hint = "Tap where you last saw your pet",
+          hint = stringResource(R.string.report_missing_map_hint),
       )
     }
 
@@ -311,7 +311,7 @@ private fun ErrorMessage(message: String, onDismiss: () -> Unit) {
         style = jakarta(13, 18f, 600, SpottedTheme.colors.error),
         modifier = Modifier.weight(1f),
     )
-    TextButton(onClick = onDismiss) { Text("OK") }
+    TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
   }
 }
 
@@ -360,14 +360,14 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 private fun AlreadyMissingDialog(petName: String, onOpenAlert: () -> Unit, onDismiss: () -> Unit) {
   AlertDialog(
       onDismissRequest = onDismiss,
-      title = { Text("$petName is already reported missing") },
-      text = { Text("Open its alert to follow the sightings.") },
+      title = { Text(stringResource(R.string.report_missing_already_missing_title, petName)) },
+      text = { Text(stringResource(R.string.report_missing_already_missing_text)) },
       confirmButton = {
         TextButton(
             onClick = onOpenAlert,
             modifier = Modifier.testTag(ReportMissingScreenTestTags.OPEN_ALERT_BUTTON),
         ) {
-          Text("Open alert")
+          Text(stringResource(R.string.report_missing_open_alert))
         }
       },
       dismissButton = {
@@ -375,7 +375,7 @@ private fun AlreadyMissingDialog(petName: String, onOpenAlert: () -> Unit, onDis
             onClick = onDismiss,
             modifier = Modifier.testTag(ReportMissingScreenTestTags.DISMISS_ALREADY_MISSING_BUTTON),
         ) {
-          Text("Cancel")
+          Text(stringResource(R.string.cancel))
         }
       },
       modifier = Modifier.testTag(ReportMissingScreenTestTags.ALREADY_MISSING_DIALOG),
@@ -421,7 +421,7 @@ private fun PetOption(pet: Pet, selected: Boolean, alreadyMissing: Boolean, onCl
       )
       if (alreadyMissing) {
         Text(
-            "Already reported missing",
+            stringResource(R.string.report_missing_already_missing),
             style = jakarta(12, 16f, 600, SpottedTheme.colors.error),
             modifier =
                 Modifier.testTag("${ReportMissingScreenTestTags.ALREADY_MISSING_PREFIX}${pet.id}"),
