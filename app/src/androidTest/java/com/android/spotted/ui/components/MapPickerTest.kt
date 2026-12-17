@@ -23,6 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -62,7 +67,6 @@ class MapPickerTest {
       location: Location?,
       radiusKm: Int = 3,
       onLocationChange: (Location) -> Unit = {},
-      pinOnly: Boolean = false,
   ) {
     composeTestRule.setContent {
       MapPicker(
@@ -71,13 +75,12 @@ class MapPickerTest {
           onLocationChange = onLocationChange,
           title = TITLE,
           modifier = Modifier.fillMaxWidth().height(200.dp),
-          pinOnly = pinOnly,
       )
     }
   }
 
   private fun openFullScreen() {
-    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.onNodeWithTag(MapPickerTestTags.EXPAND).performClick()
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertIsDisplayed()
   }
 
@@ -114,7 +117,7 @@ class MapPickerTest {
 
   @Test
   fun withoutRadius_showsPinPickerHint_andASinglePinWithoutACircle() {
-    setContent(location = DefaultMapCenter, radiusKm = 0, pinOnly = true)
+    setContent(location = DefaultMapCenter, radiusKm = 0)
 
     composeTestRule
         .onNodeWithTag(MapPickerTestTags.HINT, useUnmergedTree = true)
@@ -148,34 +151,7 @@ class MapPickerTest {
   }
 
   @Test
-  fun dragOnThePreview_scrollsThePage_andLeavesTheMapStill() {
-    lateinit var scroll: ScrollState
-    composeTestRule.setContent {
-      scroll = rememberScrollState()
-      Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-        MapPicker(
-            location = DefaultMapCenter,
-            radiusKm = 3,
-            onLocationChange = {},
-            title = TITLE,
-            modifier = Modifier.fillMaxWidth().height(118.dp),
-        )
-        Spacer(Modifier.height(2000.dp))
-      }
-    }
-    val map = composeTestRule.runOnIdle { findMapView(composeTestRule.activity.window.decorView) }
-    val before = composeTestRule.runOnIdle { map.mapCenter.latitude }
-
-    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performTouchInput { swipeUp() }
-    composeTestRule.waitForIdle()
-
-    // #540: the same drag used to scroll the page and move the map at once
-    assertTrue("The page should scroll", scroll.value > 0)
-    assertEquals(before, composeTestRule.runOnIdle { map.mapCenter.latitude }, 0.0)
-  }
-
-  @Test
-  fun dragOnThePinOnlyPreview_scrollsThePage_andLeavesTheMapAndPinStill() {
+  fun dragOnThePreview_scrollsThePage_andLeavesTheMapAndPinStill() {
     lateinit var scroll: ScrollState
     var tapped: Location? = null
     composeTestRule.setContent {
@@ -183,11 +159,10 @@ class MapPickerTest {
       Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         MapPicker(
             location = DefaultMapCenter,
-            radiusKm = 0,
+            radiusKm = 3,
             onLocationChange = { tapped = it },
             title = TITLE,
             modifier = Modifier.fillMaxWidth().height(118.dp),
-            pinOnly = true,
         )
         Spacer(Modifier.height(2000.dp))
       }
@@ -198,14 +173,41 @@ class MapPickerTest {
     composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performTouchInput { swipeUp() }
     composeTestRule.waitForIdle()
 
-    // #540 in pin-only mode: a drag is not a tap, so it only scrolls the page
+    // #540: the same drag used to scroll the page and move the map at once. A drag is not a tap,
+    // so it doesn't place the pin either
     assertTrue("The page should scroll", scroll.value > 0)
     assertEquals(before, composeTestRule.runOnIdle { map.mapCenter.latitude }, 0.0)
     assertEquals("A drag should not move the pin", null, tapped)
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
   }
 
   @Test
-  fun tappingThePreview_opensTheMapInFullScreen_withItsTexts() {
+  fun expandButton_isAButtonLabelledForScreenReaders() {
+    setContent(location = DefaultMapCenter)
+
+    composeTestRule
+        .onNodeWithTag(MapPickerTestTags.EXPAND)
+        .assertIsDisplayed()
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        .assertContentDescriptionEquals("Open the map in full screen")
+  }
+
+  @Test
+  fun tappingTheExpandButton_opensTheFullScreenMap_withoutPlacingThePin() {
+    var tapped: Location? = null
+    setContent(location = null, onLocationChange = { tapped = it })
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.EXPAND).performClick()
+
+    // #665: the button used to be a picture, so on Report a sighting the tap placed the pin
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertIsDisplayed()
+    composeTestRule.waitForIdle()
+    assertEquals("The button should not place the pin", null, tapped)
+  }
+
+  @Test
+  fun tappingTheExpandButton_opensTheMapInFullScreen_withItsTexts() {
     setContent(location = DefaultMapCenter, radiusKm = 3)
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
 
@@ -240,19 +242,31 @@ class MapPickerTest {
   }
 
   @Test
-  fun tappingPinOnlyMap_reportsTheTappedLocation() {
+  fun tappingThePreview_placesThePin_andDoesNotOpenTheFullScreen() {
     var tapped: Location? = null
-    setContent(
-        location = null,
-        radiusKm = 0,
-        onLocationChange = { tapped = it },
-        pinOnly = true,
-    )
+    // With a circle, as on Edit profile and Report missing, where a tap used to open the full
+    // screen wherever it landed (#665)
+    setContent(location = null, radiusKm = 3, onLocationChange = { tapped = it })
 
     composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
     composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
 
-    // In pin-only mode a tap places the pin; it doesn't open the full-screen map
+    composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
+    // The click lands on the centre of the preview, which shows DefaultMapCenter
+    val location = tapped ?: error("Map tap did not report a location")
+    assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)
+    assertEquals(DefaultMapCenter.longitude, location.longitude, COORDINATE_TOLERANCE)
+  }
+
+  @Test
+  fun tappingThePreviewWithoutARadius_placesThePin() {
+    var tapped: Location? = null
+    // As on Report a sighting and the found form
+    setContent(location = null, radiusKm = 0, onLocationChange = { tapped = it })
+
+    composeTestRule.onNodeWithTag(MapPickerTestTags.MAP).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) { tapped != null }
+
     composeTestRule.onNodeWithTag(MapPickerTestTags.FULL_SCREEN).assertDoesNotExist()
     val location = tapped ?: error("Map tap did not report a location")
     assertEquals(DefaultMapCenter.latitude, location.latitude, COORDINATE_TOLERANCE)

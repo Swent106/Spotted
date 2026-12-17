@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.ui.components.labelRes
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -232,8 +233,9 @@ class HomeWaitingSightingsContentTest {
 
   @Test
   fun speciesName_isCapitalised() {
-    assertEquals("Dog", speciesName(Species.DOG))
-    assertEquals("Other", speciesName(Species.OTHER))
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    assertEquals("Dog", context.getString(Species.DOG.labelRes()))
+    assertEquals("Other", context.getString(Species.OTHER.labelRes()))
   }
 
   /** The saved time the row shows for [sighting], with this phone's clock and 12/24 h setting. */

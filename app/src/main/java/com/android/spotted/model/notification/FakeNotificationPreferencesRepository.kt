@@ -35,13 +35,32 @@ class FakeNotificationPreferencesRepository(
   override suspend fun savePreferences(
       uid: String,
       preferences: NotificationPreferences,
+      before: NotificationPreferences?,
   ): Result<Unit> {
     saveCalls += 1
     failure?.let {
       return Result.failure(it)
     }
-    this.preferences.update { it + (uid to preferences) }
+    this.preferences.update { it + (uid to merged(it[uid], preferences, before)) }
     return Result.success(Unit)
+  }
+
+  /** Like Firestore: with [before], only the settings [new] changed replace the [saved] ones. */
+  private fun merged(
+      saved: NotificationPreferences?,
+      new: NotificationPreferences,
+      before: NotificationPreferences?,
+  ): NotificationPreferences {
+    if (before == null) return new
+    val current = saved ?: NotificationPreferences()
+    fun <T> pick(setting: (NotificationPreferences) -> T): T =
+        if (setting(new) != setting(before)) setting(new) else setting(current)
+    return NotificationPreferences(
+        newSightingOnMyAlert = pick { it.newSightingOnMyAlert },
+        lostPetNearHome = pick { it.lostPetNearHome },
+        thanksReceived = pick { it.thanksReceived },
+        quietHours = pick { it.quietHours },
+    )
   }
 
   private fun find(saved: NotificationPreferences?): Result<NotificationPreferences> {

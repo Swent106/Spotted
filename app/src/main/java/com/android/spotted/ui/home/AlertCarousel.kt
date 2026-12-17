@@ -36,8 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.spotted.R
 import com.android.spotted.model.alert.Alert
-import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 

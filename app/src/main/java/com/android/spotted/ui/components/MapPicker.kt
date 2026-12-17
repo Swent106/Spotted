@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +76,8 @@ object MapPickerTestTags {
   const val MAP = "mapPicker_map"
   const val HINT = "mapPicker_hint"
   const val RADIUS_LABEL = "mapPicker_radiusLabel"
+  /** The button on the preview that opens the map in full screen. */
+  const val EXPAND = "mapPicker_expand"
   /** The map opened in full screen from the preview. */
   const val FULL_SCREEN = "mapPicker_fullScreen"
   const val FULL_SCREEN_TITLE = "mapPicker_fullScreenTitle"
@@ -89,18 +92,20 @@ val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
  * Reusable OpenStreetMap map on which the user places a pin, with a circle of [radiusKm] around it.
  * No API key is needed.
  *
- * In the form it is only a preview: a drag on it scrolls the page, and a tap opens the map in full
- * screen (Figma 04b), where one finger moves the map, a tap places the pin and Done closes it.
+ * In the form it is a preview: a tap places the pin there, a drag scrolls the page (#540), and its
+ * expand button opens the map in full screen (Figma 04b), where one finger moves the map, a tap
+ * places the pin and Done closes it.
  *
  * Stateless: the chosen [location] comes from the caller, and each tap is reported through
- * [onLocationChange]. Used by Personal info (home location) and Report missing (last known location
- * of the pet). The caller sets the size of the preview through [modifier].
+ * [onLocationChange]. Used by Personal info (home location), Report missing (last known location of
+ * the pet), Report a sighting and the found form. The caller sets the size of the preview through
+ * [modifier].
  *
+ * @param radiusKm radius of the circle around the pin; with 0, no circle is drawn and the map is
+ *   zoomed in on the pin.
  * @param title shown above the full-screen map.
  * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
- * @param pinOnly when true, the embedded map itself takes taps to place the pin and does not open
- *   in full screen. Pass a [radiusKm] of 0 with it, so no circle is drawn.
  */
 @Composable
 fun MapPicker(
@@ -111,13 +116,10 @@ fun MapPicker(
     modifier: Modifier = Modifier,
     hint: String = "Tap the map to place a pin",
     radiusLabel: (Int) -> String = { "Within $it km" },
-    pinOnly: Boolean = false,
 ) {
   var isFullScreen by rememberSaveable { mutableStateOf(false) }
-  val isPinOnly = pinOnly
-  // The preview's view, to turn a tap on the box above it into a place in pin-only mode
+  // The preview's view, to turn a tap on the box above it into a place on the map
   var previewMap by remember { mutableStateOf<MapView?>(null) }
-  val openLabel = stringResource(R.string.map_picker_open_full_screen)
   val label = if (location == null || radiusKm == 0) null else radiusLabel(radiusKm)
   Box(
       modifier
@@ -128,7 +130,7 @@ fun MapPicker(
     PinMap(
         location,
         radiusKm,
-        if (isPinOnly) PIN_PICKER_ZOOM.toFloat() else zoomFor(radiusKm),
+        zoomFor(radiusKm),
         onTap = null,
         cameraFollowsLocation = true,
         Modifier.matchParentSize(),
@@ -137,27 +139,20 @@ fun MapPicker(
     val corner = Modifier.align(Alignment.BottomStart).padding(10.dp)
     if (label == null) MapLabel(hint, MapPickerTestTags.HINT, corner)
     else MapLabel(label, MapPickerTestTags.RADIUS_LABEL, corner)
-    ExpandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
     // Covers the map, so a drag scrolls the page instead of moving the page and the map at once
-    // (#540). In pin-only mode it only takes taps, and places the pin where the map was tapped.
-    if (isPinOnly) {
-      Box(
-          Modifier.matchParentSize().pointerInput(onLocationChange) {
-            detectTapGestures { offset ->
-              previewMap?.let { map ->
-                val tapped = map.projection.fromPixels(offset.x.toInt(), offset.y.toInt())
-                onLocationChange(Location(tapped.latitude, tapped.longitude))
-              }
+    // (#540). It only takes taps, and places the pin where the map was tapped.
+    Box(
+        Modifier.matchParentSize().pointerInput(onLocationChange) {
+          detectTapGestures { offset ->
+            previewMap?.let { map ->
+              val tapped = map.projection.fromPixels(offset.x.toInt(), offset.y.toInt())
+              onLocationChange(Location(tapped.latitude, tapped.longitude))
             }
           }
-      )
-    } else {
-      Box(
-          Modifier.matchParentSize().clickable(onClickLabel = openLabel, role = Role.Button) {
-            isFullScreen = true
-          }
-      )
-    }
+        }
+    )
+    // Above the box that places the pin, so a tap on it opens the full screen instead (#665)
+    ExpandButton(onClick = { isFullScreen = true }, Modifier.align(Alignment.TopEnd))
   }
   if (isFullScreen) {
     FullScreenMap(
@@ -285,8 +280,8 @@ private fun PinMap(
   )
 }
 
-/** For the preview: its tap is handled by the Compose box above the map. */
-@SuppressLint("ClickableViewAccessibility") // that box is the clickable, labelled element
+/** For the preview: its taps are handled by the Compose box and button above the map. */
+@SuppressLint("ClickableViewAccessibility") // the expand button is the labelled element
 private fun MapView.ignoreTouches() = setOnTouchListener { _, _ -> true }
 
 /** The hint or the radius in a small pill over the map. */
@@ -311,16 +306,25 @@ private fun MapLabel(text: String, testTag: String?, modifier: Modifier) {
   )
 }
 
-/** Shows that the preview opens in full screen; the tap itself is handled by the preview. */
+/**
+ * Opens the preview in full screen: a 32 dp circle, inside a 48 dp touch area, so it is easy to tap
+ * without placing the pin, and 8 dp from the preview's corner.
+ */
 @Composable
-private fun ExpandBadge(modifier: Modifier) {
+private fun ExpandButton(onClick: () -> Unit, modifier: Modifier) {
   Box(
-      modifier.size(32.dp).clip(CircleShape).background(SpottedTheme.colors.surface),
+      modifier
+          .minimumInteractiveComponentSize()
+          .size(32.dp)
+          .clip(CircleShape)
+          .background(SpottedTheme.colors.surface)
+          .clickable(role = Role.Button, onClick = onClick)
+          .testTag(MapPickerTestTags.EXPAND),
       contentAlignment = Alignment.Center,
   ) {
     Icon(
         painterResource(R.drawable.ic_open_in_full),
-        contentDescription = null,
+        contentDescription = stringResource(R.string.map_picker_open_full_screen),
         tint = SpottedTheme.colors.ink,
         modifier = Modifier.size(16.dp),
     )
@@ -331,7 +335,8 @@ private fun ExpandBadge(modifier: Modifier) {
 // The conversion keeps the circle drawing calculation consistent.
 // METERS_PER_KM is local to the map implementation.
 private const val METERS_PER_KM = 1000.0
-private const val PIN_PICKER_ZOOM = 15.0
+/** Zoom level of a map without a circle (a radius of 0): a few streets around the pin. */
+internal const val PIN_PICKER_ZOOM = 15f
 
 /** Vertical position of the pin's tip in `ic_map_pin`, as a fraction of its height (22 / 24). */
 internal const val PIN_TIP_Y = 22f / 24f
@@ -339,15 +344,21 @@ internal const val PIN_TIP_Y = 22f / 24f
 /** Lowest zoom level of every map (about a continent), so a single world fills even a tablet. */
 internal const val MIN_MAP_ZOOM = 3.0
 
-/** Zoom level that fits a circle of [radiusKm] in a small map; one level per doubling. */
-internal fun zoomFor(radiusKm: Int): Float = (12.0 - log2(radiusKm.toDouble())).toFloat()
+/**
+ * Zoom level that fits a circle of [radiusKm] in a small map; one level per doubling. Without a
+ * circle, [PIN_PICKER_ZOOM] (log2 of 0 would zoom in without end).
+ */
+internal fun zoomFor(radiusKm: Int): Float =
+    if (radiusKm <= 0) PIN_PICKER_ZOOM else (12.0 - log2(radiusKm.toDouble())).toFloat()
 
 /**
  * Zoom level of the full-screen map: 1.5 levels closer than [zoomFor], so the circle fills about
  * half its width (Figma 04b), rounded to a whole level because osmdroid stretches the tiles of the
- * level below for the fraction (11.9 drew level 11 at x1.9, blurry).
+ * level below for the fraction (11.9 drew level 11 at x1.9, blurry). Without a circle,
+ * [PIN_PICKER_ZOOM], like the preview.
  */
-internal fun fullScreenZoomFor(radiusKm: Int): Float = round(zoomFor(radiusKm) + 1.5f)
+internal fun fullScreenZoomFor(radiusKm: Int): Float =
+    if (radiusKm <= 0) PIN_PICKER_ZOOM else round(zoomFor(radiusKm) + 1.5f)
 
 private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
 

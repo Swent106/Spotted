@@ -18,13 +18,16 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.AlertRepository
+import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.network.observeOnline
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.text.cleanLines
 import com.android.spotted.model.text.cleanText
 import com.android.spotted.model.text.limitLength
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -162,9 +165,11 @@ class EditPetViewModel(
         if (uri in pet.photoUrls || uri in uploadedPhotos) continue
         val upload = photoRepository.addPetPhoto(pet.ownerId, pet.id, uri)
         if (upload.isFailure) {
-          _uiState.update {
-            it.copy(saving = false, errorMessage = R.string.edit_pet_photo_upload_error)
-          }
+          // A refused photo says why, so the user can pick another one
+          val message =
+              (upload.exceptionOrNull() as? InvalidPhotoException)?.messageRes()
+                  ?: R.string.edit_pet_photo_upload_error
+          _uiState.update { it.copy(saving = false, errorMessage = message) }
           return@launch
         }
         uploadedPhotos[uri] = upload.getOrThrow()
@@ -324,6 +329,7 @@ class EditPetViewModel(
                       errorMessage = null,
                   )
                 }
+                loadPhotosOnPastAlerts(pet)
               },
               onFailure = {
                 _uiState.update {
@@ -336,6 +342,21 @@ class EditPetViewModel(
               },
           )
     }
+  }
+
+  /**
+   * Finds the photos of [pet] that one of its closed alerts lists, so removing one shows a note.
+   * The open alert doesn't count: saving gives it the new photos. On failure no note is shown; the
+   * save checks the alerts again before deleting a photo.
+   */
+  private suspend fun loadPhotosOnPastAlerts(pet: Pet) {
+    val alerts = alertRepository.getMyAlerts(pet.ownerId).getOrNull() ?: return
+    val photos =
+        alerts
+            .filter { it.petId == pet.id && it.status != AlertStatus.OPEN }
+            .flatMap { it.petPhotoUrls }
+            .filterTo(mutableSetOf()) { it in pet.photoUrls }
+    _uiState.update { it.copy(photosOnPastAlerts = photos) }
   }
 
   private fun currentYear(): Int = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).year

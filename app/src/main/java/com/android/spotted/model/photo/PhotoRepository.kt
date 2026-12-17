@@ -4,6 +4,13 @@ package com.android.spotted.model.photo
 
 interface PhotoRepository {
   /**
+   * Checks, without uploading it, that the image at [localUri] can be saved as a photo: fails with
+   * an [InvalidPhotoException] when uploading it would be refused (not an image, too small or too
+   * narrow). Used before a sighting is queued offline, as a refused photo can't be fixed later.
+   */
+  suspend fun checkPhoto(localUri: String): Result<Unit>
+
+  /**
    * Uploads the image at [localUri] as the only photo of [petId] (a pet or a sighting), owned by
    * [ownerId], and returns its URL. Uploading again replaces it, so a retry leaves one photo.
    */

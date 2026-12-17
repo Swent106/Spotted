@@ -22,6 +22,13 @@ class MapZoomTest {
   }
 
   @Test
+  fun withoutARadius_bothMapsZoomOnThePin_insteadOfWithoutEnd() {
+    // log2(0) is minus infinity, so a radius of 0 used to give an infinite zoom (#665)
+    assertEquals(PIN_PICKER_ZOOM, zoomFor(0), 0f)
+    assertEquals(PIN_PICKER_ZOOM, fullScreenZoomFor(0), 0f)
+  }
+
+  @Test
   fun fullScreenZoomFor_isAWholeLevel_aboutOneAndAHalfCloser() {
     // A fraction draws the tiles of the level below stretched, so the map looked blurry (#540)
     val expected = mapOf(1 to 14f, 3 to 12f, 5 to 11f, 10 to 10f)

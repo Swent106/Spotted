@@ -14,6 +14,14 @@ interface NotificationPreferencesRepository {
   /** The preferences of user [uid], then again after every change. */
   fun observePreferences(uid: String): Flow<Result<NotificationPreferences>>
 
-  /** Replaces the preferences of user [uid]. Their profile must already exist. */
-  suspend fun savePreferences(uid: String, preferences: NotificationPreferences): Result<Unit>
+  /**
+   * Saves the preferences of user [uid]. Their profile must already exist. Pass [before], the
+   * preferences the change was made from, to save only what differs from it: a change made
+   * meanwhile on another phone to another setting is kept. Without it, they are all replaced.
+   */
+  suspend fun savePreferences(
+      uid: String,
+      preferences: NotificationPreferences,
+      before: NotificationPreferences? = null,
+  ): Result<Unit>
 }

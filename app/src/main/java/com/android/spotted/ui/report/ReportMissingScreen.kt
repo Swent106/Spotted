@@ -53,6 +53,7 @@ import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -427,7 +428,7 @@ private fun PetOption(pet: Pet, selected: Boolean, alreadyMissing: Boolean, onCl
         )
       } else {
         Text(
-            pet.breed.ifBlank { pet.species.name.lowercase().replaceFirstChar { it.uppercase() } },
+            pet.breed.ifBlank { stringResource(pet.species.labelRes()) },
             style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
         )
       }
