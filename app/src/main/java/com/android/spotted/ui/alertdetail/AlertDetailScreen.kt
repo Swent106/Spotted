@@ -120,6 +120,8 @@ object AlertDetailTestTags {
   const val ALLERGY_PREFIX = "alertDetail_allergy_"
   const val BEHAVIORS = "alertDetail_behaviors"
   const val BEHAVIOR_PREFIX = "alertDetail_behavior_"
+  /** The one line saying what the owner didn't list: behaviours, allergies or both. */
+  const val NO_WARNINGS = "alertDetail_noWarnings"
   const val FOUND_MESSAGE = "alertDetail_foundMessage"
   const val REPORT_SIGHTING = "alertDetail_reportSighting"
   const val BACK = "alertDetail_back"
@@ -655,12 +657,6 @@ private fun PetWarnings(alert: Alert) {
               valueTag = "${AlertDetailTestTags.BEHAVIOR_PREFIX}$index",
           )
         }
-    if (alert.petBehaviors.isEmpty()) {
-      Text(
-          stringResource(R.string.alert_detail_none_listed),
-          style = jakarta(11, 15f, 500, SpottedTheme.colors.textSecondary),
-      )
-    }
     alert.petAllergies.forEachIndexed { index, allergy ->
       WarningCard(
           title = stringResource(R.string.alert_detail_allergic_to),
@@ -670,14 +666,28 @@ private fun PetWarnings(alert: Alert) {
           valueTag = "${AlertDetailTestTags.ALLERGY_PREFIX}$index",
       )
     }
-    if (alert.petAllergies.isEmpty()) {
+    missingWarningsText(alert.petBehaviors.isEmpty(), alert.petAllergies.isEmpty())?.let {
       Text(
-          stringResource(R.string.alert_detail_none_listed),
+          it,
           style = jakarta(11, 15f, 500, SpottedTheme.colors.textSecondary),
+          modifier = Modifier.testTag(AlertDetailTestTags.NO_WARNINGS),
       )
     }
   }
 }
+
+/**
+ * One line naming what the owner didn't list, so an empty section isn't read as "None listed" twice
+ * without context. Null when both behaviours and allergies are listed.
+ */
+@Composable
+private fun missingWarningsText(noBehaviors: Boolean, noAllergies: Boolean): String? =
+    when {
+      noBehaviors && noAllergies -> stringResource(R.string.alert_detail_no_warnings)
+      noBehaviors -> stringResource(R.string.alert_detail_no_behaviors)
+      noAllergies -> stringResource(R.string.alert_detail_no_allergies)
+      else -> null
+    }
 
 @Composable
 private fun WarningCard(
