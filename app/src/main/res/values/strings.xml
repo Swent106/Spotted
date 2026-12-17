@@ -440,4 +440,127 @@
     <string name="alerts_map_title">Lost pets near you</string>
     <string name="direction_point_phone">Point your phone</string>
     <string name="direction_use">Use this direction</string>
+    <!-- Shared by the alert screens -->
+    <string name="sighting_time_place">%1$s · %2$s</string>
+    <string name="sighting_status_dismissed">Dismissed</string>
+    <string name="sighting_status_hidden">Hidden</string>
+    <string name="trust_level_new">New</string>
+    <string name="trust_level_low">Low</string>
+    <string name="trust_level_trusted">Trusted</string>
+    <string name="trust_level_very_trusted">Very trusted</string>
+    <string name="thank_your_helpers">Thank your helpers</string>
+    <string name="skip_for_now">Skip for now</string>
+    <!-- Alert detail -->
+    <string name="alert_detail_lost_at">Lost %1$s · %2$s</string>
+    <string name="alert_detail_if_you_find">IF YOU FIND %1$s</string>
+    <string name="alert_detail_none_listed">None listed</string>
+    <string name="alert_detail_allergic_to">Allergic to</string>
+    <string name="alert_detail_allergy_detail">Please don\'t give this pet food containing %1$s.</string>
+    <string name="alert_detail_open_map_description">Open the last seen place in your maps app</string>
+    <string name="alert_detail_no_sightings">No sightings yet.</string>
+    <string name="alert_detail_flag_false">⚑ This looks false</string>
+    <string name="alert_detail_flagged">✓ Flagged</string>
+    <string name="alert_detail_behavior_stressed_in_crowds">Approach calmly and give them room.</string>
+    <string name="alert_detail_behavior_doesnt_like_being_touched">Please don\'t try to pet or pick them up.</string>
+    <string name="alert_detail_behavior_reactive_to_other_animals">Keep some distance from other animals.</string>
+    <string name="alert_detail_behavior_fearful_of_strangers">Crouch, call their name softly, don\'t grab them.</string>
+    <!-- My alert -->
+    <string name="my_alert_title">My alert</string>
+    <plurals name="my_alert_header">
+        <item quantity="one">Your alert · lost %1$s · %2$d sighting</item>
+        <item quantity="other">Your alert · lost %1$s · %2$d sightings</item>
+    </plurals>
+    <string name="my_alert_pet_photo">Photo of %1$s</string>
+    <string name="my_alert_latest_sightings">LATEST SIGHTINGS</string>
+    <string name="my_alert_no_sightings">No sightings yet. You\'ll see them here as soon as someone reports one.</string>
+    <string name="my_alert_hidden_count">HIDDEN · %1$d</string>
+    <string name="my_alert_sighting_photo">Photo of sighting %1$d</string>
+    <string name="my_alert_its_my_pet">It\'s my pet</string>
+    <string name="my_alert_not_my_pet">Not my pet</string>
+    <string name="my_alert_flagged_false">Flagged as false</string>
+    <plurals name="my_alert_flagged_false_by">
+        <item quantity="one">Flagged as false by %1$d person</item>
+        <item quantity="other">Flagged as false by %1$d people</item>
+    </plurals>
+    <string name="my_alert_restore">Restore</string>
+    <string name="my_alert_pet_home">My pet is home</string>
+    <string name="my_alert_your_pet">Your pet</string>
+    <string name="my_alert_is_home_title">Is %1$s home?</string>
+    <string name="my_alert_is_home_text">We\'ll close the alert and tell the people helping that %1$s was found. You can\'t reopen it.</string>
+    <string name="my_alert_is_home_confirm">Yes, %1$s is home</string>
+    <string name="my_alert_not_yet">Not yet</string>
+    <!-- Pet is home -->
+    <string name="pet_home_chip">Home safe · alert closed</string>
+    <string name="pet_home_title">%1$s is home!</string>
+    <string name="pet_home_no_helper">One short step helps the next owner, and it\'s optional.</string>
+    <plurals name="pet_home_helpers_him">
+        <item quantity="one">%1$d neighbour helped you find him. Two short steps help the next owner, and both are optional.</item>
+        <item quantity="other">%1$d neighbours helped you find him. Two short steps help the next owner, and both are optional.</item>
+    </plurals>
+    <plurals name="pet_home_helpers_her">
+        <item quantity="one">%1$d neighbour helped you find her. Two short steps help the next owner, and both are optional.</item>
+        <item quantity="other">%1$d neighbours helped you find her. Two short steps help the next owner, and both are optional.</item>
+    </plurals>
+    <plurals name="pet_home_helpers_them">
+        <item quantity="one">%1$d neighbour helped you find them. Two short steps help the next owner, and both are optional.</item>
+        <item quantity="other">%1$d neighbours helped you find them. Two short steps help the next owner, and both are optional.</item>
+    </plurals>
+    <!-- Found form -->
+    <string name="found_form_your_pet">your pet</string>
+    <string name="found_form_title">How was %1$s found?</string>
+    <string name="found_form_subtitle">Optional · helps the app learn</string>
+    <string name="found_form_where">Where was %1$s found?</string>
+    <string name="found_form_how_is">How is %1$s?</string>
+    <string name="found_form_how_came_home_alone">Came home alone</string>
+    <string name="found_form_how_app_sighting">Through a Spotted sighting</string>
+    <string name="found_form_how_tag_scan">Through its NFC tag</string>
+    <string name="found_form_how_neighbour_or_poster">Neighbour or poster</string>
+    <string name="found_form_how_shelter_or_vet">Shelter or vet</string>
+    <string name="found_form_condition_fine">Fine</string>
+    <string name="found_form_condition_injured">Injured</string>
+    <string name="found_form_dont_know">I don\'t know</string>
+    <string name="found_form_computed">Distance and time since %1$s got lost are computed for you.</string>
+    <string name="found_form_send">Send</string>
+    <string name="found_form_publish_without_details">Publish without details</string>
+    <!-- Helper profile -->
+    <string name="helper_profile_photo">Profile photo</string>
+    <string name="helper_profile_helping_nearby">Helping out nearby</string>
+    <string name="helper_profile_helping_in">Helping out in %1$s</string>
+    <string name="helper_profile_trust_level">TRUST LEVEL</string>
+    <string name="helper_profile_trust_level_value">★ %1$s</string>
+    <plurals name="helper_profile_judged">
+        <item quantity="one">Based on %1$d judged sighting</item>
+        <item quantity="other">Based on %1$d judged sightings</item>
+    </plurals>
+    <plurals name="helper_profile_thanked">
+        <item quantity="one">♥ Thanked once by owners</item>
+        <item quantity="other">♥ Thanked %1$d times by owners</item>
+    </plurals>
+    <plurals name="helper_profile_pets_brought_home">
+        <item quantity="one">%1$d pet brought home</item>
+        <item quantity="other">%1$d pets brought home</item>
+    </plurals>
+    <string name="helper_profile_pets_brought_home_detail">Thanks to sightings you reported and their owners confirmed</string>
+    <string name="helper_profile_badges">BADGES</string>
+    <string name="helper_profile_badge_first_find">First find</string>
+    <string name="helper_profile_badge_five_confirmed">5 confirmed</string>
+    <string name="helper_profile_badge_night_walker">Night walker</string>
+    <string name="helper_profile_leaderboard">HELPERS AROUND YOU THIS YEAR</string>
+    <string name="helper_profile_you">You</string>
+    <plurals name="helper_profile_pets">
+        <item quantity="one">%1$d pet</item>
+        <item quantity="other">%1$d pets</item>
+    </plurals>
+    <!-- Thanks -->
+    <string name="thanks_optional">Optional</string>
+    <string name="thanks_empty">Nobody to thank yet: no sighting was confirmed on this alert.</string>
+    <string name="thanks_who_helped">WHO HELPED?</string>
+    <string name="thanks_hint">Only people whose sightings you confirmed are listed.</string>
+    <string name="thanks_already_thanked">✓ Thanked · %1$s</string>
+    <plurals name="thanks_helper_seen">
+        <item quantity="one">Seen %1$s · %2$d sighting</item>
+        <item quantity="other">Seen %1$s · %2$d sightings</item>
+    </plurals>
+    <string name="thanks_send">Send thanks</string>
+    <string name="thanks_send_count">Send thanks (%1$d)</string>
 </resources>

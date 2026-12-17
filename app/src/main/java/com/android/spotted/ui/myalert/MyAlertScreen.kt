@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -87,6 +89,7 @@ import com.android.spotted.ui.components.showLikelyArea
 import com.android.spotted.ui.components.sightingPin
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.map.loadPhotoPin
+import com.android.spotted.ui.profile.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.util.Locale
@@ -259,7 +262,11 @@ fun MyAlertContent(
                 .testTag(MyAlertScreenTestTags.SCREEN),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      SpottedTopBar("My alert", onBack, backTestTag = MyAlertScreenTestTags.BACK_BUTTON)
+      SpottedTopBar(
+          stringResource(R.string.my_alert_title),
+          onBack,
+          backTestTag = MyAlertScreenTestTags.BACK_BUTTON,
+      )
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.size(32.dp).testTag(MyAlertScreenTestTags.LOADING))
       } else {
@@ -323,10 +330,13 @@ fun MyAlertContent(
           OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
         }
 
-        Text("LATEST SIGHTINGS", style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel))
+        Text(
+            stringResource(R.string.my_alert_latest_sightings),
+            style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel),
+        )
         if (state.sightings.isEmpty()) {
           Text(
-              "No sightings yet. You'll see them here as soon as someone reports one.",
+              stringResource(R.string.my_alert_no_sightings),
               style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
               modifier = Modifier.testTag(MyAlertScreenTestTags.NO_SIGHTINGS),
           )
@@ -350,7 +360,7 @@ fun MyAlertContent(
               modifier = Modifier.testTag(MyAlertScreenTestTags.HIDDEN_SECTION),
           ) {
             Text(
-                "HIDDEN · ${state.hiddenSightings.size}",
+                stringResource(R.string.my_alert_hidden_count, state.hiddenSightings.size),
                 style = jakarta(11, 14f, 700, SpottedTheme.colors.textLabel),
             )
             state.hiddenSightings.forEach { sighting ->
@@ -377,7 +387,10 @@ fun MyAlertContent(
               modifier =
                   Modifier.weight(1f).height(56.dp).testTag(MyAlertScreenTestTags.PET_HOME_BUTTON),
           ) {
-            Text("My pet is home", style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent))
+            Text(
+                stringResource(R.string.my_alert_pet_home),
+                style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
+            )
           }
           Button(
               onClick = onShare,
@@ -386,7 +399,10 @@ fun MyAlertContent(
               shape = RoundedCornerShape(16.dp),
               modifier = Modifier.height(56.dp).testTag(MyAlertScreenTestTags.SHARE_BUTTON),
           ) {
-            Text("Share", style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
+            Text(
+                stringResource(R.string.share),
+                style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+            )
           }
         }
       }
@@ -394,19 +410,19 @@ fun MyAlertContent(
   }
 
   if (askPetHome) {
-    val petName = state.alert?.petName ?: "Your pet"
+    val petName = state.alert?.petName ?: stringResource(R.string.my_alert_your_pet)
     AlertDialog(
         onDismissRequest = { askPetHome = false },
         title = {
           Text(
-              "Is $petName home?",
+              stringResource(R.string.my_alert_is_home_title, petName),
               style = jakarta(22, 28f, 700, SpottedTheme.colors.ink),
               modifier = Modifier.fillMaxWidth(),
           )
         },
         text = {
           Text(
-              "We'll close the alert and tell the people helping that $petName was found. You can't reopen it.",
+              stringResource(R.string.my_alert_is_home_text, petName),
               style = jakarta(14, 20f, 500, SpottedTheme.colors.textSecondary),
               modifier = Modifier.fillMaxWidth(),
           )
@@ -419,7 +435,7 @@ fun MyAlertContent(
               },
               modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_CONFIRM),
           ) {
-            Text("Yes, $petName is home")
+            Text(stringResource(R.string.my_alert_is_home_confirm, petName))
           }
         },
         dismissButton = {
@@ -427,7 +443,7 @@ fun MyAlertContent(
               onClick = { askPetHome = false },
               modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_CANCEL),
           ) {
-            Text("Not yet")
+            Text(stringResource(R.string.my_alert_not_yet))
           }
         },
         modifier = Modifier.testTag(MyAlertScreenTestTags.PET_HOME_DIALOG),
@@ -477,7 +493,7 @@ private fun SightingRow(
         Spacer(Modifier.width(8.dp))
         AsyncImage(
             model = url,
-            contentDescription = "Photo of sighting $number",
+            contentDescription = stringResource(R.string.my_alert_sighting_photo, number),
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)),
         )
@@ -500,13 +516,13 @@ private fun SightingRow(
             colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
             modifier = Modifier.weight(1f).testTag(MyAlertScreenTestTags.confirm(sighting.id)),
         ) {
-          Text("It's my pet")
+          Text(stringResource(R.string.my_alert_its_my_pet))
         }
         OutlinedButton(
             onClick = onDismiss,
             modifier = Modifier.weight(1f).testTag(MyAlertScreenTestTags.dismiss(sighting.id)),
         ) {
-          Text("Not my pet")
+          Text(stringResource(R.string.my_alert_not_my_pet))
         }
       }
     }
@@ -546,16 +562,16 @@ private fun HiddenSightingRow(
         Text(title, style = jakarta(13, 17f, 700, SpottedTheme.colors.ink))
         trustLevel?.let { TrustBadge(it) }
         Text(
-            "Flagged as false" +
-                // Unknown offline: the offline reason above says why the count is missing
-                (voteCount?.let { " by $it ${if (it == 1) "person" else "people"}" } ?: ""),
+            // Unknown offline: the offline reason above says why the count is missing
+            voteCount?.let { pluralStringResource(R.plurals.my_alert_flagged_false_by, it, it) }
+                ?: stringResource(R.string.my_alert_flagged_false),
             style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
         )
       }
     }
     Spacer(Modifier.width(8.dp))
     Text(
-        "Restore",
+        stringResource(R.string.my_alert_restore),
         style =
             jakarta(
                 11,
@@ -603,7 +619,7 @@ private fun PetHeader(alert: Alert, sightingCount: Int, nowMillis: Long) {
   ) {
     AsyncImage(
         model = alert.petPhotoUrl,
-        contentDescription = "Photo of ${alert.petName}",
+        contentDescription = stringResource(R.string.my_alert_pet_photo, alert.petName),
         contentScale = ContentScale.Crop,
         modifier =
             Modifier.size(50.dp)
@@ -613,8 +629,12 @@ private fun PetHeader(alert: Alert, sightingCount: Int, nowMillis: Long) {
     Column {
       Text(alert.petName, style = jakarta(21, 27f, 800, SpottedTheme.colors.ink))
       Text(
-          "Your alert · lost ${timeAgo(alert.lostAtMillis, nowMillis, LocalResources.current)} · $sightingCount " +
-              if (sightingCount == 1) "sighting" else "sightings",
+          pluralStringResource(
+              R.plurals.my_alert_header,
+              sightingCount,
+              timeAgo(alert.lostAtMillis, nowMillis, LocalResources.current),
+              sightingCount,
+          ),
           style = jakarta(13, 17f, 500, SpottedTheme.colors.textSecondary),
       )
     }
@@ -631,8 +651,8 @@ private fun TrustBadge(level: TrustLevel) {
       when (level) {
         TrustLevel.NEW,
         TrustLevel.LOW -> return
-        TrustLevel.TRUSTED -> "Trusted"
-        TrustLevel.VERY_TRUSTED -> "Very trusted"
+        TrustLevel.TRUSTED,
+        TrustLevel.VERY_TRUSTED -> stringResource(level.labelRes())
       }
 
   Row(
@@ -694,13 +714,15 @@ private fun <T : Enum<T>> Iterable<T>.displayNames(): String = sortedBy {
 private fun StatusChip(sighting: Sighting) {
   val (label, color) =
       when (sighting.status) {
-        SightingStatus.PENDING -> "New" to SpottedTheme.colors.blueText
-        SightingStatus.CONFIRMED -> "Confirmed" to SpottedTheme.colors.success
-        SightingStatus.DISMISSED -> "Dismissed" to SpottedTheme.colors.error
-        SightingStatus.VOTED_FALSE -> "Hidden" to SpottedTheme.colors.textSecondary
+        SightingStatus.PENDING -> R.string.alert_detail_sighting_new to SpottedTheme.colors.blueText
+        SightingStatus.CONFIRMED ->
+            R.string.alert_detail_sighting_confirmed to SpottedTheme.colors.success
+        SightingStatus.DISMISSED -> R.string.sighting_status_dismissed to SpottedTheme.colors.error
+        SightingStatus.VOTED_FALSE ->
+            R.string.sighting_status_hidden to SpottedTheme.colors.textSecondary
       }
   Text(
-      label,
+      stringResource(label),
       style = jakarta(11, 14f, 700, color),
       modifier =
           Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(100.dp))
@@ -803,8 +825,11 @@ private fun MapView.likelyCentrePin(colors: PinColors): BitmapDrawable {
 
 /** "20 min ago · Rue de Veyrier"; the coordinates while the street is unknown. */
 private fun MyAlertUiState.sightingTitle(sighting: Sighting, resources: Resources): String =
-    "${timeAgo(sighting.seenAtMillis, nowMillis, resources)} · " +
-        (streetNames[sighting.id] ?: formatPlace(sighting.location))
+    resources.getString(
+        R.string.sighting_time_place,
+        timeAgo(sighting.seenAtMillis, nowMillis, resources),
+        streetNames[sighting.id] ?: formatPlace(sighting.location),
+    )
 
 private fun formatPlace(location: Location): String =
     String.format(Locale.US, "%.4f, %.4f", location.latitude, location.longitude)

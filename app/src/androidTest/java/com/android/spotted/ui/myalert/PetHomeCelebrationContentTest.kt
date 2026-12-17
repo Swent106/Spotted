@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
@@ -23,6 +24,7 @@ import org.junit.runner.RunWith
 /** UI tests for [PetHomeCelebrationContent], the full screen shown once the pet is home (#595). */
 @RunWith(AndroidJUnit4::class)
 class PetHomeCelebrationContentTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -71,7 +73,7 @@ class PetHomeCelebrationContentTest {
     node(MyAlertScreenTestTags.FOUND_CHIP).assertTextEquals("Home safe · alert closed")
     node(MyAlertScreenTestTags.FOUND_TITLE).assertTextEquals("Milo is home!")
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(petHomeMessage(helperCount = 3, sex = Sex.MALE))
+        .assertTextEquals(petHomeMessage(helperCount = 3, sex = Sex.MALE, resources = resources))
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertIsDisplayed()
     composeTestRule
         .onNodeWithText("How was Milo found?", useUnmergedTree = true)
@@ -125,7 +127,7 @@ class PetHomeCelebrationContentTest {
 
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertDoesNotExist()
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(petHomeMessage(helperCount = 0, sex = Sex.MALE))
+        .assertTextEquals(petHomeMessage(helperCount = 0, sex = Sex.MALE, resources = resources))
 
     node(MyAlertScreenTestTags.FOUND_HOW_FOUND).performClick()
     node(MyAlertScreenTestTags.FOUND_SKIP).performClick()
@@ -138,7 +140,7 @@ class PetHomeCelebrationContentTest {
 
     node(MyAlertScreenTestTags.FOUND_TITLE).assertTextEquals("Luna is home!")
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.FEMALE))
+        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.FEMALE, resources = resources))
   }
 
   @Test
