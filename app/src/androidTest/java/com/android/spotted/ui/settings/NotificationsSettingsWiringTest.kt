@@ -18,6 +18,7 @@ import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.model.settings.FakeLanguageRepository
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.utils.FakeOpenAlertsRepository
@@ -53,6 +54,7 @@ class NotificationsSettingsWiringTest {
             PetRepositoryLocal(),
             FakeOpenAlertsRepository(),
             FakeSettingsRepository(),
+            FakeLanguageRepository(),
         )
     val notificationsViewModel =
         NotificationPreferencesViewModel(authRepository, preferencesRepository)

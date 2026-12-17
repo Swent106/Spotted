@@ -35,9 +35,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
+import com.android.spotted.model.settings.AppLanguage
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.asString
@@ -50,6 +52,9 @@ object SettingsScreenTestTags {
   const val APPEARANCE_SECTION = "settings_appearanceSection"
   const val APPEARANCE_TITLE = "settings_appearanceTitle"
   const val THEME_ERROR = "settings_themeError"
+  const val LANGUAGE_SECTION = "settings_languageSection"
+  const val LANGUAGE_TITLE = "settings_languageTitle"
+  const val LANGUAGE_ERROR = "settings_languageError"
   const val ACCOUNT_SECTION = "settings_accountSection"
   const val SIGN_OUT = "settings_signOut"
   const val DELETE_ACCOUNT = "settings_deleteAccount"
@@ -60,6 +65,9 @@ object SettingsScreenTestTags {
 
   /** The row of [mode] in the Appearance section, e.g. `settings_themeOption_dark`. */
   fun themeOption(mode: ThemeMode) = "settings_themeOption_${mode.name.lowercase()}"
+
+  /** The row of [language] in the Language section, e.g. `settings_languageOption_french`. */
+  fun languageOption(language: AppLanguage) = "settings_languageOption_${language.name.lowercase()}"
 }
 
 /** String resources of the Settings screen that tests check. */
@@ -69,6 +77,10 @@ object SettingsScreenTexts {
   val THEME_SYSTEM = R.string.settings_theme_system
   val THEME_LIGHT = R.string.settings_theme_light
   val THEME_DARK = R.string.settings_theme_dark
+  val LANGUAGE = R.string.settings_language
+  val LANGUAGE_SYSTEM = R.string.settings_language_system
+  val LANGUAGE_ENGLISH = R.string.settings_language_english
+  val LANGUAGE_FRENCH = R.string.settings_language_french
   val ACCOUNT = R.string.settings_account
   val SIGN_OUT = R.string.settings_sign_out
   val DELETE_ACCOUNT = R.string.settings_delete_account
@@ -90,6 +102,12 @@ fun SettingsScreen(
     onBack: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  // The language may have been changed in Android's app settings while the app was in the
+  // background
+  LifecycleResumeEffect(viewModel) {
+    viewModel.refreshLanguage()
+    onPauseOrDispose {}
+  }
   val notificationsState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
@@ -106,6 +124,7 @@ fun SettingsScreen(
       onSignOut = { viewModel.signOut(clearCredentials) },
       onDeleteAccount = viewModel::requestDeleteAccount,
       onThemeSelected = viewModel::onThemeSelected,
+      onLanguageSelected = viewModel::onLanguageSelected,
       notificationsState = notificationsState,
       notificationsCallbacks =
           NotificationsCallbacks(
@@ -137,6 +156,7 @@ fun SettingsContent(
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onThemeSelected: (ThemeMode) -> Unit = {},
+    onLanguageSelected: (AppLanguage) -> Unit = {},
     notificationsState: NotificationPreferencesUiState = NotificationPreferencesUiState(),
     notificationsCallbacks: NotificationsCallbacks = NotificationsCallbacks(),
 ) {
@@ -159,6 +179,7 @@ fun SettingsContent(
           backTestTag = SettingsScreenTestTags.BACK_BUTTON,
       )
       AppearanceSection(state, onThemeSelected)
+      LanguageSection(state, onLanguageSelected)
       NotificationsSection(notificationsState, notificationsCallbacks)
       AccountSection(state, onSignOut, onDeleteAccount)
     }
@@ -189,10 +210,11 @@ private fun AppearanceSection(state: SettingsUiState, onThemeSelected: (ThemeMod
             .selectableGroup()
     ) {
       ThemeMode.entries.forEach { mode ->
-        ThemeOptionRow(
-            mode = mode,
+        OptionRow(
+            label = mode.label(),
             selected = mode == state.themeMode,
             onClick = { onThemeSelected(mode) },
+            testTag = SettingsScreenTestTags.themeOption(mode),
         )
       }
     }
@@ -206,9 +228,51 @@ private fun AppearanceSection(state: SettingsUiState, onThemeSelected: (ThemeMod
   }
 }
 
-/** One theme of the Appearance section: a radio button and its name, the whole row clickable. */
+/**
+ * "Language" section: one radio row per [AppLanguage], the one in use selected, and the error if
+ * Android refused the last pick. Picking a language redraws the whole app in it.
+ */
 @Composable
-private fun ThemeOptionRow(mode: ThemeMode, selected: Boolean, onClick: () -> Unit) {
+private fun LanguageSection(state: SettingsUiState, onLanguageSelected: (AppLanguage) -> Unit) {
+  val colors = SpottedTheme.colors
+  Column(
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTestTags.LANGUAGE_SECTION),
+  ) {
+    Text(
+        stringResource(SettingsScreenTexts.LANGUAGE),
+        style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
+        modifier = Modifier.testTag(SettingsScreenTestTags.LANGUAGE_TITLE),
+    )
+    // One group, so accessibility services read the rows as a single choice
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .selectableGroup()
+    ) {
+      AppLanguage.entries.forEach { language ->
+        OptionRow(
+            label = language.label(),
+            selected = language == state.language,
+            onClick = { onLanguageSelected(language) },
+            testTag = SettingsScreenTestTags.languageOption(language),
+        )
+      }
+    }
+    state.languageErrorMessage?.let { message ->
+      Text(
+          message.asString(),
+          style = jakarta(13, 17f, FontWeight.SemiBold, colors.error),
+          modifier = Modifier.testTag(SettingsScreenTestTags.LANGUAGE_ERROR),
+      )
+    }
+  }
+}
+
+/** One option of a Settings choice: a radio button and its label, the whole row clickable. */
+@Composable
+private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit, testTag: String) {
   val colors = SpottedTheme.colors
   Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -217,7 +281,7 @@ private fun ThemeOptionRow(mode: ThemeMode, selected: Boolean, onClick: () -> Un
               .heightIn(min = 56.dp)
               .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
               .padding(horizontal = 12.dp)
-              .testTag(SettingsScreenTestTags.themeOption(mode)),
+              .testTag(testTag),
   ) {
     // onClick = null: the row handles the click, so the button and its label are one target
     RadioButton(
@@ -230,7 +294,7 @@ private fun ThemeOptionRow(mode: ThemeMode, selected: Boolean, onClick: () -> Un
             ),
     )
     Text(
-        mode.label(),
+        label,
         style = jakarta(16, 22f, FontWeight.SemiBold, colors.ink),
         modifier = Modifier.padding(start = 12.dp),
     )
@@ -244,6 +308,18 @@ private fun ThemeMode.label(): String =
       ThemeMode.SYSTEM -> stringResource(SettingsScreenTexts.THEME_SYSTEM)
       ThemeMode.LIGHT -> stringResource(SettingsScreenTexts.THEME_LIGHT)
       ThemeMode.DARK -> stringResource(SettingsScreenTexts.THEME_DARK)
+    }
+
+/**
+ * The name of a language, as shown in the Language section. English and French are written in their
+ * own language, so a user can find theirs whatever the app is showing.
+ */
+@Composable
+private fun AppLanguage.label(): String =
+    when (this) {
+      AppLanguage.SYSTEM -> stringResource(SettingsScreenTexts.LANGUAGE_SYSTEM)
+      AppLanguage.ENGLISH -> stringResource(SettingsScreenTexts.LANGUAGE_ENGLISH)
+      AppLanguage.FRENCH -> stringResource(SettingsScreenTexts.LANGUAGE_FRENCH)
     }
 
 /**

@@ -773,6 +773,9 @@
     <string name="settings_account">COMPTE</string>
     <string name="settings_sign_out">Se déconnecter</string>
     <string name="settings_delete_account">Supprimer le compte</string>
+    <string name="settings_language">LANGUE</string>
+    <string name="settings_language_system">Langue du téléphone</string>
+    <string name="settings_language_save_failed">Impossible de changer la langue. Veuillez réessayer.</string>
     <string name="alert_detail_no_warnings">Aucun comportement ni allergie à connaître</string>
     <string name="alert_detail_no_behaviors">Aucun comportement indiqué</string>
     <string name="alert_detail_no_allergies">Aucune allergie indiquée</string>

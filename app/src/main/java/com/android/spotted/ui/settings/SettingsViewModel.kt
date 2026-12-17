@@ -10,6 +10,7 @@ import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
+import com.android.spotted.data.settings.LanguageRepositoryAppCompat
 import com.android.spotted.data.settings.SettingsRepositoryDataStore
 import com.android.spotted.data.settings.settingsDataStore
 import com.android.spotted.data.user.UserRepositoryFirestore
@@ -17,6 +18,8 @@ import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.settings.AppLanguage
+import com.android.spotted.model.settings.LanguageRepository
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
@@ -29,7 +32,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel of the Settings screen: picking the theme, signing out and deleting the account.
+ * ViewModel of the Settings screen: picking the theme and the language, signing out and deleting
+ * the account.
  *
  * Both clear the signed-in user, so MainViewModel sends the app back to Sign in; this ViewModel
  * does not navigate itself.
@@ -39,6 +43,7 @@ import kotlinx.coroutines.launch
  * @property petRepository deletes the user's pets with the account.
  * @property alertRepository deletes the user's alerts with the account.
  * @property settingsRepository gives and saves the theme.
+ * @property languageRepository gives and switches the app's language.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
@@ -46,9 +51,10 @@ class SettingsViewModel(
     private val petRepository: PetRepository,
     private val alertRepository: AlertRepository,
     private val settingsRepository: SettingsRepository,
+    private val languageRepository: LanguageRepository,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(SettingsUiState())
+  private val _uiState = MutableStateFlow(SettingsUiState(language = languageRepository.language))
   val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
   /**
@@ -87,6 +93,31 @@ class SettingsViewModel(
       _uiState.update {
         it.copy(themeErrorMessage = if (result.isSuccess) null else THEME_SAVE_FAILED)
       }
+    }
+  }
+
+  /**
+   * Reads the language in use again: it can also be changed in Android's app settings, which
+   * recreates the screen but keeps this ViewModel.
+   */
+  fun refreshLanguage() {
+    _uiState.update { it.copy(language = languageRepository.language) }
+  }
+
+  /**
+   * Switches the app to [language]; the screens are drawn again in it at once. Picking the language
+   * already in use changes nothing but clears the error. If Android refuses it, the previous
+   * language stays and [LANGUAGE_SAVE_FAILED] is shown.
+   */
+  fun onLanguageSelected(language: AppLanguage) {
+    if (language == _uiState.value.language) {
+      _uiState.update { it.copy(languageErrorMessage = null) }
+      return
+    }
+    val result = languageRepository.setLanguage(language)
+    _uiState.update {
+      if (result.isSuccess) it.copy(language = language, languageErrorMessage = null)
+      else it.copy(languageErrorMessage = LANGUAGE_SAVE_FAILED)
     }
   }
 
@@ -166,6 +197,7 @@ class SettingsViewModel(
     val SIGN_OUT_FAILED = UiText(R.string.settings_sign_out_failed)
     val DELETE_FAILED = UiText(R.string.settings_delete_failed)
     val THEME_SAVE_FAILED = UiText(R.string.settings_theme_save_failed)
+    val LANGUAGE_SAVE_FAILED = UiText(R.string.settings_language_save_failed)
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!
@@ -177,6 +209,7 @@ class SettingsViewModel(
             alertRepository = AlertRepositoryFirestore(),
             // The app's single DataStore, shared with MainViewModel
             settingsRepository = SettingsRepositoryDataStore(application.settingsDataStore),
+            languageRepository = LanguageRepositoryAppCompat(),
         )
       }
     }
