@@ -255,7 +255,7 @@ fun PetProfileContent(
             modifier = Modifier.fillMaxWidth().testTag(PetProfileScreenTestTags.PHOTO_VIEWER_IMAGE),
         )
         Text(
-            text = "Close",
+            text = stringResource(R.string.close),
             color = SpottedTheme.colors.onAccent,
             modifier =
                 Modifier.align(Alignment.TopEnd)

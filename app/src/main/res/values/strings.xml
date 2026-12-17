@@ -274,6 +274,8 @@
     <string name="sync_what_preferences">your notification settings</string>
     <string name="home_greeting">Hey</string>
     <string name="home_greeting_name">Hey %1$s</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_notifications">Notifications</string>
     <plurals name="home_waiting_banner_title">
         <item quantity="one">%1$d sighting waiting to send</item>
         <item quantity="other">%1$d sightings waiting to send</item>
@@ -404,4 +406,51 @@
     <string name="my_sightings_after_found">Seen after %1$s was found · thanks anyway</string>
     <string name="my_sightings_not_their_pet">Owner says it’s not %1$s</string>
     <string name="my_sightings_hidden">Hidden after other helpers’ votes</string>
+    <!-- Shared -->
+    <string name="retry">Retry</string>
+    <string name="close">Close</string>
+    <string name="time_ago_minutes">%1$d min ago</string>
+    <string name="time_ago_hours">%1$d h ago</string>
+    <string name="time_ago_yesterday">yesterday</string>
+    <plurals name="time_ago_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="full_screen_photo_close">Close photo</string>
+    <string name="likely_area_legend">Most likely area · %1$s</string>
+    <string name="map_picker_hint">Tap the map to place a pin</string>
+    <string name="map_picker_within_km">Within %1$d km</string>
+    <!-- Home -->
+    <string name="home_lost_since">Lost %1$s</string>
+    <string name="home_area_radius">%1$d KM AROUND YOU</string>
+    <string name="home_area_with_radius">%1$s · %2$s</string>
+    <plurals name="home_pets_missing_near_you">
+        <item quantity="one">%1$d pet missing near you</item>
+        <item quantity="other">%1$d pets missing near you</item>
+    </plurals>
+    <string name="home_see_alert">See %1$s\'s alert</string>
+    <string name="home_see_profile">See %1$s\'s profile</string>
+    <string name="home_report_sighting_of">Report a sighting of %1$s</string>
+    <!-- Sign in -->
+    <string name="sign_in_logo_description">Logo Spotted</string>
+    <string name="sign_in_google_logo_description">Google Logo</string>
+    <string name="sign_in_loading">Signing in</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_in_title">Nobody finds a lost pet alone</string>
+    <string name="sign_in_subtitle">Sign in to post an alert for your own pet, and to be told when one goes missing close to you.</string>
+    <string name="sign_in_why_account">Why an account? It keeps alerts tied to a real owner, so only you can confirm sightings of your pet.</string>
+    <string name="sign_in_terms">By continuing you accept the terms and the privacy notice</string>
+    <!-- Notifications -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_error_text">Check your connection and try again.</string>
+    <string name="notifications_empty_title">No new sightings</string>
+    <string name="notifications_empty_text">When someone reports seeing one of your pets, it shows up here.</string>
+    <string name="notifications_someone_saw">Someone saw %1$s</string>
+    <string name="notifications_review">Review</string>
+    <!-- Alerts map, direction picker -->
+    <string name="alerts_map_title">Lost pets near you</string>
+    <string name="direction_point_phone">Point your phone</string>
+    <string name="direction_use">Use this direction</string>
+    <string name="direction_title">DIRECTION</string>
+    <string name="direction_dont_know">Don\'t know</string>
 </resources>
