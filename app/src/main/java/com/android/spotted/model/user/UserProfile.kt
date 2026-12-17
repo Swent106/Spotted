@@ -11,6 +11,8 @@ import com.android.spotted.model.Location
  * @property homeLocation the home pin placed on the map, or null if none was placed; lost pets are
  *   searched around it.
  * @property alertRadiusKm how far from home, in kilometres, lost pets are shown.
+ *
+ * A new field must also be added to `FakeUserRepository.merged`, which lists them by hand.
  */
 data class UserProfile(
     val uid: String,
