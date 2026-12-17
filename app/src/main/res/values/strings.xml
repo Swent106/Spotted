@@ -120,6 +120,7 @@
     <string name="edit_pet_birth_year_invalid">Enter a birth year between %1$d and this year</string>
     <string name="edit_pet_photo_upload_error">Unable to upload the new photo; pet changes were not saved</string>
     <string name="edit_pet_alert_photos_error">Your changes are saved, but the open alert may still show the old photos. Save again to retry.</string>
+    <string name="edit_pet_photo_stays_on_past_alerts">This photo stays on %1$s’s past alerts</string>
     <string name="edit_pet_photo_delete_error">Unable to remove the old photo. Save again to retry.</string>
     <string name="edit_pet_delete_error">Unable to delete the pet</string>
     <string name="edit_pet_delete_offline">Needs a connection: deleting a pet checks its alerts and photos online</string>
@@ -173,6 +174,11 @@
     <string name="personal_info_radius_km">%1$d km</string>
     <string name="personal_info_create_profile">Create profile</string>
     <string name="personal_info_save_changes">Save changes</string>
+
+    <!-- Photos refused before upload, in every form that takes one (#687) -->
+    <string name="photo_too_small">This photo is too small</string>
+    <string name="photo_too_narrow">This photo is too narrow</string>
+    <string name="photo_not_an_image">This file isn\'t a photo</string>
     <string name="photo_camera_unavailable">Unable to open the camera. Choose a photo from your gallery instead.</string>
     <string name="pet_photo_description">Pet photo %1$d of %2$d</string>
     <string name="pet_photo_remove">Remove photo %1$d</string>
@@ -187,6 +193,8 @@
     <string name="profile_photo_change_optional">Change photo (optional)</string>
     <string name="cancel">Cancel</string>
     <string name="sighting_photo_gallery">Gallery</string>
+    <string name="sighting_photo_detected_species">Looks like a %1$s · you can correct this</string>
+    <string name="sighting_photo_detected_animal">Looks like an animal · you can correct this</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
     <!-- Report sighting: optional details (chips) -->

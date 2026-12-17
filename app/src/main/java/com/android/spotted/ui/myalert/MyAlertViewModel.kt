@@ -90,8 +90,9 @@ class MyAlertViewModel(
   }
 
   /**
-   * Re-reads the alert after the found form and, if it is now closed, shows the optional post-found
-   * celebration. Only the alert's status changed, so the sightings stream already running is kept.
+   * Re-reads the alert once the found form saved its details, so "Milo is home!" stops offering the
+   * form (the details are saved once), and keeps that screen shown while the alert is closed. Only
+   * the alert changed, so the sightings stream already running is kept.
    */
   fun reloadAfterFound() {
     viewModelScope.launch {

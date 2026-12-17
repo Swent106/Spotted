@@ -1587,6 +1587,76 @@ describe("Firestore alert access rules", () => {
     await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
   });
 
+  // #666: "Milo is home" closes the alert without `found`; the found form adds it afterwards, once
+  it("found later: closing without found is accepted, so the form can add it after", async () => {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), closing));
+  });
+
+  it("found later: the owner can add found once to a closed alert that has none", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
+  it("found later: a second found is denied, the first one is kept", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+    await assertSucceeds(updateDoc(alert, { found: found({ how: "TAG_SCAN" }) }));
+
+    await assertFails(updateDoc(alert, { found: found({ how: "OTHER" }) }));
+    assert.equal((await getDoc(alert)).data().found.how, "TAG_SCAN");
+  });
+
+  it("found later: denied when the alert was closed with found", async () => {
+    await seedAlert({ ...closing, found: found() });
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found({ how: "OTHER" }) }));
+  });
+
+  it("found later: another user or an anonymous one is denied", async () => {
+    await seedAlert(closing);
+
+    for (const user of ["owner-2", null]) {
+      const db = firestoreForUser(user);
+      await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+    }
+  });
+
+  it("found later: denied with any other field, even a valid one", async () => {
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    for (const other of [
+      { closedAtMillis: 2000001 },
+      { lastKnownLocation: { latitude: 46.6, longitude: 6.7 } },
+      { lastSeenAtMillis: 1900000 },
+      { petPhotoUrls: [] },
+      { status: "OPEN", closedAtMillis: null },
+      { petName: "Milo" },
+    ]) {
+      // A fresh alert each time, so each case is refused for its own field
+      await seedAlert(closing);
+      await assertFails(updateDoc(alert, { found: found(), ...other }));
+      assert.equal((await getDoc(alert)).data().found, undefined);
+    }
+  });
+
+  it("found later: an invalid or a null found is denied", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { found: found({ how: "TELEPORTED" }) }));
+    await assertFails(updateDoc(alert, { found: found({ distanceKm: -1 }) }));
+    await assertFails(updateDoc(alert, { found: null }));
+  });
+
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
   it("lock: the pet's owner can read a missing lock and create one", async () => {
     await seedPet("pet-1", "owner-1");

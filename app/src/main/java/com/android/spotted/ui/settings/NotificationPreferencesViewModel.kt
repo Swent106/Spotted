@@ -156,10 +156,13 @@ class NotificationPreferencesViewModel(
     val uid = authRepository.currentUser.value?.uid
     if (!_uiState.value.canEdit || uid == null) return
     val updated = change(latestPreferences(uid))
+    // What the repository last reported as saved: the save sends every change asked for since,
+    // failed ones included, and nothing else, so another phone's change is kept (#689)
+    val saved = _uiState.value.preferences
     val saveId = ++lastSaveId
     pending = PendingChange(uid, updated, saveId)
     viewModelScope.launch {
-      val result = preferencesRepository.savePreferences(uid, updated)
+      val result = preferencesRepository.savePreferences(uid, updated, before = saved)
       // Only the last change ends the series: an older save ending, even failed, keeps it
       if (pending?.saveId == saveId) pending = null
       val stillTheirs = authRepository.currentUser.value?.uid == uid

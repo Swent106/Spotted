@@ -352,8 +352,8 @@ service cloud.firestore {
                   && d.petBirthYear <= request.time.year()))
           && (!('petSex' in d) || d.petSex in ['MALE', 'FEMALE', 'UNKNOWN'])
           && (!('petSize' in d) || d.petSize in ['SMALL', 'MEDIUM', 'LARGE', 'UNKNOWN'])
-          // Only a closed alert says how its pet was found (older ones don't). An update can only
-          // change an open alert, so the owner writes it in the update that closes the alert.
+          // Only a closed alert says how its pet was found (older ones don't). The owner writes it
+          // when closing the alert, or once afterwards from the found form (#666).
           && (d.get('found', null) == null || (d.status == 'CLOSED' && validFound(d.found)));
       }
 
@@ -387,14 +387,24 @@ service cloud.firestore {
       // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
-      allow update: if request.auth != null
+      allow update: if (request.auth != null
           && resource.data.ownerId == request.auth.uid
           && resource.data.get('status', 'OPEN') == 'OPEN'
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
                          'found', 'petPhotoUrls'])
-          && lastSeenNotMovedBack();
+          && lastSeenNotMovedBack())
+        // #666: "Milo is home" closes the alert first; the found form comes after. So the owner
+        // may add how the pet was found to a closed alert, once (when it has none yet), and
+        // change nothing else.
+        || (request.auth != null
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.get('status', 'OPEN') == 'CLOSED'
+          && resource.data.get('found', null) == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['found'])
+          && validAlert(request.resource.data)
+          && validFound(request.resource.data.found));
 
       allow delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;

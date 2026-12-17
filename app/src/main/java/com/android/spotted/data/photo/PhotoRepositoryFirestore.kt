@@ -11,7 +11,11 @@ import android.net.Uri
 import android.util.Base64
 import com.android.spotted.data.sync.WriteRejectionReporterDefault
 import com.android.spotted.data.sync.startWrite
+import com.android.spotted.model.photo.InvalidPhotoException
+import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.google.android.gms.tasks.Tasks
@@ -19,6 +23,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,6 +93,16 @@ class PhotoRepositoryFirestore(
 
   override fun profilePhotoUrl(userId: String) = photoUrl(profilePhotoId(userId))
 
+  override suspend fun checkPhoto(localUri: String): Result<Unit> =
+      try {
+        withContext(Dispatchers.IO) { checkedBounds(Uri.parse(localUri)) }
+        Result.success(Unit)
+      } catch (exception: CancellationException) {
+        throw exception
+      } catch (exception: Exception) {
+        Result.failure(exception)
+      }
+
   /** Saves the image at [localUri] as `photos/{photoId}`, owned by [ownerId]. */
   private suspend fun upload(photoId: String, ownerId: String, localUri: String): Result<String> =
       try {
@@ -114,11 +129,13 @@ class PhotoRepositoryFirestore(
         Result.failure(exception)
       }
 
-  /** Decodes the image at [uri], shrinks it and compresses it until it fits in [MAX_BYTES]. */
+  /**
+   * Decodes the image at [uri], shrinks it and compresses it until it fits in [MAX_BYTES]. Throws
+   * an [InvalidPhotoException] for a file that isn't an image, or an image too small or too narrow.
+   */
   private fun compress(uri: Uri): ByteArray {
     val resolver = context.applicationContext.contentResolver
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
+    val bounds = checkedBounds(uri)
     // Decode at a power-of-two fraction first, so a big camera photo doesn't fill the memory
     var sampleSize = 1
     while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MAX_SIDE_PX) {
@@ -145,16 +162,72 @@ class PhotoRepositoryFirestore(
         if (matrix.isIdentity) decoded
         else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
 
-    var quality = START_QUALITY
-    while (true) {
-      val bytes =
-          ByteArrayOutputStream().use { out ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-            out.toByteArray()
-          }
-      if (bytes.size <= MAX_BYTES || quality <= MIN_QUALITY) return bytes
-      quality -= QUALITY_STEP
+    return fitInMaxBytes(bitmap)
+  }
+
+  /**
+   * Reads the size of the image at [uri] without decoding it, and refuses it with [checkSize]: a
+   * huge or thin image is refused without being loaded into memory. Blocking: call it on
+   * [Dispatchers.IO].
+   */
+  private fun checkedBounds(uri: Uri): BitmapFactory.Options {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.applicationContext.contentResolver.openInputStream(uri).use {
+      BitmapFactory.decodeStream(it, null, bounds)
     }
+    checkSize(uri, bounds.outWidth, bounds.outHeight)
+    return bounds
+  }
+
+  /**
+   * Refuses an image of [width] x [height] that isn't one (no size could be read), whose short side
+   * is under [MIN_SIDE_PX], or whose long side is more than [MAX_ASPECT_RATIO] times its short one.
+   */
+  private fun checkSize(uri: Uri, width: Int, height: Int) {
+    if (width <= 0 || height <= 0) throw NotAnImageException(uri)
+    val shortSide = min(width, height)
+    if (shortSide < MIN_SIDE_PX) throw PhotoTooSmallException(uri, width, height)
+    if (max(width, height) > shortSide * MAX_ASPECT_RATIO) {
+      throw PhotoTooNarrowException(uri, width, height)
+    }
+  }
+
+  /**
+   * Compresses [bitmap] as JPEG, lowering the quality until it fits in [MAX_BYTES]. If it is still
+   * too big at [MIN_QUALITY] (a very noisy photo), shrinks it to [FALLBACK_SIDE_PX], then by a
+   * quarter each time, and tries again: a photo over [MAX_BYTES] is never sent, as its document
+   * could pass Firestore's 1 MiB limit.
+   */
+  private fun fitInMaxBytes(bitmap: Bitmap): ByteArray {
+    var image = bitmap
+    while (true) {
+      var quality = START_QUALITY
+      while (true) {
+        val bytes = jpeg(image, quality)
+        if (bytes.size <= MAX_BYTES) return bytes
+        if (quality <= MIN_QUALITY) break
+        quality -= QUALITY_STEP
+      }
+      val longSide = max(image.width, image.height)
+      image = shrunk(image, minOf(FALLBACK_SIDE_PX, longSide * 3 / 4))
+    }
+  }
+
+  private fun jpeg(bitmap: Bitmap, quality: Int): ByteArray =
+      ByteArrayOutputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        out.toByteArray()
+      }
+
+  /** [bitmap] scaled so that its long side is [longSide] pixels. */
+  private fun shrunk(bitmap: Bitmap, longSide: Int): Bitmap {
+    val scale = longSide.toFloat() / max(bitmap.width, bitmap.height)
+    return Bitmap.createScaledBitmap(
+        bitmap,
+        (bitmap.width * scale).toInt().coerceAtLeast(1),
+        (bitmap.height * scale).toInt().coerceAtLeast(1),
+        true,
+    )
   }
 
   /** Turns and flips the photo as its EXIF [orientation] says. */
@@ -182,11 +255,17 @@ class PhotoRepositoryFirestore(
     const val SCHEME = "firestore"
     private const val CONTENT_TYPE = "image/jpeg"
     /** Sharp in full screen on a tablet, and when zooming on a phone (#544). */
-    private const val MAX_SIDE_PX = 1280
+    internal const val MAX_SIDE_PX = 1280
+    /** Long side a photo still too big at [MIN_QUALITY] is shrunk to first. */
+    internal const val FALLBACK_SIDE_PX = 960
+    /** Smaller than this on its short side, a photo is a blur when shown full screen. */
+    internal const val MIN_SIDE_PX = 200
+    /** Longer than this many times its short side, the round and square frames show nothing. */
+    internal const val MAX_ASPECT_RATIO = 4
     /** Leaves room for base64 (4/3 larger) under Firestore's 1 MiB document limit. */
-    private const val MAX_BYTES = 500_000
+    internal const val MAX_BYTES = 500_000
     private const val START_QUALITY = 80
-    private const val MIN_QUALITY = 35
+    internal const val MIN_QUALITY = 35
     private const val QUALITY_STEP = 15
 
     /** Id of a user's profile photo: one per user, replaced when they pick another. */

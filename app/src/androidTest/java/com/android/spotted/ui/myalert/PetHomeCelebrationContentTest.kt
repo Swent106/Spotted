@@ -36,6 +36,7 @@ class PetHomeCelebrationContentTest {
       sex: Sex = Sex.MALE,
       species: Species = Species.CAT,
       darkTheme: Boolean = false,
+      showHowFound: Boolean = true,
   ) {
     composeTestRule.setContent {
       SpottedTheme(darkTheme = darkTheme) {
@@ -48,6 +49,7 @@ class PetHomeCelebrationContentTest {
             onThankHelpers = { thankTaps++ },
             onHowFound = { howFoundTaps++ },
             onSkip = { skipTaps++ },
+            showHowFound = showHowFound,
         )
       }
     }
@@ -87,6 +89,15 @@ class PetHomeCelebrationContentTest {
     node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).performClick()
 
     assertTaps(thank = 1, howFound = 0, skip = 0)
+  }
+
+  @Test
+  fun detailsAlreadySaved_hidesHowWasItFound_andKeepsTheOtherActions() {
+    setContent(showHowFound = false)
+
+    node(MyAlertScreenTestTags.FOUND_HOW_FOUND).assertDoesNotExist()
+    node(MyAlertScreenTestTags.FOUND_THANK_HELPERS).assertIsDisplayed()
+    node(MyAlertScreenTestTags.FOUND_SKIP).assertIsDisplayed()
   }
 
   @Test

@@ -24,6 +24,7 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.location.LocationRepository
 import com.android.spotted.model.network.NetworkMonitor
 import com.android.spotted.model.photo.AnimalDetector
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
@@ -35,6 +36,7 @@ import com.android.spotted.model.sighting.PlausibilityIssue
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.checkPlausibility
+import com.android.spotted.ui.components.messageRes
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +92,10 @@ class ReportSightingViewModel(
             _uiState.update {
               it.copy(
                   errorMessage =
-                      error.localizedMessage ?: "Location unavailable. Tap to set location on map.",
+                      ReportSightingMessage.Text(
+                          error.localizedMessage
+                              ?: "Location unavailable. Tap to set location on map."
+                      ),
               )
             }
           },
@@ -228,9 +233,8 @@ class ReportSightingViewModel(
       NearbyAlertOption(
           alertId = alert.id,
           petName = alert.petName,
-          description = alert.petSpecies.name.lowercase().replaceFirstChar(Char::titlecase),
-          photoUrl = alert.petPhotoUrl,
           species = alert.petSpecies,
+          photoUrl = alert.petPhotoUrl,
       )
 
   /**
@@ -364,13 +368,19 @@ class ReportSightingViewModel(
   fun submitSighting() {
     val currentUser = authRepository.currentUser.value
     if (currentUser == null) {
-      _uiState.update { it.copy(errorMessage = "You must be signed in to submit a sighting") }
+      _uiState.update {
+        it.copy(
+            errorMessage = ReportSightingMessage.Text("You must be signed in to submit a sighting")
+        )
+      }
       return
     }
 
     val currentState = _uiState.value
     if (!currentState.canSubmit) {
-      _uiState.update { it.copy(errorMessage = "Species and position are required") }
+      _uiState.update {
+        it.copy(errorMessage = ReportSightingMessage.Text("Species and position are required"))
+      }
       return
     }
 
@@ -409,12 +419,24 @@ class ReportSightingViewModel(
           implausibilityMessage(plausibilitySighting, it, nowMillis, online)
         }
         if (refusal != null) {
-          _uiState.update { it.copy(isSubmitting = false, errorMessage = refusal) }
+          _uiState.update {
+            it.copy(isSubmitting = false, errorMessage = ReportSightingMessage.Text(refusal))
+          }
           return@launch
         }
 
         // Offline: keep it on the phone with its local photo, it is sent once the network is back
         if (!online) {
+          // A refused photo would get the whole sighting dropped once sent: tell the user now,
+          // while they can still pick another photo or remove it
+          val refusedPhoto =
+              currentState.photoUri?.let {
+                photoRepository.checkPhoto(it).exceptionOrNull() as? InvalidPhotoException
+              }
+          if (refusedPhoto != null) {
+            showRefusedPhoto(refusedPhoto)
+            return@launch
+          }
           queue(plausibilitySighting, currentState.photoUri)
           return@launch
         }
@@ -429,6 +451,14 @@ class ReportSightingViewModel(
                   localUri = photoUri,
               )
 
+          // A refused photo (too small, too narrow, not a photo) is never sent, even with an alert:
+          // the user is told why, and can pick another photo or remove it
+          val refused = uploadResult.exceptionOrNull() as? InvalidPhotoException
+          if (refused != null) {
+            showRefusedPhoto(refused)
+            return@launch
+          }
+
           // With an alert, the photo is optional: if it can't be uploaded, the sighting is still
           // sent without it
           uploadedPhotoUrl = uploadResult.getOrNull()
@@ -436,7 +466,12 @@ class ReportSightingViewModel(
 
         // Without an alert, the photo is required: don't send the sighting without it
         if (alertId == null && uploadedPhotoUrl == null) {
-          _uiState.update { it.copy(isSubmitting = false, errorMessage = PHOTO_UPLOAD_FAILED) }
+          _uiState.update {
+            it.copy(
+                isSubmitting = false,
+                errorMessage = ReportSightingMessage.Text(PHOTO_UPLOAD_FAILED),
+            )
+          }
           return@launch
         }
 
@@ -450,7 +485,10 @@ class ReportSightingViewModel(
           _uiState.update {
             it.copy(
                 isSubmitting = false,
-                errorMessage = reportResult.exceptionOrNull()?.message ?: "Sighting report failed",
+                errorMessage =
+                    ReportSightingMessage.Text(
+                        reportResult.exceptionOrNull()?.message ?: "Sighting report failed"
+                    ),
             )
           }
         }
@@ -458,9 +496,22 @@ class ReportSightingViewModel(
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isSubmitting = false, errorMessage = e.message ?: "Unexpected error")
+          it.copy(
+              isSubmitting = false,
+              errorMessage = ReportSightingMessage.Text(e.message ?: "Unexpected error"),
+          )
         }
       }
+    }
+  }
+
+  /** Stops submitting and tells the user why their photo is [refused]; nothing is sent. */
+  private fun showRefusedPhoto(refused: InvalidPhotoException) {
+    _uiState.update {
+      it.copy(
+          isSubmitting = false,
+          errorMessage = ReportSightingMessage.Resource(refused.messageRes()),
+      )
     }
   }
 
@@ -473,7 +524,11 @@ class ReportSightingViewModel(
     val queued = repository != null && repository.add(sighting, photoUri).isSuccess
     _uiState.update {
       if (queued) it.copy(isSubmitting = false, savedOffline = true)
-      else it.copy(isSubmitting = false, errorMessage = OFFLINE_SAVE_FAILED)
+      else
+          it.copy(
+              isSubmitting = false,
+              errorMessage = ReportSightingMessage.Text(OFFLINE_SAVE_FAILED),
+          )
     }
   }
 
