@@ -94,9 +94,6 @@ class HardcodedTextTest {
      */
     val NOT_MIGRATED_YET =
         setOf(
-            "report/ReportMissingScreen.kt",
-            "scantag/ScanTagScreen.kt",
-            "sighting/ReportSightingScreen.kt",
             "sighting/ReportSightingViewModel.kt",
         )
 

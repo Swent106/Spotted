@@ -141,13 +141,13 @@ fun ReportSightingContent(
       if (state.photoUri != null) {
         AsyncImage(
             model = state.photoUri,
-            contentDescription = "Animal photo",
+            contentDescription = stringResource(R.string.sighting_animal_photo),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
       } else {
         Text(
-            "[ PHOTO OF THE ANIMAL ]",
+            stringResource(R.string.sighting_photo_placeholder),
             style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
         )
       }
@@ -220,12 +220,13 @@ fun ReportSightingContent(
         }
       }
       if (state.photoCheck == PhotoCheck.CHECKING) {
+        val checkingDescription = stringResource(R.string.sighting_photo_checking)
         CircularProgressIndicator(
             modifier =
                 Modifier.align(Alignment.Center)
                     .size(36.dp)
                     .testTag(ReportSightingScreenTestTags.PHOTO_CHECKING)
-                    .semantics { contentDescription = "Checking the photo" },
+                    .semantics { contentDescription = checkingDescription },
             color = SpottedTheme.colors.onAccent,
         )
       }
@@ -261,7 +262,7 @@ fun ReportSightingContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          "New sighting",
+          stringResource(R.string.sighting_title),
           style = jakarta(26, 32f, 800, SpottedTheme.colors.ink),
       )
 
@@ -291,7 +292,7 @@ fun ReportSightingContent(
           )
           Text(
               state.location?.let { "%.4f, %.4f".format(Locale.US, it.latitude, it.longitude) }
-                  ?: "Tap to use your GPS position",
+                  ?: stringResource(R.string.sighting_location_use_gps),
               style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
           )
         }
@@ -303,7 +304,7 @@ fun ReportSightingContent(
           onLocationChange = onLocationSelected,
           title = stringResource(R.string.sighting_map_title),
           modifier = Modifier.fillMaxWidth().height(200.dp),
-          hint = "Tap the map to place or adjust the pin",
+          hint = stringResource(R.string.sighting_map_hint),
       )
 
       if (state.isAlertPreselected) {
@@ -353,7 +354,7 @@ fun ReportSightingContent(
 
       if (!state.isAlertPreselected) {
         Text(
-            "WHICH PET DID YOU SEE?",
+            stringResource(R.string.sighting_which_pet),
             style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -446,7 +447,7 @@ fun ReportSightingContent(
             if (state.photoUri != null) {
               AsyncImage(
                   model = state.photoUri,
-                  contentDescription = "No matching alert",
+                  contentDescription = stringResource(R.string.sighting_no_matching_alert),
                   contentScale = ContentScale.Crop,
                   modifier = Modifier.matchParentSize(),
               )
@@ -454,9 +455,12 @@ fun ReportSightingContent(
           }
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
-            Text("No matching alert", style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
             Text(
-                "Report it as a stray I saw",
+                stringResource(R.string.sighting_no_matching_alert),
+                style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+            )
+            Text(
+                stringResource(R.string.sighting_report_as_stray),
                 style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
             )
           }
@@ -486,6 +490,7 @@ fun ReportSightingContent(
 
       // Loader or Submit Button
       if (state.isSubmitting) {
+        val submittingDescription = stringResource(R.string.sighting_submitting)
         Box(
             modifier = Modifier.fillMaxWidth().height(52.dp),
             contentAlignment = Alignment.Center,
@@ -493,7 +498,7 @@ fun ReportSightingContent(
           CircularProgressIndicator(
               modifier =
                   Modifier.size(36.dp).testTag(ReportSightingScreenTestTags.LOADER).semantics {
-                    contentDescription = "Submitting sighting"
+                    contentDescription = submittingDescription
                   },
               color = SpottedTheme.colors.blue,
           )
@@ -514,7 +519,7 @@ fun ReportSightingContent(
                     .testTag(ReportSightingScreenTestTags.SUBMIT_BUTTON),
         ) {
           Text(
-              "Send sighting",
+              stringResource(R.string.sighting_send),
               style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
           )
         }
