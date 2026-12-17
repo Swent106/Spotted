@@ -83,7 +83,6 @@ fun SignInContent(state: SignInUiState, onSignInClick: () -> Unit) {
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
         ) {
           Hero()
-          CommunityCount()
         }
         // Same fallback as portrait: centred when it fits, scrolls on a short screen or with a
         // large font, so the button and the error stay reachable
@@ -124,11 +123,7 @@ fun SignInContent(state: SignInUiState, onSignInClick: () -> Unit) {
           Spacer(Modifier.height(22.dp))
           Hero(Modifier.align(Alignment.CenterHorizontally))
         }
-        Column {
-          CommunityCount()
-          Spacer(Modifier.height(24.dp))
-          SignInAction(state, onSignInClick)
-        }
+        SignInAction(state, onSignInClick)
         Footer()
       }
     }
@@ -162,38 +157,14 @@ private fun Heading() {
       modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-        "Nobody finds a lost pet alone",
+        stringResource(R.string.sign_in_title),
         Modifier.fillMaxWidth(),
         style = jakarta(30, 37f, 800, SpottedTheme.colors.ink),
     )
     Text(
-        "Sign in to post an alert for your own pet, and to be told when one goes missing close to you.",
+        stringResource(R.string.sign_in_subtitle),
         Modifier.fillMaxWidth(),
         style = jakarta(15, 20f, 500, SpottedTheme.colors.textSecondary),
-    )
-  }
-}
-
-@Composable
-private fun CommunityCount() {
-  Row(
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      modifier =
-          Modifier.fillMaxWidth()
-              .height(59.dp)
-              .background(SpottedTheme.colors.inputBackground, RoundedCornerShape(100.dp))
-              .padding(start = 14.dp, end = 16.dp),
-  ) {
-    Image(
-        painterResource(R.drawable.ic_watching),
-        contentDescription = null,
-        modifier = Modifier.padding(1.dp).size(18.dp),
-        contentScale = ContentScale.None,
-    )
-    Text(
-        "1 240 people already watching out in Geneva",
-        style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
     )
   }
 }
@@ -238,12 +209,12 @@ private fun Footer() {
       modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-        "Why an account? It keeps alerts tied to a real owner, so only you can confirm sightings of your pet.",
+        stringResource(R.string.sign_in_why_account),
         Modifier.fillMaxWidth(),
         style = jakarta(12, 16f, 500, SpottedTheme.colors.textLabel, TextAlign.Center),
     )
     Text(
-        "By continuing you accept the terms and the privacy notice",
+        stringResource(R.string.sign_in_terms),
         Modifier.fillMaxWidth(),
         style = jakarta(11, 14f, 500, SpottedTheme.colors.textFaint, TextAlign.Center),
     )

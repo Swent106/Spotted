@@ -8,7 +8,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
-import com.google.firebase.storage.FirebaseStorage
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
@@ -16,7 +15,6 @@ object FirebaseEmulators {
   private const val HOST = "10.0.2.2"
   private const val AUTH_PORT = 9099
   private const val FIRESTORE_PORT = 8080
-  private const val STORAGE_PORT = 9199
   private const val READINESS_TIMEOUT_SECONDS = 30L
 
   private var configured = false
@@ -27,7 +25,6 @@ object FirebaseEmulators {
 
     FirebaseAuth.getInstance().useEmulator(HOST, AUTH_PORT)
     FirebaseFirestore.getInstance().useEmulator(HOST, FIRESTORE_PORT)
-    FirebaseStorage.getInstance().useEmulator(HOST, STORAGE_PORT)
     awaitFirestore()
     configured = true
   }
