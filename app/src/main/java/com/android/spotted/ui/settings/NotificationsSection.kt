@@ -31,9 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.theme.SpottedTheme
@@ -56,23 +58,24 @@ object NotificationsSectionTestTags {
   const val TIME_PICKER_CANCEL = "settings_timePickerCancel"
 }
 
-/** Texts of the Notifications section that tests check. */
+/** String resources of the Notifications section that tests check. */
 object NotificationsSectionTexts {
-  const val TITLE = "NOTIFICATIONS"
-  const val LOST_PET_NEAR_HOME = "Lost pets near me"
-  const val LOST_PET_NEAR_HOME_DETAIL = "Push when an alert is published in your radius"
-  const val NEW_SIGHTING_ON_MY_ALERT = "Sightings of my pets"
-  const val NEW_SIGHTING_ON_MY_ALERT_DETAIL = "Push when someone reports one of your pets"
-  const val THANKS_RECEIVED = "Thanks received"
-  const val THANKS_RECEIVED_DETAIL = "Push when someone thanks you for a sighting"
-  const val QUIET_HOURS = "Quiet hours"
-  const val QUIET_HOURS_DETAIL = "No sound or pop-up during these hours"
-  const val FROM = "FROM"
-  const val TO = "TO"
-  const val START_TITLE = "QUIET HOURS START"
-  const val END_TITLE = "QUIET HOURS END"
-  const val OK = "OK"
-  const val CANCEL = "Cancel"
+  val TITLE = R.string.notifications_section_title
+  val LOST_PET_NEAR_HOME = R.string.notifications_section_lost_pet_near_home
+  val LOST_PET_NEAR_HOME_DETAIL = R.string.notifications_section_lost_pet_near_home_detail
+  val NEW_SIGHTING_ON_MY_ALERT = R.string.notifications_section_new_sighting_on_my_alert
+  val NEW_SIGHTING_ON_MY_ALERT_DETAIL =
+      R.string.notifications_section_new_sighting_on_my_alert_detail
+  val THANKS_RECEIVED = R.string.notifications_section_thanks_received
+  val THANKS_RECEIVED_DETAIL = R.string.notifications_section_thanks_received_detail
+  val QUIET_HOURS = R.string.notifications_section_quiet_hours
+  val QUIET_HOURS_DETAIL = R.string.notifications_section_quiet_hours_detail
+  val FROM = R.string.notifications_section_from
+  val TO = R.string.notifications_section_to
+  val START_TITLE = R.string.notifications_section_start_title
+  val END_TITLE = R.string.notifications_section_end_title
+  val OK = R.string.ok
+  val CANCEL = R.string.cancel
 }
 
 /** What the Notifications section asks for; [SettingsScreen] passes the ViewModel's functions. */
@@ -115,7 +118,7 @@ fun NotificationsSection(
       modifier = Modifier.fillMaxWidth().testTag(NotificationsSectionTestTags.SECTION),
   ) {
     Text(
-        NotificationsSectionTexts.TITLE,
+        stringResource(NotificationsSectionTexts.TITLE),
         style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
     )
     if (state.loadErrorMessage != null) {
@@ -126,8 +129,8 @@ fun NotificationsSection(
     // While loading, the switches show the defaults, disabled
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surface)) {
       SwitchRow(
-          title = NotificationsSectionTexts.LOST_PET_NEAR_HOME,
-          detail = NotificationsSectionTexts.LOST_PET_NEAR_HOME_DETAIL,
+          title = stringResource(NotificationsSectionTexts.LOST_PET_NEAR_HOME),
+          detail = stringResource(NotificationsSectionTexts.LOST_PET_NEAR_HOME_DETAIL),
           checked = preferences.lostPetNearHome,
           enabled = state.canEdit,
           onChange = callbacks.onLostPetNearHomeChanged,
@@ -135,8 +138,8 @@ fun NotificationsSection(
       )
       RowDivider()
       SwitchRow(
-          title = NotificationsSectionTexts.NEW_SIGHTING_ON_MY_ALERT,
-          detail = NotificationsSectionTexts.NEW_SIGHTING_ON_MY_ALERT_DETAIL,
+          title = stringResource(NotificationsSectionTexts.NEW_SIGHTING_ON_MY_ALERT),
+          detail = stringResource(NotificationsSectionTexts.NEW_SIGHTING_ON_MY_ALERT_DETAIL),
           checked = preferences.newSightingOnMyAlert,
           enabled = state.canEdit,
           onChange = callbacks.onNewSightingOnMyAlertChanged,
@@ -144,8 +147,8 @@ fun NotificationsSection(
       )
       RowDivider()
       SwitchRow(
-          title = NotificationsSectionTexts.THANKS_RECEIVED,
-          detail = NotificationsSectionTexts.THANKS_RECEIVED_DETAIL,
+          title = stringResource(NotificationsSectionTexts.THANKS_RECEIVED),
+          detail = stringResource(NotificationsSectionTexts.THANKS_RECEIVED_DETAIL),
           checked = preferences.thanksReceived,
           enabled = state.canEdit,
           onChange = callbacks.onThanksReceivedChanged,
@@ -153,8 +156,8 @@ fun NotificationsSection(
       )
       RowDivider()
       SwitchRow(
-          title = NotificationsSectionTexts.QUIET_HOURS,
-          detail = NotificationsSectionTexts.QUIET_HOURS_DETAIL,
+          title = stringResource(NotificationsSectionTexts.QUIET_HOURS),
+          detail = stringResource(NotificationsSectionTexts.QUIET_HOURS_DETAIL),
           checked = preferences.quietHours != null,
           enabled = state.canEdit,
           onChange = callbacks.onQuietHoursEnabledChanged,
@@ -180,8 +183,9 @@ fun NotificationsSection(
   if (bound != null && quietHours != null) {
     QuietHoursTimePicker(
         title =
-            if (bound == QuietHoursBound.START) NotificationsSectionTexts.START_TITLE
-            else NotificationsSectionTexts.END_TITLE,
+            if (bound == QuietHoursBound.START)
+                stringResource(NotificationsSectionTexts.START_TITLE)
+            else stringResource(NotificationsSectionTexts.END_TITLE),
         initialMinute =
             if (bound == QuietHoursBound.START) quietHours.startMinute else quietHours.endMinute,
         onConfirm = { minute ->
@@ -268,7 +272,7 @@ private fun QuietHoursTimes(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       TimeField(
-          label = NotificationsSectionTexts.FROM,
+          label = stringResource(NotificationsSectionTexts.FROM),
           minute = quietHours.startMinute,
           enabled = enabled,
           onClick = { onPick(QuietHoursBound.START) },
@@ -277,7 +281,7 @@ private fun QuietHoursTimes(
       )
       Text("→", style = jakarta(16, 20f, FontWeight.SemiBold, colors.textSecondary))
       TimeField(
-          label = NotificationsSectionTexts.TO,
+          label = stringResource(NotificationsSectionTexts.TO),
           minute = quietHours.endMinute,
           enabled = enabled,
           onClick = { onPick(QuietHoursBound.END) },
@@ -354,7 +358,7 @@ private fun QuietHoursTimePicker(
             modifier = Modifier.testTag(NotificationsSectionTestTags.TIME_PICKER_CONFIRM),
         ) {
           Text(
-              NotificationsSectionTexts.OK,
+              stringResource(NotificationsSectionTexts.OK),
               style = jakarta(15, 20f, FontWeight.SemiBold, colors.blueText),
           )
         }
@@ -365,7 +369,7 @@ private fun QuietHoursTimePicker(
             modifier = Modifier.testTag(NotificationsSectionTestTags.TIME_PICKER_CANCEL),
         ) {
           Text(
-              NotificationsSectionTexts.CANCEL,
+              stringResource(NotificationsSectionTexts.CANCEL),
               style = jakarta(15, 20f, FontWeight.SemiBold, colors.blueText),
           )
         }

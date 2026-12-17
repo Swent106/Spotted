@@ -153,7 +153,7 @@ fun AlertsMapContent(
       AlertsMap(alerts, onPinClick = { selectedId = it }, Modifier.fillMaxSize())
       if (alerts.isEmpty()) {
         Text(
-            HomeScreenTexts.NO_LOST_PETS,
+            stringResource(HomeScreenTexts.NO_LOST_PETS),
             style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.ink),
             modifier =
                 Modifier.align(Alignment.BottomStart)

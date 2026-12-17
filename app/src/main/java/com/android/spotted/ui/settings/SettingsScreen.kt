@@ -62,16 +62,16 @@ object SettingsScreenTestTags {
   fun themeOption(mode: ThemeMode) = "settings_themeOption_${mode.name.lowercase()}"
 }
 
-/** Texts of the Settings screen that tests check. */
+/** String resources of the Settings screen that tests check. */
 object SettingsScreenTexts {
-  const val TITLE = "Settings"
-  const val APPEARANCE = "APPEARANCE"
-  const val THEME_SYSTEM = "System"
-  const val THEME_LIGHT = "Light"
-  const val THEME_DARK = "Dark"
-  const val ACCOUNT = "ACCOUNT"
-  const val SIGN_OUT = "Sign out"
-  const val DELETE_ACCOUNT = "Delete account"
+  val TITLE = R.string.settings_title
+  val APPEARANCE = R.string.settings_appearance
+  val THEME_SYSTEM = R.string.settings_theme_system
+  val THEME_LIGHT = R.string.settings_theme_light
+  val THEME_DARK = R.string.settings_theme_dark
+  val ACCOUNT = R.string.settings_account
+  val SIGN_OUT = R.string.settings_sign_out
+  val DELETE_ACCOUNT = R.string.settings_delete_account
 }
 
 /**
@@ -154,7 +154,7 @@ fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       SpottedTopBar(
-          title = SettingsScreenTexts.TITLE,
+          title = stringResource(SettingsScreenTexts.TITLE),
           onBack = onBack,
           backTestTag = SettingsScreenTestTags.BACK_BUTTON,
       )
@@ -177,7 +177,7 @@ private fun AppearanceSection(state: SettingsUiState, onThemeSelected: (ThemeMod
       modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTestTags.APPEARANCE_SECTION),
   ) {
     Text(
-        SettingsScreenTexts.APPEARANCE,
+        stringResource(SettingsScreenTexts.APPEARANCE),
         style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
         modifier = Modifier.testTag(SettingsScreenTestTags.APPEARANCE_TITLE),
     )
@@ -238,11 +238,12 @@ private fun ThemeOptionRow(mode: ThemeMode, selected: Boolean, onClick: () -> Un
 }
 
 /** The name of a theme, as shown in the Appearance section. */
+@Composable
 private fun ThemeMode.label(): String =
     when (this) {
-      ThemeMode.SYSTEM -> SettingsScreenTexts.THEME_SYSTEM
-      ThemeMode.LIGHT -> SettingsScreenTexts.THEME_LIGHT
-      ThemeMode.DARK -> SettingsScreenTexts.THEME_DARK
+      ThemeMode.SYSTEM -> stringResource(SettingsScreenTexts.THEME_SYSTEM)
+      ThemeMode.LIGHT -> stringResource(SettingsScreenTexts.THEME_LIGHT)
+      ThemeMode.DARK -> stringResource(SettingsScreenTexts.THEME_DARK)
     }
 
 /**
@@ -261,17 +262,17 @@ private fun AccountSection(
       modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTestTags.ACCOUNT_SECTION),
   ) {
     Text(
-        SettingsScreenTexts.ACCOUNT,
+        stringResource(SettingsScreenTexts.ACCOUNT),
         style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
     )
     AccountButton(
-        text = SettingsScreenTexts.SIGN_OUT,
+        text = stringResource(SettingsScreenTexts.SIGN_OUT),
         enabled = !state.isLeaving,
         onClick = onSignOut,
         testTag = SettingsScreenTestTags.SIGN_OUT,
     )
     AccountButton(
-        text = SettingsScreenTexts.DELETE_ACCOUNT,
+        text = stringResource(SettingsScreenTexts.DELETE_ACCOUNT),
         enabled = !state.isLeaving,
         onClick = onDeleteAccount,
         testTag = SettingsScreenTestTags.DELETE_ACCOUNT,

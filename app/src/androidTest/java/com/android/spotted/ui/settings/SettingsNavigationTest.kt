@@ -10,6 +10,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.HomeNavigation
 import com.android.spotted.Route
 import com.android.spotted.homeDestinations
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsNavigationTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -82,7 +84,9 @@ class SettingsNavigationTest {
 
     assertEquals(Route.SETTINGS, navController.currentDestination?.route)
     node(SettingsScreenTestTags.SCREEN).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.TITLE).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(SettingsScreenTexts.TITLE))
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithText(COMING_SOON, substring = true, ignoreCase = true, useUnmergedTree = true)
         .assertDoesNotExist()

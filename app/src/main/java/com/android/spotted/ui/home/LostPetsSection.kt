@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,7 +117,7 @@ internal fun LazyListScope.lostPetsSection(
     lostPets.isEmpty ->
         item(key = "alertsEmpty") {
           SectionMessage(
-              HomeScreenTexts.NO_LOST_PETS,
+              stringResource(HomeScreenTexts.NO_LOST_PETS),
               SpottedTheme.colors.textSecondary,
               HomeScreenTestTags.ALERTS_EMPTY,
           )
@@ -161,14 +162,14 @@ private fun OfflineBanner(onRetryClick: () -> Unit) {
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
-        HomeScreenTexts.OFFLINE_ALERTS,
+        stringResource(HomeScreenTexts.OFFLINE_ALERTS),
         style = jakarta(12, 16f, FontWeight.Medium, SpottedTheme.colors.ink),
     )
     TextButton(
         onClick = onRetryClick,
         modifier = Modifier.testTag(HomeScreenTestTags.OFFLINE_RETRY),
     ) {
-      Text(HomeScreenTexts.RETRY, color = SpottedTheme.colors.blueText)
+      Text(stringResource(HomeScreenTexts.RETRY), color = SpottedTheme.colors.blueText)
     }
   }
 }

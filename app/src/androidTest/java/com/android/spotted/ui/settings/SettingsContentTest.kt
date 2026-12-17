@@ -75,7 +75,9 @@ class SettingsContentTest {
     setContent()
 
     node(SettingsScreenTestTags.SCREEN).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.TITLE).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(SettingsScreenTexts.TITLE))
+        .assertIsDisplayed()
     node(SettingsScreenTestTags.BACK_BUTTON)
         .assertIsDisplayed()
         .assertIsEnabled()
@@ -138,12 +140,12 @@ class SettingsContentTest {
     node(SettingsScreenTestTags.APPEARANCE_SECTION).assertIsDisplayed()
     node(SettingsScreenTestTags.APPEARANCE_TITLE)
         .assertIsDisplayed()
-        .assertTextEquals(SettingsScreenTexts.APPEARANCE)
+        .assertTextEquals(resources.getString(SettingsScreenTexts.APPEARANCE))
     // Merged tree: each row is one selectable node holding its label
     mapOf(
-            ThemeMode.SYSTEM to SettingsScreenTexts.THEME_SYSTEM,
-            ThemeMode.LIGHT to SettingsScreenTexts.THEME_LIGHT,
-            ThemeMode.DARK to SettingsScreenTexts.THEME_DARK,
+            ThemeMode.SYSTEM to resources.getString(SettingsScreenTexts.THEME_SYSTEM),
+            ThemeMode.LIGHT to resources.getString(SettingsScreenTexts.THEME_LIGHT),
+            ThemeMode.DARK to resources.getString(SettingsScreenTexts.THEME_DARK),
         )
         .forEach { (mode, label) ->
           composeTestRule
@@ -237,12 +239,16 @@ class SettingsContentTest {
     setContent()
 
     scrolledTo(SettingsScreenTestTags.ACCOUNT_SECTION).assertIsDisplayed()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.ACCOUNT).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(SettingsScreenTexts.ACCOUNT))
+        .assertIsDisplayed()
     scrolledTo(SettingsScreenTestTags.SIGN_OUT)
         .assertIsDisplayed()
         .assertIsEnabled()
         .assertHasClickAction()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.SIGN_OUT).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(SettingsScreenTexts.SIGN_OUT))
+        .assertIsDisplayed()
   }
 
   @Test
@@ -295,7 +301,9 @@ class SettingsContentTest {
         .assertIsDisplayed()
         .assertIsEnabled()
         .assertHasClickAction()
-    composeTestRule.onNodeWithText(SettingsScreenTexts.DELETE_ACCOUNT).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(resources.getString(SettingsScreenTexts.DELETE_ACCOUNT))
+        .assertIsDisplayed()
   }
 
   @Test
