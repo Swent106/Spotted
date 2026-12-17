@@ -20,6 +20,12 @@
     <string name="alert_detail_latest_sightings">LATEST SIGHTINGS</string>
     <string name="alert_detail_sighting_new">New</string>
     <string name="alert_detail_sighting_confirmed">Confirmed</string>
+    <string name="alert_detail_if_you_find">IF YOU FIND %1$s</string>
+    <string name="alert_detail_allergic_to">Allergic to</string>
+    <string name="alert_detail_allergy_detail">Please don\'t give this pet food containing %1$s.</string>
+    <string name="alert_detail_no_warnings">No behaviour or allergy to know about</string>
+    <string name="alert_detail_no_behaviors">No behaviours listed</string>
+    <string name="alert_detail_no_allergies">No allergies listed</string>
     <plurals name="alert_detail_likely_area">
         <item quantity="one">Most likely still inside the marked area, based on %d sighting.</item>
         <item quantity="other">Most likely still inside the marked area, based on %d sightings.</item>
@@ -451,8 +457,6 @@
     <string name="alerts_map_title">Lost pets near you</string>
     <string name="direction_point_phone">Point your phone</string>
     <string name="direction_use">Use this direction</string>
-    <string name="direction_title">DIRECTION</string>
-    <string name="direction_dont_know">Don\'t know</string>
     <!-- Shared by the alert screens -->
     <string name="sighting_time_place">%1$s · %2$s</string>
     <string name="sighting_status_dismissed">Dismissed</string>
@@ -465,10 +469,6 @@
     <string name="skip_for_now">Skip for now</string>
     <!-- Alert detail -->
     <string name="alert_detail_lost_at">Lost %1$s · %2$s</string>
-    <string name="alert_detail_if_you_find">IF YOU FIND %1$s</string>
-    <string name="alert_detail_none_listed">None listed</string>
-    <string name="alert_detail_allergic_to">Allergic to</string>
-    <string name="alert_detail_allergy_detail">Please don\'t give this pet food containing %1$s.</string>
     <string name="alert_detail_open_map_description">Open the last seen place in your maps app</string>
     <string name="alert_detail_no_sightings">No sightings yet.</string>
     <string name="alert_detail_flag_false">⚑ This looks false</string>
@@ -761,4 +761,6 @@
     <string name="settings_language_english" translatable="false">English</string>
     <string name="settings_language_french" translatable="false">Français</string>
     <string name="settings_language_save_failed">Couldn\'t change the language. Please try again.</string>
+    <string name="direction_title">DIRECTION</string>
+    <string name="direction_dont_know">Don\'t know</string>
 </resources>

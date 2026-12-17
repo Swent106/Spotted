@@ -97,6 +97,14 @@ class SettingsViewModel(
   }
 
   /**
+   * Reads the language in use again: it can also be changed in Android's app settings, which
+   * recreates the screen but keeps this ViewModel.
+   */
+  fun refreshLanguage() {
+    _uiState.update { it.copy(language = languageRepository.language) }
+  }
+
+  /**
    * Switches the app to [language]; the screens are drawn again in it at once. Picking the language
    * already in use changes nothing but clears the error. If Android refuses it, the previous
    * language stays and [LANGUAGE_SAVE_FAILED] is shown.

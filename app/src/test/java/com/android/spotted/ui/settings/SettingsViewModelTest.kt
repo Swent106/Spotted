@@ -169,6 +169,17 @@ class SettingsViewModelTest {
   }
 
   @Test
+  fun refreshLanguage_showsALanguageChangedOutsideTheApp() {
+    val vm = viewModel()
+    // Changed in Android's app settings, not through this ViewModel
+    languageRepository.setLanguage(AppLanguage.FRENCH)
+
+    vm.refreshLanguage()
+
+    assertEquals(AppLanguage.FRENCH, vm.uiState.value.language)
+  }
+
+  @Test
   fun onLanguageSelected_switchesTheApp_andShowsTheNewLanguage() {
     val vm = viewModel()
 

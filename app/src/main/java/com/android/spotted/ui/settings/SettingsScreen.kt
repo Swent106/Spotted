@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
@@ -101,6 +102,12 @@ fun SettingsScreen(
     onBack: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  // The language may have been changed in Android's app settings while the app was in the
+  // background
+  LifecycleResumeEffect(viewModel) {
+    viewModel.refreshLanguage()
+    onPauseOrDispose {}
+  }
   val notificationsState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
