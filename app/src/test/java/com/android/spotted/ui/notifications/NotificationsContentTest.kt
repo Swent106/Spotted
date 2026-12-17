@@ -79,14 +79,18 @@ class NotificationsContentTest {
     var retried = 0
     composeTestRule.setContent {
       NotificationsContent(
-          state = NotificationsUiState(isLoading = false, errorMessage = "Couldn't load."),
+          state =
+              NotificationsUiState(
+                  isLoading = false,
+                  errorMessage = NotificationsViewModel.LOAD_FAILED,
+              ),
           nowMillis = NOW,
           onRetry = { retried++ },
       )
     }
 
     node(NotificationsScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Couldn't load.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Couldn't load your notifications").assertIsDisplayed()
     node(NotificationsScreenTestTags.EMPTY).assertDoesNotExist()
     node(NotificationsScreenTestTags.LIST).assertDoesNotExist()
 
@@ -100,7 +104,7 @@ class NotificationsContentTest {
         NotificationsUiState(
             isLoading = false,
             items = listOf(MILO),
-            errorMessage = "Couldn't load.",
+            errorMessage = NotificationsViewModel.LOAD_FAILED,
         )
     )
 

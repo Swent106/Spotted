@@ -124,7 +124,12 @@ class LostPetsSectionTest {
 
   @Test
   fun lostPetsErrorAfterARefresh_keepsTheListAndShowsTheErrorBelow() {
-    setContent(HomeUiState(carouselAlerts = HomeSection(listOf(MILO), errorMessage = ALERTS_ERROR)))
+    setContent(
+        HomeUiState(
+            carouselAlerts =
+                HomeSection(listOf(MILO), errorMessage = HomeViewModel.LOST_PETS_LOAD_FAILED)
+        )
+    )
 
     scrollToCard(MILO.id).assertIsDisplayed()
     scrollTo(HomeScreenTestTags.ALERTS_ERROR).assertTextEquals(ALERTS_ERROR)
@@ -156,7 +161,11 @@ class LostPetsSectionTest {
 
   @Test
   fun lostPetsError_showsTheirError_andNoEmptyState() {
-    setContent(HomeUiState(carouselAlerts = HomeSection(errorMessage = ALERTS_ERROR)))
+    setContent(
+        HomeUiState(
+            carouselAlerts = HomeSection(errorMessage = HomeViewModel.LOST_PETS_LOAD_FAILED)
+        )
+    )
 
     scrollTo(HomeScreenTestTags.ALERTS_ERROR).assertTextEquals(ALERTS_ERROR)
     node(HomeScreenTestTags.ALERTS_EMPTY).assertDoesNotExist()
@@ -166,7 +175,9 @@ class LostPetsSectionTest {
   fun lostPetsRetry_callsItsCallback() {
     var retries = 0
     setContent(
-        HomeUiState(carouselAlerts = HomeSection(errorMessage = ALERTS_ERROR)),
+        HomeUiState(
+            carouselAlerts = HomeSection(errorMessage = HomeViewModel.LOST_PETS_LOAD_FAILED)
+        ),
         onRetryClick = { retries++ },
     )
 
@@ -195,7 +206,7 @@ class LostPetsSectionTest {
     setContent(
         HomeUiState(
             pets = HomeSection(listOf(LUNA)),
-            carouselAlerts = HomeSection(errorMessage = ALERTS_ERROR),
+            carouselAlerts = HomeSection(errorMessage = HomeViewModel.LOST_PETS_LOAD_FAILED),
         )
     )
 

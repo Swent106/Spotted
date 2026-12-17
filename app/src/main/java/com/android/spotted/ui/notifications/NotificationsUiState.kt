@@ -2,6 +2,7 @@
 package com.android.spotted.ui.notifications
 
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.ui.components.UiText
 
 /**
  * State of the Notifications screen: the sightings waiting for the owner's review, across all their
@@ -16,7 +17,7 @@ import com.android.spotted.model.notification.SightingNotification
 data class NotificationsUiState(
     val items: List<SightingNotification> = emptyList(),
     val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val destinationAlertId: String? = null,
 ) {
   /** True when the list loaded and nothing is waiting for review. */

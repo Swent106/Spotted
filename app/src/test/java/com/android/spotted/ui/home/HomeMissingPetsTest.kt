@@ -133,7 +133,7 @@ class HomeMissingPetsTest {
   fun petsFailedToLoad_theMissingPetCanStillBeReached() {
     show(
         HomeUiState(
-            pets = HomeSection(errorMessage = "Could not load your pets"),
+            pets = HomeSection(errorMessage = HomeViewModel.PETS_LOAD_FAILED),
             ownLostPets = listOf(MILO_ALERT),
         )
     )

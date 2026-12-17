@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
@@ -19,6 +20,7 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.ui.components.UiText
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,9 +181,8 @@ class MySightingsViewModel(
   private fun Location.coordinates(): String = "%.4f, %.4f".format(Locale.US, latitude, longitude)
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load your sightings"
-    const val ALERT_LOAD_FAILED = "Couldn't check that alert"
-
+    val LOAD_FAILED = UiText(R.string.my_sightings_load_failed)
+    val ALERT_LOAD_FAILED = UiText(R.string.my_sightings_alert_load_failed)
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]

@@ -91,6 +91,7 @@ import com.android.spotted.model.alert.Alert
 import com.android.spotted.ui.components.AvatarKind
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.RequestLocationPermissionOnce
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -317,7 +318,7 @@ fun HomeScreenContent(
   if (state.isWaitingSheetOpen) {
     WaitingSightingsSheet(
         sightings = state.waitingSightings,
-        errorMessage = state.waitingErrorMessage,
+        errorMessage = state.waitingErrorMessage?.asString(),
         onDeleteClick = onWaitingDeleteClick,
         onClose = onWaitingSheetClose,
     )
@@ -418,7 +419,7 @@ private fun HomeHeader(
       state.errorMessage?.let { message ->
         Spacer(Modifier.height(8.dp))
         Text(
-            message,
+            message.asString(),
             style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
             modifier = Modifier.testTag(HomeScreenTestTags.ERROR_MESSAGE),
         )
@@ -713,7 +714,7 @@ private fun PetsSection(
     }
     when {
       pets.isLoading && pets.items.isEmpty() -> SectionLoader(HomeScreenTestTags.PETS_LOADER)
-      error != null && pets.items.isEmpty() -> PetsError(error, onRetryClick)
+      error != null && pets.items.isEmpty() -> PetsError(error.asString(), onRetryClick)
       pets.isEmpty ->
           SectionMessage(
               HomeScreenTexts.NO_PETS,
@@ -755,7 +756,7 @@ private fun PetsSection(
       }
     }
     // A refresh that failed keeps the pets and shows the error under them
-    if (error != null && pets.items.isNotEmpty()) PetsError(error, onRetryClick)
+    if (error != null && pets.items.isNotEmpty()) PetsError(error.asString(), onRetryClick)
   }
 }
 

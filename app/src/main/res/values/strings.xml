@@ -715,4 +715,13 @@
     <string name="notification_preferences_load_failed">Couldn\'t load your notification settings.</string>
     <string name="notification_preferences_save_failed">Couldn\'t save your notification settings. Please try again.</string>
     <string name="notification_preferences_quiet_hours_same_time">Start and end must be different.</string>
+    <!-- Error messages of Home and the other screens -->
+    <string name="home_not_signed_in">You need to be signed in to see your pets.</string>
+    <string name="home_pets_load_failed">Couldn\'t load your pets. Please try again.</string>
+    <string name="home_lost_pets_load_failed">Couldn\'t load the lost pets near you. Please try again.</string>
+    <string name="home_waiting_delete_failed">Couldn\'t delete this sighting. Please try again.</string>
+    <string name="my_sightings_load_failed">Couldn\'t load your sightings</string>
+    <string name="my_sightings_alert_load_failed">Couldn\'t check that alert</string>
+    <string name="notifications_load_failed">Couldn\'t load your notifications</string>
+    <string name="pet_profile_load_failed">Unable to load pet</string>
 </resources>

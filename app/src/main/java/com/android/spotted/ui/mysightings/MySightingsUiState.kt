@@ -3,6 +3,7 @@
 package com.android.spotted.ui.mysightings
 
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.ui.components.UiText
 
 /** A single row in the signed-in user's "My sightings" list. */
 data class MySightingRow(
@@ -64,7 +65,7 @@ enum class SightingOutcome {
 data class MySightingsUiState(
     val sightings: List<MySightingRow> = emptyList(),
     val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val destinationAlertId: String? = null,
 ) {
   val isEmpty: Boolean
