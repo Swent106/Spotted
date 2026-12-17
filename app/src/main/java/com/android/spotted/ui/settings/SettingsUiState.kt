@@ -17,4 +17,9 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Shown in the Appearance section when the picked theme couldn't be saved. */
     val themeErrorMessage: String? = null,
+    /**
+     * How many users the user blocked, live, for the Privacy section; null while loading or if the
+     * list can't be read.
+     */
+    val blockedCount: Int? = null,
 )

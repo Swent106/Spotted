@@ -18,6 +18,7 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.fakes.FakeBlockRepository
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
@@ -716,6 +717,49 @@ class SettingsViewModelTest {
     val settingsRepository = privateField(created, "settingsRepository")
     assertTrue(settingsRepository is SettingsRepositoryDataStore)
     assertSame(application.settingsDataStore, privateField(settingsRepository!!, "dataStore"))
+  }
+
+  // ===================== Blocked users count =====================
+
+  @Test
+  fun blockedCount_followsTheBlockList() = runTest {
+    val blockRepository = FakeBlockRepository()
+    blockRepository.block(user.uid, "marc")
+    val viewModel =
+        SettingsViewModel(
+            authRepository,
+            userRepository,
+            petRepository,
+            alertRepository,
+            settingsRepository,
+            blockRepository,
+        )
+    assertEquals(1, viewModel.uiState.value.blockedCount)
+
+    // Unblocked from the Blocked users list: the row follows
+    blockRepository.block(user.uid, "sofia")
+    blockRepository.unblock(user.uid, "marc")
+    assertEquals(1, viewModel.uiState.value.blockedCount)
+    blockRepository.unblock(user.uid, "sofia")
+    assertEquals(0, viewModel.uiState.value.blockedCount)
+  }
+
+  @Test
+  fun blockedCount_unreadableOrWithoutRepository_isNull() {
+    val failing = FakeBlockRepository().apply { failure = IllegalStateException("offline") }
+    val viewModel =
+        SettingsViewModel(
+            authRepository,
+            userRepository,
+            petRepository,
+            alertRepository,
+            settingsRepository,
+            failing,
+        )
+
+    // No number rather than a wrong "0"
+    assertNull(viewModel.uiState.value.blockedCount)
+    assertNull(viewModel().uiState.value.blockedCount)
   }
 
   private companion object {

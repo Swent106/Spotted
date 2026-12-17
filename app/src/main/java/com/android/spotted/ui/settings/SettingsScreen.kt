@@ -2,6 +2,7 @@
 package com.android.spotted.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +51,9 @@ object SettingsScreenTestTags {
   const val APPEARANCE_SECTION = "settings_appearanceSection"
   const val APPEARANCE_TITLE = "settings_appearanceTitle"
   const val THEME_ERROR = "settings_themeError"
+  const val PRIVACY_SECTION = "settings_privacySection"
+  const val BLOCKED_USERS = "settings_blockedUsers"
+  const val BLOCKED_COUNT = "settings_blockedCount"
   const val ACCOUNT_SECTION = "settings_accountSection"
   const val SIGN_OUT = "settings_signOut"
   const val DELETE_ACCOUNT = "settings_deleteAccount"
@@ -87,6 +92,7 @@ fun SettingsScreen(
     notificationsViewModel: NotificationPreferencesViewModel =
         viewModel(factory = NotificationPreferencesViewModel.Factory),
     onBack: () -> Unit = {},
+    onBlockedUsersClick: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val notificationsState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +111,7 @@ fun SettingsScreen(
       onSignOut = { viewModel.signOut(clearCredentials) },
       onDeleteAccount = viewModel::requestDeleteAccount,
       onThemeSelected = viewModel::onThemeSelected,
+      onBlockedUsersClick = onBlockedUsersClick,
       notificationsState = notificationsState,
       notificationsCallbacks =
           NotificationsCallbacks(
@@ -126,8 +133,8 @@ fun SettingsScreen(
 }
 
 /**
- * Stateless Settings screen: a top bar with a Back button, then the Appearance, Notifications and
- * Account sections, scrolling when they don't fit.
+ * Stateless Settings screen: a top bar with a Back button, then the Appearance, Notifications,
+ * Privacy and Account sections, scrolling when they don't fit.
  */
 @Composable
 fun SettingsContent(
@@ -136,6 +143,7 @@ fun SettingsContent(
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onThemeSelected: (ThemeMode) -> Unit = {},
+    onBlockedUsersClick: () -> Unit = {},
     notificationsState: NotificationPreferencesUiState = NotificationPreferencesUiState(),
     notificationsCallbacks: NotificationsCallbacks = NotificationsCallbacks(),
 ) {
@@ -159,6 +167,7 @@ fun SettingsContent(
       )
       AppearanceSection(state, onThemeSelected)
       NotificationsSection(notificationsState, notificationsCallbacks)
+      PrivacySection(state.blockedCount, onBlockedUsersClick)
       AccountSection(state, onSignOut, onDeleteAccount)
     }
   }
@@ -243,6 +252,53 @@ private fun ThemeMode.label(): String =
       ThemeMode.LIGHT -> SettingsScreenTexts.THEME_LIGHT
       ThemeMode.DARK -> SettingsScreenTexts.THEME_DARK
     }
+
+/**
+ * "Privacy" section (Figma 18): the "Blocked users" row, with how many people are blocked when it
+ * is known, which opens the same list as the profile.
+ */
+@Composable
+private fun PrivacySection(blockedCount: Int?, onBlockedUsersClick: () -> Unit) {
+  val colors = SpottedTheme.colors
+  Column(
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTestTags.PRIVACY_SECTION),
+  ) {
+    Text(
+        stringResource(R.string.settings_privacy),
+        style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surface)
+                .clickable(role = Role.Button, onClick = onBlockedUsersClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag(SettingsScreenTestTags.BLOCKED_USERS),
+    ) {
+      Column(Modifier.weight(1f)) {
+        Text(
+            stringResource(R.string.blocked_users_title),
+            style = jakarta(16, 22f, FontWeight.SemiBold, colors.ink),
+        )
+        Text(
+            stringResource(R.string.settings_blocked_users_detail),
+            style = jakarta(12, 16f, FontWeight.Medium, colors.textSecondary),
+        )
+      }
+      blockedCount?.let {
+        Text(
+            pluralStringResource(R.plurals.settings_blocked_users_count, it, it),
+            style = jakarta(14, 18f, FontWeight.SemiBold, colors.textSecondary),
+            modifier = Modifier.padding(start = 8.dp).testTag(SettingsScreenTestTags.BLOCKED_COUNT),
+        )
+      }
+    }
+  }
+}
 
 /**
  * "Account" section: the Sign out and Delete account buttons, both disabled while leaving, and the

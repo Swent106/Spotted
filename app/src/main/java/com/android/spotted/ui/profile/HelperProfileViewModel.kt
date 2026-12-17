@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * @property userRepository reads the user's profile.
  * @property authRepository gives the signed-in user.
  * @property trustRepository reads the user's trust level; without it, no level is shown.
- * @property blockRepository the user's block list, and unblocking; without it, the list is empty.
+ * @property blockRepository counts the users the user blocked; without it, no count is shown.
  * @property thanksRepository counts the thanks the user received; without it, no count is shown.
  * @property sightingRepository counts the user's sightings; without it, no count is shown.
  */
@@ -96,32 +96,16 @@ class HelperProfileViewModel(
     observeBlocked(user.uid)
   }
 
-  /** Keeps [HelperProfileUiState.blockedUsers] up to date, e.g. after a block elsewhere. */
+  /**
+   * Keeps [HelperProfileUiState.blockedCount] up to date, e.g. after a block elsewhere. Like the
+   * sightings count, a failed read shows no number rather than a wrong "0".
+   */
   private fun observeBlocked(uid: String) {
     val repository = blockRepository ?: return
     blockedJob?.cancel()
     blockedJob = viewModelScope.launch {
-      repository.observeBlockedUsers(uid).collect { result ->
-        result.fold(
-            onSuccess = { blocked ->
-              _uiState.update {
-                it.copy(blockedUsers = blocked.sortedBy { it.uid }, blockedErrorMessage = null)
-              }
-            },
-            onFailure = { _uiState.update { it.copy(blockedErrorMessage = BLOCKED_LOAD_FAILED) } },
-        )
-      }
-    }
-  }
-
-  /** Unblocks [blockedUserId]: their alerts and sightings show again. */
-  fun unblock(blockedUserId: String) {
-    val repository = blockRepository ?: return
-    val uid = authRepository.currentUser.value?.uid ?: return
-    _uiState.update { it.copy(blockedErrorMessage = null) }
-    viewModelScope.launch {
-      repository.unblock(uid, blockedUserId).onFailure {
-        _uiState.update { it.copy(blockedErrorMessage = UNBLOCK_FAILED) }
+      repository.observeBlocked(uid).collect { result ->
+        _uiState.update { it.copy(blockedCount = result.getOrNull()?.size) }
       }
     }
   }
@@ -175,8 +159,6 @@ class HelperProfileViewModel(
 
   companion object {
     const val LOAD_FAILED = "Couldn't load your profile."
-    const val BLOCKED_LOAD_FAILED = "Couldn't load your blocked users."
-    const val UNBLOCK_FAILED = "Couldn't unblock this user. Please try again."
 
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {

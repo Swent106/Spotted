@@ -65,18 +65,23 @@ object HelperProfileTestTags {
   const val THANKS_COUNT = "helperProfile_thanksCount"
   const val EDIT_PROFILE = "helperProfile_editProfile"
   const val MY_SIGHTINGS = "helperProfile_mySightings"
+  const val BLOCKED_USERS = "helperProfile_blockedUsers"
   const val ERROR = "helperProfile_error"
 
   fun badge(name: String) = "helperProfile_badge_$name"
 }
 
-/** Where the Helper profile can send the user: the other tabs, the profile form, My sightings. */
+/**
+ * Where the Helper profile can send the user: the other tabs, the profile form, My sightings and
+ * the blocked users.
+ */
 data class HelperProfileNavigation(
     val onHomeClick: () -> Unit = {},
     val onMapClick: () -> Unit = {},
     val onCameraClick: () -> Unit = {},
     val onEditProfileClick: () -> Unit = {},
     val onMySightingsClick: () -> Unit = {},
+    val onBlockedUsersClick: () -> Unit = {},
 )
 
 /**
@@ -125,7 +130,7 @@ fun HelperProfileContent(
         }
         state.trust?.let { TrustLevelCard(it, state.thanksCount) }
         PetsBroughtHome(state.petsBroughtHome)
-        Shortcuts(state.sightingsCount, navigation)
+        Shortcuts(state, navigation)
         SectionLabel("BADGES")
         Badges(state)
         SectionLabel("HELPERS AROUND YOU THIS YEAR")
@@ -362,16 +367,16 @@ private fun Leaderboard(petsBroughtHome: Int) {
   }
 }
 
-/** "5 · My sightings" and "Edit · Your profile", side by side (Figma 13). */
+/** "5 · My sightings", "Edit · Your profile" and "2 · Blocked users", side by side (Figma 13). */
 @Composable
-private fun Shortcuts(sightingsCount: Int?, navigation: HelperProfileNavigation) {
+private fun Shortcuts(state: HelperProfileUiState, navigation: HelperProfileNavigation) {
   Row(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
   ) {
     Shortcut(
         icon = R.drawable.ic_eye,
-        value = sightingsCount?.toString(),
+        value = state.sightingsCount?.toString(),
         label = stringResource(R.string.my_sightings_title),
         tag = HelperProfileTestTags.MY_SIGHTINGS,
         onClick = navigation.onMySightingsClick,
@@ -382,6 +387,13 @@ private fun Shortcuts(sightingsCount: Int?, navigation: HelperProfileNavigation)
         label = stringResource(R.string.profile_your_profile),
         tag = HelperProfileTestTags.EDIT_PROFILE,
         onClick = navigation.onEditProfileClick,
+    )
+    Shortcut(
+        icon = R.drawable.ic_block,
+        value = state.blockedCount?.toString(),
+        label = stringResource(R.string.blocked_users_title),
+        tag = HelperProfileTestTags.BLOCKED_USERS,
+        onClick = navigation.onBlockedUsersClick,
     )
   }
 }

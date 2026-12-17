@@ -1,11 +1,15 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.settings
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -39,6 +43,7 @@ class SettingsNavigationTest {
   private lateinit var navController: NavHostController
   private lateinit var homeNavigation: HomeNavigation
   private var settingsBack: () -> Unit = {}
+  private var blockedUsersBack: () -> Unit = {}
 
   @Before
   fun setUp() = runTest {
@@ -59,9 +64,17 @@ class SettingsNavigationTest {
                   onSettingsClick = navigation.onSettingsClick,
               )
             },
-            settingsContent = { onBack ->
+            settingsContent = { onBack, onBlockedUsersClick ->
               settingsBack = onBack
-              SettingsScreen(notificationsViewModel = notificationsViewModel, onBack = onBack)
+              SettingsScreen(
+                  notificationsViewModel = notificationsViewModel,
+                  onBack = onBack,
+                  onBlockedUsersClick = onBlockedUsersClick,
+              )
+            },
+            blockedUsersContent = { onBack ->
+              blockedUsersBack = onBack
+              Text("Blocked users", Modifier.testTag(BLOCKED_USERS_SCREEN))
             },
         )
       }
@@ -125,7 +138,23 @@ class SettingsNavigationTest {
     node(HomeScreenTestTags.SCREEN).assertIsDisplayed()
   }
 
+  @Test
+  fun blockedUsersRow_opensTheList_andBackReturnsToSettings() {
+    click(HomeScreenTestTags.SETTINGS_BUTTON)
+
+    node(SettingsScreenTestTags.BLOCKED_USERS).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(Route.BLOCKED_USERS, navController.currentDestination?.route)
+    node(BLOCKED_USERS_SCREEN).assertIsDisplayed()
+
+    composeTestRule.runOnUiThread { blockedUsersBack() }
+    composeTestRule.waitForIdle()
+    assertEquals(Route.SETTINGS, navController.currentDestination?.route)
+  }
+
   private companion object {
     const val COMING_SOON = "coming soon"
+    const val BLOCKED_USERS_SCREEN = "test_blockedUsersScreen"
   }
 }

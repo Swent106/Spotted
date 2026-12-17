@@ -47,6 +47,7 @@ class SettingsContentTest {
   private var backClicks = 0
   private var signOutClicks = 0
   private var deleteAccountClicks = 0
+  private var blockedUsersClicks = 0
   private val selectedThemes = mutableListOf<ThemeMode>()
 
   private fun setContent(state: SettingsUiState = SettingsUiState()) {
@@ -57,8 +58,32 @@ class SettingsContentTest {
           onSignOut = { signOutClicks++ },
           onDeleteAccount = { deleteAccountClicks++ },
           onThemeSelected = { selectedThemes += it },
+          onBlockedUsersClick = { blockedUsersClicks++ },
       )
     }
+  }
+
+  // ===================== Privacy =====================
+
+  @Test
+  fun blockedUsersRow_showsTheCount_andOpensTheList() {
+    setContent(SettingsUiState(blockedCount = 2))
+    val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
+    scrolledTo(SettingsScreenTestTags.BLOCKED_COUNT)
+        .assertTextEquals(resources.getQuantityString(R.plurals.settings_blocked_users_count, 2, 2))
+    scrolledTo(SettingsScreenTestTags.BLOCKED_USERS).performClick()
+
+    assertEquals(1, blockedUsersClicks)
+    assertEquals(0, backClicks)
+  }
+
+  @Test
+  fun blockedUsersRow_withoutACount_showsNoNumber() {
+    setContent(SettingsUiState(blockedCount = null))
+
+    scrolledTo(SettingsScreenTestTags.BLOCKED_USERS).assertIsDisplayed()
+    node(SettingsScreenTestTags.BLOCKED_COUNT).assertDoesNotExist()
   }
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
