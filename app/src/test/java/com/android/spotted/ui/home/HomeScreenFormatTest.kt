@@ -28,39 +28,39 @@ class HomeScreenFormatTest {
 
   @Test
   fun timeAgo_underAnHour_isInMinutes() {
-    assertEquals("0 min ago", timeAgo(now, now))
-    assertEquals("59 min ago", timeAgo(now - 59 * minute, now))
+    assertEquals("0 min ago", timeAgo(now, now, resources))
+    assertEquals("59 min ago", timeAgo(now - 59 * minute, now, resources))
   }
 
   @Test
   fun timeAgo_underADay_isInHours() {
-    assertEquals("1 h ago", timeAgo(now - 60 * minute, now))
-    assertEquals("23 h ago", timeAgo(now - (24 * 60 - 1) * minute, now))
+    assertEquals("1 h ago", timeAgo(now - 60 * minute, now, resources))
+    assertEquals("23 h ago", timeAgo(now - (24 * 60 - 1) * minute, now, resources))
   }
 
   @Test
   fun timeAgo_betweenOneAndTwoDays_isYesterday() {
-    assertEquals("yesterday", timeAgo(now - 24 * 60 * minute, now))
+    assertEquals("yesterday", timeAgo(now - 24 * 60 * minute, now, resources))
   }
 
   @Test
   fun timeAgo_twoDaysOrMore_isInDays() {
-    assertEquals("2 days ago", timeAgo(now - 48 * 60 * minute, now))
+    assertEquals("2 days ago", timeAgo(now - 48 * 60 * minute, now, resources))
   }
 
   @Test
   fun timeAgo_inTheFuture_countsAsNow() {
-    assertEquals("0 min ago", timeAgo(now + 5 * minute, now))
+    assertEquals("0 min ago", timeAgo(now + 5 * minute, now, resources))
   }
 
   @Test
   fun areaLabel_withHomeArea_isUppercaseWithTheRadius() {
-    assertEquals("PLAINPALAIS · 3 KM AROUND YOU", areaLabel(" Plainpalais "))
+    assertEquals("PLAINPALAIS · 3 KM AROUND YOU", areaLabel(" Plainpalais ", resources))
   }
 
   @Test
   fun areaLabel_withoutHomeArea_isOnlyTheRadius() {
-    assertEquals("3 KM AROUND YOU", areaLabel(""))
+    assertEquals("3 KM AROUND YOU", areaLabel("", resources))
   }
 
   @Test

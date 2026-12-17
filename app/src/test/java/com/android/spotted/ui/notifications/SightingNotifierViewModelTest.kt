@@ -283,8 +283,11 @@ class SightingNotifierViewModelTest {
       error("broken")
     }
 
-    override suspend fun savePreferences(uid: String, preferences: NotificationPreferences) =
-        error("broken")
+    override suspend fun savePreferences(
+        uid: String,
+        preferences: NotificationPreferences,
+        before: NotificationPreferences?,
+    ): Result<Unit> = error("broken")
   }
 
   /** [AuthRepository] whose signed-in user is set directly by the test. */

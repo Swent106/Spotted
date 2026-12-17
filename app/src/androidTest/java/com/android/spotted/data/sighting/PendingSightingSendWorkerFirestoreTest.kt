@@ -214,7 +214,9 @@ class PendingSightingSendWorkerFirestoreTest {
       withContext(Dispatchers.IO) {
         val file = File.createTempFile("pending-sighting", ".jpg", context.cacheDir)
         localFiles += file
-        val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
+        // Large enough not to be refused as too small (#687)
+        val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+
         bitmap.eraseColor(Color.RED)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         Uri.fromFile(file).toString()

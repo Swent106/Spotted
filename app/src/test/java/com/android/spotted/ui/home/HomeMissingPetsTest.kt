@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.home
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
@@ -27,6 +29,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class HomeMissingPetsTest {
+  private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -155,8 +158,14 @@ class HomeMissingPetsTest {
 
   @Test
   fun missingDetail_showsTheTimeOnlyWhenItIsKnown() {
-    assertEquals("Missing", missingDetail(lostAtMillis = NOW, nowMillis = 0L))
-    assertEquals("Lost 2 h ago", missingDetail(lostAtMillis = NOW - 2 * HOUR, nowMillis = NOW))
+    assertEquals(
+        "Missing",
+        missingDetail(lostAtMillis = NOW, nowMillis = 0L, resources = resources),
+    )
+    assertEquals(
+        "Lost 2 h ago",
+        missingDetail(lostAtMillis = NOW - 2 * HOUR, nowMillis = NOW, resources = resources),
+    )
   }
 
   private companion object {

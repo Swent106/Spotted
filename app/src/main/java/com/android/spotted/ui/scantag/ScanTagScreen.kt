@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,14 +50,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.android.spotted.model.Pet.Behavior
-import com.android.spotted.model.Pet.Species
+import com.android.spotted.R
 import com.android.spotted.model.tag.NfcAvailability
 import com.android.spotted.model.tag.ScannedTag
+import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.NfcTagScanEffect
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.rememberNfcAvailability
 import com.android.spotted.ui.components.rememberNfcTagReader
 import com.android.spotted.ui.theme.SpottedTheme
@@ -172,11 +174,11 @@ fun ScanTagContent(
         )
         Column(Modifier.padding(start = 12.dp)) {
           Text(
-              "Scan a pet’s tag",
+              stringResource(R.string.scan_tag_title),
               style = jakarta(22, 27f, FontWeight.Bold, SpottedTheme.colors.ink),
           )
           Text(
-              "Hold your phone near the tag on its collar",
+              stringResource(R.string.scan_tag_subtitle),
               style = jakarta(12, 16f, FontWeight.Normal, SpottedTheme.colors.textSecondary),
           )
         }
@@ -197,12 +199,12 @@ fun ScanTagContent(
           UnknownTagContent()
           Spacer(Modifier.weight(1f))
           PrimaryAction(
-              text = "Report a sighting",
+              text = stringResource(R.string.scan_tag_report_sighting),
               tag = ScanTagScreenTestTags.REPORT_SIGHTING,
               onClick = { onReportSighting(null) },
           )
           SecondaryAction(
-              text = "Scan another tag",
+              text = stringResource(R.string.scan_tag_scan_another),
               tag = ScanTagScreenTestTags.RETRY,
               onClick = onRetry,
           )
@@ -211,36 +213,36 @@ fun ScanTagContent(
           ErrorContent()
           Spacer(Modifier.weight(1f))
           PrimaryAction(
-              text = "Try again",
+              text = stringResource(R.string.scan_tag_try_again),
               tag = ScanTagScreenTestTags.RETRY,
               onClick = onRetry,
           )
-          SecondaryAction("Cancel", ScanTagScreenTestTags.CANCEL, onCancel)
+          SecondaryAction(stringResource(R.string.cancel), ScanTagScreenTestTags.CANCEL, onCancel)
         }
         nfcUnavailable && nfcAvailability == NfcAvailability.DISABLED -> {
           NfcOffContent()
           Spacer(Modifier.weight(1f))
           PrimaryAction(
-              text = "Open NFC settings",
+              text = stringResource(R.string.scan_tag_open_nfc_settings),
               tag = ScanTagScreenTestTags.OPEN_NFC_SETTINGS,
               onClick = onOpenNfcSettings,
           )
-          SecondaryAction("Cancel", ScanTagScreenTestTags.CANCEL, onCancel)
+          SecondaryAction(stringResource(R.string.cancel), ScanTagScreenTestTags.CANCEL, onCancel)
         }
         nfcUnavailable && nfcAvailability == NfcAvailability.UNSUPPORTED -> {
           UnsupportedNfcContent()
           Spacer(Modifier.weight(1f))
-          SecondaryAction("Cancel", ScanTagScreenTestTags.CANCEL, onCancel)
+          SecondaryAction(stringResource(R.string.cancel), ScanTagScreenTestTags.CANCEL, onCancel)
         }
         state.step == ScanTagStep.Loading -> {
           LoadingContent()
           Spacer(Modifier.weight(1f))
-          SecondaryAction("Cancel", ScanTagScreenTestTags.CANCEL, onCancel)
+          SecondaryAction(stringResource(R.string.cancel), ScanTagScreenTestTags.CANCEL, onCancel)
         }
         else -> {
           WaitingContent(onReportSighting)
           Spacer(Modifier.weight(1f))
-          SecondaryAction("Cancel", ScanTagScreenTestTags.CANCEL, onCancel)
+          SecondaryAction(stringResource(R.string.cancel), ScanTagScreenTestTags.CANCEL, onCancel)
         }
       }
     }
@@ -252,8 +254,8 @@ private fun WaitingContent(onReportSighting: (String?) -> Unit) {
   Column {
     StatusCard(
         icon = "NFC",
-        title = "Hold your phone near the tag",
-        message = "Usually on the collar. The back of the phone, near the camera, reads best.",
+        title = stringResource(R.string.scan_tag_waiting_title),
+        message = stringResource(R.string.scan_tag_waiting_text),
         tag = ScanTagScreenTestTags.WAITING,
     )
     TextButton(
@@ -266,7 +268,7 @@ private fun WaitingContent(onReportSighting: (String?) -> Unit) {
                 .testTag(ScanTagScreenTestTags.REPORT_SIGHTING),
     ) {
       Text(
-          "Found a pet without a tag? Report a sighting instead.",
+          stringResource(R.string.scan_tag_no_tag),
           textAlign = TextAlign.Center,
           style = jakarta(12, 16f, FontWeight.Medium, SpottedTheme.colors.blueText),
       )
@@ -278,9 +280,8 @@ private fun WaitingContent(onReportSighting: (String?) -> Unit) {
 private fun UnknownTagContent() {
   StatusCard(
       icon = "?",
-      title = "This tag isn’t linked to a pet",
-      message =
-          "It may belong to another app, or its owner unlinked it. You can still help by reporting a sighting.",
+      title = stringResource(R.string.scan_tag_unknown_title),
+      message = stringResource(R.string.scan_tag_unknown_text),
       tag = ScanTagScreenTestTags.UNKNOWN,
       iconColor = SpottedTheme.colors.textMuted,
       iconHalo = SpottedTheme.colors.inputBackground,
@@ -291,8 +292,8 @@ private fun UnknownTagContent() {
 private fun NfcOffContent() {
   StatusCard(
       icon = "NFC",
-      title = "NFC is off",
-      message = "Turn on NFC in your phone’s settings to read pet tags. It uses almost no battery.",
+      title = stringResource(R.string.scan_tag_nfc_off_title),
+      message = stringResource(R.string.scan_tag_nfc_off_text),
       tag = ScanTagScreenTestTags.NFC_OFF,
       iconColor = SpottedTheme.colors.textMuted,
       iconHalo = SpottedTheme.colors.inputBackground,
@@ -303,8 +304,8 @@ private fun NfcOffContent() {
 private fun UnsupportedNfcContent() {
   StatusCard(
       icon = "NFC",
-      title = "NFC isn’t available",
-      message = "This phone can’t read NFC pet tags. You can still help by reporting a sighting.",
+      title = stringResource(R.string.scan_tag_nfc_unsupported_title),
+      message = stringResource(R.string.scan_tag_nfc_unsupported_text),
       tag = ScanTagScreenTestTags.NFC_OFF,
       iconColor = SpottedTheme.colors.textMuted,
       iconHalo = SpottedTheme.colors.inputBackground,
@@ -315,8 +316,8 @@ private fun UnsupportedNfcContent() {
 private fun LoadingContent() {
   StatusCard(
       icon = "",
-      title = "Checking this tag",
-      message = "Please wait while we look up this pet.",
+      title = stringResource(R.string.scan_tag_loading_title),
+      message = stringResource(R.string.scan_tag_loading_text),
       tag = ScanTagScreenTestTags.LOADING,
       iconContent = {
         CircularProgressIndicator(
@@ -332,8 +333,8 @@ private fun LoadingContent() {
 private fun ErrorContent() {
   StatusCard(
       icon = "!",
-      title = "We couldn’t load this tag",
-      message = "Check your connection and try again.",
+      title = stringResource(R.string.scan_tag_error_title),
+      message = stringResource(R.string.scan_tag_error_text),
       tag = ScanTagScreenTestTags.ERROR,
       iconColor = SpottedTheme.colors.textMuted,
       iconHalo = SpottedTheme.colors.inputBackground,
@@ -394,7 +395,7 @@ private fun StatusCard(
       )
       if (tag == ScanTagScreenTestTags.WAITING) {
         Text(
-            "Waiting for a tag…",
+            stringResource(R.string.scan_tag_waiting_chip),
             modifier =
                 Modifier.padding(top = 12.dp)
                     .clip(RoundedCornerShape(20.dp))
@@ -429,7 +430,9 @@ private fun FoundPetContent(
         DefaultAvatar(state.species.avatarKind(), Modifier.matchParentSize(), 0.55f)
         AsyncImage(
             model = state.photoUrl,
-            contentDescription = state.petName?.let { "$it’s photo" } ?: "Pet photo",
+            contentDescription =
+                state.petName?.let { stringResource(R.string.scan_tag_pet_photo, it) }
+                    ?: stringResource(R.string.scan_tag_pet_photo_unnamed),
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
@@ -439,7 +442,7 @@ private fun FoundPetContent(
       DefaultAvatar(
           kind = state.species.avatarKind(),
           illustrationFraction = 0.55f,
-          contentDescription = PHOTO_UNAVAILABLE,
+          contentDescription = stringResource(R.string.scan_tag_photo_unavailable),
           modifier =
               Modifier.fillMaxWidth()
                   .height(150.dp)
@@ -448,27 +451,27 @@ private fun FoundPetContent(
       )
     }
     Text(
-        state.petName ?: "Pet found",
+        state.petName ?: stringResource(R.string.scan_tag_pet_found),
         style = jakarta(24, 30f, FontWeight.Bold, SpottedTheme.colors.ink),
         modifier = Modifier.testTag(ScanTagScreenTestTags.PET_NAME),
     )
     state.species?.let {
       Text(
-          it.label(),
+          stringResource(it.labelRes()),
           style = jakarta(14, 18f, FontWeight.Normal, SpottedTheme.colors.textSecondary),
       )
     }
     if (state.allergies.isNotEmpty()) {
       DetailHighlight(
-          title = "Allergies",
+          title = stringResource(R.string.scan_tag_allergies),
           items = state.allergies,
           tag = ScanTagScreenTestTags.ALLERGIES,
       )
     }
     if (state.behaviors.isNotEmpty()) {
       DetailHighlight(
-          title = "Behaviours",
-          items = state.behaviors.map(Behavior::label),
+          title = stringResource(R.string.scan_tag_behaviours),
+          items = state.behaviors.map { stringResource(it.labelRes()) },
           tag = ScanTagScreenTestTags.BEHAVIORS,
       )
     }
@@ -483,7 +486,7 @@ private fun FoundPetContent(
               onClick = { onCall(phone) },
               modifier = Modifier.weight(1f).testTag(ScanTagScreenTestTags.PHONE),
           ) {
-            Text("Call")
+            Text(stringResource(R.string.scan_tag_call))
           }
         }
         state.visibleEmail?.let { email ->
@@ -491,13 +494,13 @@ private fun FoundPetContent(
               onClick = { onEmail(email) },
               modifier = Modifier.weight(1f).testTag(ScanTagScreenTestTags.EMAIL),
           ) {
-            Text("Email")
+            Text(stringResource(R.string.scan_tag_email))
           }
         }
       }
     } else {
       Text(
-          "No contact details are available for this pet.",
+          stringResource(R.string.scan_tag_no_contact),
           style = jakarta(13, 18f, FontWeight.Normal, SpottedTheme.colors.textSecondary),
       )
     }
@@ -510,14 +513,14 @@ private fun FoundPetContent(
       ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-              "This pet has been reported lost.",
+              stringResource(R.string.scan_tag_reported_lost),
               style = jakarta(14, 18f, FontWeight.Medium, SpottedTheme.colors.blueText),
           )
           Button(
               onClick = { onReportSighting(state.openAlertId) },
               modifier = Modifier.fillMaxWidth().testTag(ScanTagScreenTestTags.REPORT_SIGHTING),
           ) {
-            Text("Report a sighting")
+            Text(stringResource(R.string.scan_tag_report_sighting))
           }
         }
       }
@@ -566,21 +569,6 @@ private fun SecondaryAction(text: String, tag: String, onClick: () -> Unit) {
     Text(text, style = jakarta(14, 18f, FontWeight.SemiBold, SpottedTheme.colors.ink))
   }
 }
-
-private fun Species.label(): String =
-    when (this) {
-      Species.DOG -> "Dog"
-      Species.CAT -> "Cat"
-      Species.OTHER -> "Other"
-    }
-
-private fun Behavior.label(): String =
-    when (this) {
-      Behavior.STRESSED_IN_CROWDS -> "Stressed in crowds"
-      Behavior.DOESNT_LIKE_BEING_TOUCHED -> "Doesn’t like being touched"
-      Behavior.REACTIVE_TO_OTHER_ANIMALS -> "Reactive to other animals"
-      Behavior.FEARFUL_OF_STRANGERS -> "Fearful of strangers"
-    }
 
 @Preview(name = "16c · Waiting · light", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
@@ -644,6 +632,3 @@ private fun ScanTagPreview(
     ScanTagContent(state = state, nfcAvailability = nfcAvailability)
   }
 }
-
-/** Read by TalkBack for the illustration shown when the pet has no photo. */
-internal const val PHOTO_UNAVAILABLE = "Photo unavailable"

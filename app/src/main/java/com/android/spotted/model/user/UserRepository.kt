@@ -20,8 +20,12 @@ interface UserRepository {
    */
   suspend fun getShortName(uid: String): Result<String?> = Result.success(null)
 
-  /** Saves [user], and the short name others see with it (see [getShortName]). */
-  suspend fun saveUser(user: UserProfile): Result<Unit>
+  /**
+   * Saves [user], and the short name others see with it (see [getShortName]). Pass [loaded], the
+   * profile as it was loaded before the edit, to send only the fields that differ from it: an edit
+   * made meanwhile on another phone to other fields is kept.
+   */
+  suspend fun saveUser(user: UserProfile, loaded: UserProfile? = null): Result<Unit>
 
   /**
    * Deletes the profile of user [uid] and their short name. Deleting a profile that doesn't exist

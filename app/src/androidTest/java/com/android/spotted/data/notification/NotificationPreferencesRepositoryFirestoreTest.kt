@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -92,6 +93,22 @@ class NotificationPreferencesRepositoryFirestoreTest {
     rejections.assertReported(emptyList(), firestore)
 
     assertEquals(noQuietHours, repository.getPreferences(me).getOrThrow())
+  }
+
+  @Test
+  fun savingOnlyTheChanges_turnsQuietHoursOnThenOff_bothTimesTogether() = runTest {
+    val start = NotificationPreferences()
+    val on = start.copy(quietHours = QuietHours(startMinute = 22 * 60, endMinute = 7 * 60))
+
+    repository.savePreferences(me, on, before = start).getOrThrow()
+    repository.savePreferences(me, start, before = on).getOrThrow()
+    // The rules refuse a start without an end: a time left behind would show up here
+    rejections.assertReported(emptyList(), firestore)
+
+    val stored = onServer(firestore.collection("users").document(me))
+    assertFalse(stored.contains("notificationPrefs.quietHoursStartMinute"))
+    assertFalse(stored.contains("notificationPrefs.quietHoursEndMinute"))
+    assertEquals(start, repository.getPreferences(me).getOrThrow())
   }
 
   @Test

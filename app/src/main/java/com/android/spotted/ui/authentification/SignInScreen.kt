@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +83,6 @@ fun SignInContent(state: SignInUiState, onSignInClick: () -> Unit) {
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
         ) {
           Hero()
-          CommunityCount()
         }
         // Same fallback as portrait: centred when it fits, scrolls on a short screen or with a
         // large font, so the button and the error stay reachable
@@ -123,11 +123,7 @@ fun SignInContent(state: SignInUiState, onSignInClick: () -> Unit) {
           Spacer(Modifier.height(22.dp))
           Hero(Modifier.align(Alignment.CenterHorizontally))
         }
-        Column {
-          CommunityCount()
-          Spacer(Modifier.height(24.dp))
-          SignInAction(state, onSignInClick)
-        }
+        SignInAction(state, onSignInClick)
         Footer()
       }
     }
@@ -143,11 +139,14 @@ private fun Brand() {
   ) {
     Image(
         painterResource(R.drawable.spotted_logo),
-        contentDescription = "Logo Spotted",
+        contentDescription = stringResource(R.string.sign_in_logo_description),
         contentScale = ContentScale.FillBounds,
         modifier = Modifier.width(53.dp),
     )
-    Text("Spotted", style = jakarta(27, 35.59f, 800, SpottedTheme.colors.ink))
+    Text(
+        stringResource(R.string.app_name),
+        style = jakarta(27, 35.59f, 800, SpottedTheme.colors.ink),
+    )
   }
 }
 
@@ -158,38 +157,14 @@ private fun Heading() {
       modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-        "Nobody finds a lost pet alone",
+        stringResource(R.string.sign_in_title),
         Modifier.fillMaxWidth(),
         style = jakarta(30, 37f, 800, SpottedTheme.colors.ink),
     )
     Text(
-        "Sign in to post an alert for your own pet, and to be told when one goes missing close to you.",
+        stringResource(R.string.sign_in_subtitle),
         Modifier.fillMaxWidth(),
         style = jakarta(15, 20f, 500, SpottedTheme.colors.textSecondary),
-    )
-  }
-}
-
-@Composable
-private fun CommunityCount() {
-  Row(
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      modifier =
-          Modifier.fillMaxWidth()
-              .height(59.dp)
-              .background(SpottedTheme.colors.inputBackground, RoundedCornerShape(100.dp))
-              .padding(start = 14.dp, end = 16.dp),
-  ) {
-    Image(
-        painterResource(R.drawable.ic_watching),
-        contentDescription = null,
-        modifier = Modifier.padding(1.dp).size(18.dp),
-        contentScale = ContentScale.None,
-    )
-    Text(
-        "1 240 people already watching out in Geneva",
-        style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
     )
   }
 }
@@ -202,11 +177,12 @@ private fun SignInAction(state: SignInUiState, onSignInClick: () -> Unit) {
       modifier = Modifier.fillMaxWidth(),
   ) {
     if (state.isLoading) {
+      val loadingDescription = stringResource(R.string.sign_in_loading)
       Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             modifier =
                 Modifier.size(40.dp).testTag(SignInScreenTestTags.LOADER).semantics {
-                  contentDescription = "Signing in"
+                  contentDescription = loadingDescription
                 },
             color = SpottedTheme.colors.ink,
         )
@@ -233,12 +209,12 @@ private fun Footer() {
       modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-        "Why an account? It keeps alerts tied to a real owner, so only you can confirm sightings of your pet.",
+        stringResource(R.string.sign_in_why_account),
         Modifier.fillMaxWidth(),
         style = jakarta(12, 16f, 500, SpottedTheme.colors.textLabel, TextAlign.Center),
     )
     Text(
-        "By continuing you accept the terms and the privacy notice",
+        stringResource(R.string.sign_in_terms),
         Modifier.fillMaxWidth(),
         style = jakarta(11, 14f, 500, SpottedTheme.colors.textFaint, TextAlign.Center),
     )
@@ -384,13 +360,13 @@ private fun GoogleSignInButton(onSignInClick: () -> Unit) {
       // Load the Google logo from resources
       Image(
           painter = painterResource(id = R.drawable.google_logo),
-          contentDescription = "Google Logo",
+          contentDescription = stringResource(R.string.sign_in_google_logo_description),
           modifier = Modifier.size(30.dp).padding(end = 8.dp),
       )
 
       // Text for the button
       Text(
-          text = "Sign in with Google",
+          text = stringResource(R.string.sign_in_with_google),
           color = SpottedTheme.colors.ink,
           fontSize = 16.sp,
           fontWeight = FontWeight.Medium,

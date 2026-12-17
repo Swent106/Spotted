@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.model.Location
+import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.alert.FoundCondition
@@ -45,13 +46,18 @@ class FoundFormViewModel(
                       _uiState.update { it.copy(isLoading = false, errorMessage = ALERT_NOT_FOUND) }
                   ownerId != alert.ownerId ->
                       _uiState.update { it.copy(isLoading = false, errorMessage = NOT_OWNER) }
-                  alert.status == AlertStatus.CLOSED ->
+                  // The form comes after "Yes, Milo is home" closed the alert (#666)
+                  alert.status != AlertStatus.CLOSED ->
+                      _uiState.update {
+                        it.copy(isLoading = false, isLocked = true, errorMessage = STILL_OPEN)
+                      }
+                  alert.found != FoundDetails() ->
                       _uiState.update {
                         it.copy(
                             alert = alert,
                             isLoading = false,
-                            isClosed = true,
-                            errorMessage = null,
+                            isLocked = true,
+                            errorMessage = ALREADY_SAVED,
                         )
                       }
                   else -> {
@@ -61,7 +67,7 @@ class FoundFormViewModel(
                           alert = alert,
                           foundLocation = foundLocation,
                           distanceKm = foundDistanceKm(alert.lostLocation, foundLocation),
-                          durationMillis = lostDurationMillis(alert.lostAtMillis, now()),
+                          durationMillis = durationUntilClosed(alert),
                           isLoading = false,
                       )
                     }
@@ -98,50 +104,33 @@ class FoundFormViewModel(
     _uiState.update { it.copy(condition = condition) }
   }
 
+  /**
+   * Saves the details on the closed alert. Skip needs no ViewModel call: it saves nothing, the
+   * screen just goes back to "Milo is home!".
+   */
   fun submit() {
     val state = _uiState.value
     if (!state.canSubmit) return
     val alert = state.alert ?: return
-    val currentTime = now()
     val found =
         FoundDetails(
             location = state.foundLocation,
             how = state.how,
             condition = state.condition,
             distanceKm = foundDistanceKm(alert.lostLocation, state.foundLocation),
-            durationMillis = lostDurationMillis(alert.lostAtMillis, currentTime),
+            durationMillis = durationUntilClosed(alert),
         )
-    close(found)
-  }
-
-  fun skip() {
-    if (_uiState.value.canSkip) close(FoundDetails())
-  }
-
-  private fun close(found: FoundDetails) {
-    val state = _uiState.value
-    val alert = state.alert ?: return
-    if (!state.canSubmit) return
     _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
     viewModelScope.launch {
       alertRepository
-          .closeAlert(alert.id, found)
+          .addFoundDetails(alert.id, found)
           .fold(
-              onSuccess = {
-                _uiState.update {
-                  it.copy(
-                      isSubmitting = false,
-                      isClosed = true,
-                      sent = true,
-                      durationMillis = found.durationMillis,
-                  )
-                }
-              },
+              onSuccess = { _uiState.update { it.copy(isSubmitting = false, sent = true) } },
               onFailure = { failure ->
                 _uiState.update {
                   it.copy(
                       isSubmitting = false,
-                      errorMessage = failure.localizedMessage ?: CLOSE_FAILED,
+                      errorMessage = failure.localizedMessage ?: SAVE_FAILED,
                   )
                 }
               },
@@ -149,11 +138,20 @@ class FoundFormViewModel(
     }
   }
 
+  /**
+   * How long the pet was lost: until the alert closed, not until the form is sent. [now] only
+   * stands in for an alert with no closing time.
+   */
+  private fun durationUntilClosed(alert: Alert): Long? =
+      lostDurationMillis(alert.lostAtMillis, alert.closedAtMillis ?: now())
+
   companion object {
     const val NOT_OWNER = "You can only close your own alerts."
     const val ALERT_NOT_FOUND = "Alert not found."
     const val LOAD_FAILED = "Couldn't load the alert. Please try again."
-    const val CLOSE_FAILED = "Couldn't mark the alert as found. Please try again."
+    const val SAVE_FAILED = "Couldn't save how your pet was found. Please try again."
+    const val STILL_OPEN = "This alert is still open: confirm first that your pet is home."
+    const val ALREADY_SAVED = "You already told us how your pet was found."
 
     val Factory: (String) -> ViewModelProvider.Factory = { alertId ->
       viewModelFactory {

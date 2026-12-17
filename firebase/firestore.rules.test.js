@@ -1587,6 +1587,76 @@ describe("Firestore alert access rules", () => {
     await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
   });
 
+  // #666: "Milo is home" closes the alert without `found`; the found form adds it afterwards, once
+  it("found later: closing without found is accepted, so the form can add it after", async () => {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), closing));
+  });
+
+  it("found later: the owner can add found once to a closed alert that has none", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
+  it("found later: a second found is denied, the first one is kept", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+    await assertSucceeds(updateDoc(alert, { found: found({ how: "TAG_SCAN" }) }));
+
+    await assertFails(updateDoc(alert, { found: found({ how: "OTHER" }) }));
+    assert.equal((await getDoc(alert)).data().found.how, "TAG_SCAN");
+  });
+
+  it("found later: denied when the alert was closed with found", async () => {
+    await seedAlert({ ...closing, found: found() });
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found({ how: "OTHER" }) }));
+  });
+
+  it("found later: another user or an anonymous one is denied", async () => {
+    await seedAlert(closing);
+
+    for (const user of ["owner-2", null]) {
+      const db = firestoreForUser(user);
+      await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+    }
+  });
+
+  it("found later: denied with any other field, even a valid one", async () => {
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    for (const other of [
+      { closedAtMillis: 2000001 },
+      { lastKnownLocation: { latitude: 46.6, longitude: 6.7 } },
+      { lastSeenAtMillis: 1900000 },
+      { petPhotoUrls: [] },
+      { status: "OPEN", closedAtMillis: null },
+      { petName: "Milo" },
+    ]) {
+      // A fresh alert each time, so each case is refused for its own field
+      await seedAlert(closing);
+      await assertFails(updateDoc(alert, { found: found(), ...other }));
+      assert.equal((await getDoc(alert)).data().found, undefined);
+    }
+  });
+
+  it("found later: an invalid or a null found is denied", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { found: found({ how: "TELEPORTED" }) }));
+    await assertFails(updateDoc(alert, { found: found({ distanceKm: -1 }) }));
+    await assertFails(updateDoc(alert, { found: null }));
+  });
+
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
   it("lock: the pet's owner can read a missing lock and create one", async () => {
     await seedPet("pet-1", "owner-1");
@@ -2660,6 +2730,90 @@ describe("Firestore photo access rules", () => {
     await assertFails(
       setDoc(doc(firestoreForUser("user-2"), "photos", "pet-1"), photo("user-2")),
     );
+  });
+
+  // The largest photo the app sends: base64 of 500,000 bytes is 666,668 characters
+  const LARGEST_APP_PHOTO = "A".repeat(666664) + "AAA=";
+  const LIMIT = 700000;
+
+  async function seedOwner(collectionName, id, data) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), collectionName, id), data);
+    });
+  }
+
+  function writePhoto(userId, photoId, data = photo(userId)) {
+    return setDoc(doc(firestoreForUser(userId), "photos", photoId), data);
+  }
+
+  it("photo size: the largest app photo and the limit are allowed, one more character is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "pet-1_a", photo("user-1", { data: LARGEST_APP_PHOTO })));
+    await assertSucceeds(writePhoto("user-1", "pet-1_b", photo("user-1", { data: "A".repeat(LIMIT) })));
+    await assertFails(writePhoto("user-1", "pet-1_c", photo("user-1", { data: "A".repeat(LIMIT + 1) })));
+  });
+
+  for (const data of ["not base64!", "aGVsbG8===", "aGVs\nbG8=", "<svg/>"]) {
+    it(`photo data: ${JSON.stringify(data)} is denied, it is not base64`, async () => {
+      await assertFails(writePhoto("user-1", "pet-1_a", photo("user-1", { data })));
+    });
+  }
+
+  it("photo of a pet: its owner is allowed, another user is denied", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_uuid"));
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // Without a uuid, the id is the pet's too
+    await assertFails(writePhoto("user-2", "pet-1"));
+  });
+
+  it("photo of a sighting: its reporter is allowed, another user is denied", async () => {
+    await seedOwner("sightings", "sighting-1", { reporterId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "sighting-1_uuid"));
+    await assertFails(writePhoto("user-2", "sighting-1_uuid"));
+    // A new id, so only the sighting's reporter can refuse it, not the photo's owner
+    await assertFails(writePhoto("user-2", "sighting-1_other"));
+  });
+
+  it("photo of a pet or sighting not saved yet: is allowed, the app uploads it first", async () => {
+    await assertSucceeds(writePhoto("user-1", "new-pet_uuid"));
+    await assertSucceeds(writePhoto("user-2", "new-sighting_uuid"));
+  });
+
+  it("profile photo: the user's own is allowed, another user's is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "profile_user-1"));
+    await assertFails(writePhoto("user-2", "profile_user-1"));
+    // A profile photo nobody saved yet: only the profile's uid can refuse it
+    await assertFails(writePhoto("user-2", "profile_user-3"));
+    await assertFails(writePhoto("user-1", "profile_user-1_extra"));
+    // Without a uid, it is nobody's profile
+    await assertFails(writePhoto("user-1", "profile_"));
+  });
+
+  it("photo update: its owner is denied once the pet belongs to another user", async () => {
+    // user-2 saved the photo, then the pet went to user-1
+    await seedPhoto("pet-1_uuid", "user-2");
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // The pet's owner can't take over a photo saved by someone else either
+    await assertFails(writePhoto("user-1", "pet-1_uuid"));
+  });
+
+  it("photo of a new pet: is allowed until another user saves the pet", async () => {
+    await assertSucceeds(writePhoto("user-2", "pet-9_first"));
+
+    await seedOwner("pets", "pet-9", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-9_second"));
+  });
+
+  it("photo id: only the part before the first underscore says what it belongs to", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_a_b"));
+    await assertFails(writePhoto("user-2", "pet-1_a_b"));
   });
 
   it("photo delete: the owner is allowed, other users are denied", async () => {

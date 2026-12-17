@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
@@ -17,6 +18,9 @@ import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.photo.AnimalDetection
 import com.android.spotted.model.photo.AnimalDetector
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.NotAnImageException
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -77,12 +81,11 @@ class ReportSightingViewModelTest {
 
   @Test
   fun nearbyAlertOption_propertiesAndEquals() {
-    val option1 = NearbyAlertOption("1", "Milo", "Orange cat", "http://photo.jpg", Species.CAT)
-    val option2 = NearbyAlertOption("1", "Milo", "Orange cat", "http://photo.jpg", Species.CAT)
+    val option1 = NearbyAlertOption("1", "Milo", Species.CAT, "http://photo.jpg")
+    val option2 = NearbyAlertOption("1", "Milo", Species.CAT, "http://photo.jpg")
 
     assertEquals("1", option1.alertId)
     assertEquals("Milo", option1.petName)
-    assertEquals("Orange cat", option1.description)
     assertEquals("http://photo.jpg", option1.photoUrl)
     assertEquals(Species.CAT, option1.species)
     assertEquals(option1, option2)
@@ -143,7 +146,7 @@ class ReportSightingViewModelTest {
 
     vm.loadCurrentLocation()
 
-    assertEquals("GPS disabled", vm.uiState.value.errorMessage)
+    assertEquals(ReportSightingMessage.Text("GPS disabled"), vm.uiState.value.errorMessage)
   }
 
   @Test
@@ -162,7 +165,7 @@ class ReportSightingViewModelTest {
     vm.loadCurrentLocation()
 
     assertEquals(
-        "Location unavailable. Tap to set location on map.",
+        ReportSightingMessage.Text("Location unavailable. Tap to set location on map."),
         vm.uiState.value.errorMessage,
     )
   }
@@ -196,7 +199,10 @@ class ReportSightingViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.submitted)
-    assertEquals("You must be signed in to submit a sighting", state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text("You must be signed in to submit a sighting"),
+        state.errorMessage,
+    )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
 
@@ -338,7 +344,10 @@ class ReportSightingViewModelTest {
     val state = viewModel.uiState.value
     assertFalse(state.submitted)
     assertFalse(state.isSubmitting)
-    assertEquals(ReportSightingViewModel.PHOTO_UPLOAD_FAILED, state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.PHOTO_UPLOAD_FAILED),
+        state.errorMessage,
+    )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
 
@@ -367,6 +376,58 @@ class ReportSightingViewModelTest {
     assertNull(sightingRepository.reportedSightings.single().photoUrl)
   }
 
+  // #687: a refused photo is never sent, and the user is told why
+
+  @Test
+  fun submitSighting_withARefusedPhotoAndAnAlert_isNotSent_andSaysWhy() = runTest {
+    val alertRepository = FakeAlertRepository().apply { publishAlert(alertOwnedBy("someone-else")) }
+    val vm =
+        ReportSightingViewModel(
+                sightingRepository = sightingRepository,
+                photoRepository = photoRepository,
+                authRepository = authRepository,
+                now = { 1L },
+                alertRepository = alertRepository,
+            )
+            .apply {
+              setSpecies(Species.DOG)
+              setLocation(ALERT_PLACE)
+              selectAlert(ALERT_ID)
+              setPhotoUri(PHOTO)
+            }
+    photoRepository.failure = PhotoTooSmallException(PHOTO, 40, 40)
+
+    vm.submitSighting()
+
+    val state = vm.uiState.value
+    assertFalse(state.submitted)
+    assertFalse(state.isSubmitting)
+    assertEquals(ReportSightingMessage.Resource(R.string.photo_too_small), state.errorMessage)
+    assertTrue(sightingRepository.reportedSightings.isEmpty())
+  }
+
+  @Test
+  fun submitSighting_withARefusedPhotoAndNoAlert_showsTheReasonOfEachRefusal() = runTest {
+    viewModel.setSpecies(Species.CAT)
+    viewModel.setLocation(Location(46.5, 6.6))
+    viewModel.setPhotoUri(PHOTO)
+    viewModel.selectNoMatchingAlert()
+    val refusals =
+        mapOf(
+            PhotoTooSmallException(PHOTO, 40, 40) to R.string.photo_too_small,
+            PhotoTooNarrowException(PHOTO, 4000, 200) to R.string.photo_too_narrow,
+            NotAnImageException(PHOTO) to R.string.photo_not_an_image,
+        )
+
+    refusals.forEach { (refusal, message) ->
+      photoRepository.failure = refusal
+      viewModel.submitSighting()
+
+      assertEquals(ReportSightingMessage.Resource(message), viewModel.uiState.value.errorMessage)
+    }
+    assertTrue(sightingRepository.reportedSightings.isEmpty())
+  }
+
   @Test
   fun submitSighting_sightingReportFailure_setsErrorMessageAndPreservesForm() = runTest {
     viewModel.setSpecies(Species.DOG)
@@ -381,7 +442,7 @@ class ReportSightingViewModelTest {
     val state = viewModel.uiState.value
     assertFalse("submitted should be false", state.submitted)
     assertFalse("isSubmitting should be false", state.isSubmitting)
-    assertEquals("Database write error", state.errorMessage)
+    assertEquals(ReportSightingMessage.Text("Database write error"), state.errorMessage)
 
     assertEquals(Species.DOG, state.selectedSpecies)
   }
@@ -409,7 +470,7 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertFalse(state.isSubmitting)
-    assertEquals("Unexpected crash", state.errorMessage)
+    assertEquals(ReportSightingMessage.Text("Unexpected crash"), state.errorMessage)
   }
 
   @Test
@@ -1035,7 +1096,10 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     val state = vm.uiState.value
-    assertEquals(ReportSightingViewModel.OWN_ALERT_MESSAGE, state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        state.errorMessage,
+    )
     assertFalse(state.submitted)
     assertFalse(state.isSubmitting)
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -1053,12 +1117,14 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        listOf(
-                ReportSightingViewModel.SEEN_BEFORE_LOST_MESSAGE,
-                ReportSightingViewModel.TOO_FAR_MESSAGE,
-                ReportSightingViewModel.OWN_ALERT_MESSAGE,
-            )
-            .joinToString("\n"),
+        ReportSightingMessage.Text(
+            listOf(
+                    ReportSightingViewModel.SEEN_BEFORE_LOST_MESSAGE,
+                    ReportSightingViewModel.TOO_FAR_MESSAGE,
+                    ReportSightingViewModel.OWN_ALERT_MESSAGE,
+                )
+                .joinToString("\n")
+        ),
         vm.uiState.value.errorMessage,
     )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -1071,7 +1137,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals(ReportSightingViewModel.ALERT_NOT_LOADED, vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        vm.uiState.value.errorMessage,
+    )
     assertFalse(vm.uiState.value.isSubmitting)
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
@@ -1082,7 +1151,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals(ReportSightingViewModel.ALERT_NOT_LOADED, vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        vm.uiState.value.errorMessage,
+    )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
 
@@ -1094,7 +1166,10 @@ class ReportSightingViewModelTest {
 
     viewModel.submitSighting()
 
-    assertEquals(ReportSightingViewModel.ALERT_NOT_LOADED, viewModel.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        viewModel.uiState.value.errorMessage,
+    )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
 
@@ -1161,7 +1236,10 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     val state = vm.uiState.value
-    assertEquals(ReportSightingViewModel.OWN_ALERT_MESSAGE, state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        state.errorMessage,
+    )
     assertEquals(setOf(AnimalActivity.RUNNING), state.activities)
     assertEquals(CollarStatus.WORE_COLLAR, state.collar)
   }
@@ -1338,6 +1416,85 @@ class ReportSightingViewModelTest {
   }
 
   @Test
+  fun submitSighting_offlineOnAnAlertWithARefusedPhoto_showsTheReasonAndQueuesNothing() = runTest {
+    // Queued, it would be dropped once sent (see isSightingRefusal): the user is told now instead
+    val alerts = FakeAlertRepository().apply { publishAlert(alertOwnedBy("someone-else")) }
+    val vm = offlineViewModel(alerts).onAlert()
+    vm.setPhotoUri(PHOTO)
+    val refusals =
+        mapOf(
+            PhotoTooSmallException(PHOTO, 150, 150) to R.string.photo_too_small,
+            PhotoTooNarrowException(PHOTO, 4000, 200) to R.string.photo_too_narrow,
+            NotAnImageException(PHOTO) to R.string.photo_not_an_image,
+        )
+
+    refusals.forEach { (refusal, message) ->
+      photoRepository.checkFailure = refusal
+      vm.submitSighting()
+
+      val state = vm.uiState.value
+      assertEquals(ReportSightingMessage.Resource(message), state.errorMessage)
+      assertFalse(state.isSubmitting)
+      assertFalse(state.savedOffline)
+    }
+    assertTrue(pendingSightings.pending.isEmpty())
+    assertTrue(photoRepository.uploadedPhotos.isEmpty())
+  }
+
+  @Test
+  fun submitSighting_offlineAfterARefusedPhotoIsReplaced_queuesTheNewPhoto() = runTest {
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    photoRepository.checkFailure = PhotoTooSmallException(PHOTO, 150, 150)
+    vm.submitSighting()
+
+    photoRepository.checkFailure = null
+    vm.setPhotoUri("content://photos/bigger")
+    vm.submitSighting()
+
+    assertEquals(listOf(PHOTO, "content://photos/bigger"), photoRepository.checkedUris)
+    assertEquals("content://photos/bigger", pendingSightings.pending.single().photoUri)
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_offlineWhenThePhotoCheckFailsForAnotherReason_isStillQueued() = runTest {
+    // Only a refused photo stops it: any other error is left to the sending, as before
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    photoRepository.checkFailure = IllegalStateException("can't read the photo now")
+
+    vm.submitSighting()
+
+    assertEquals(PHOTO, pendingSightings.pending.single().photoUri)
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_offlineWithoutAPhoto_checksNothing() = runTest {
+    val alerts = FakeAlertRepository().apply { publishAlert(alertOwnedBy("someone-else")) }
+    val vm = offlineViewModel(alerts).onAlert()
+
+    vm.submitSighting()
+
+    assertTrue(photoRepository.checkedUris.isEmpty())
+    assertTrue(vm.uiState.value.savedOffline)
+  }
+
+  @Test
+  fun submitSighting_online_doesNotCheckThePhotoBeforeUploadingIt() = runTest {
+    // Online, the upload itself refuses the photo (see the tests above)
+    val vm = offlineViewModel().withAValidForm()
+    vm.setPhotoUri(PHOTO)
+    network.online = true
+
+    vm.submitSighting()
+
+    assertTrue(photoRepository.checkedUris.isEmpty())
+    assertTrue(vm.uiState.value.submitted)
+  }
+
+  @Test
   fun submitSighting_offlineOnAnAlertThatCantBeLoaded_isStillQueued() = runTest {
     val alerts = FakeAlertRepository().apply { failure = Exception("Offline") }
     val vm = offlineViewModel(alerts).onAlert()
@@ -1355,7 +1512,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals(ReportSightingViewModel.OWN_ALERT_MESSAGE, vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        vm.uiState.value.errorMessage,
+    )
     assertFalse(vm.uiState.value.savedOffline)
     assertTrue(pendingSightings.pending.isEmpty())
   }
@@ -1369,7 +1529,10 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     val state = vm.uiState.value
-    assertEquals(ReportSightingViewModel.OFFLINE_SAVE_FAILED, state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
+        state.errorMessage,
+    )
     assertFalse(state.savedOffline)
     assertFalse(state.isSubmitting)
     assertTrue(state.canSubmit)
@@ -1398,7 +1561,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals(ReportSightingViewModel.OFFLINE_SAVE_FAILED, vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
+        vm.uiState.value.errorMessage,
+    )
     assertFalse(vm.uiState.value.savedOffline)
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }
@@ -1411,7 +1577,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals("You must be signed in to submit a sighting", vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text("You must be signed in to submit a sighting"),
+        vm.uiState.value.errorMessage,
+    )
     assertTrue(pendingSightings.pending.isEmpty())
   }
 
@@ -1424,7 +1593,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals("Species and position are required", vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text("Species and position are required"),
+        vm.uiState.value.errorMessage,
+    )
     assertTrue(pendingSightings.pending.isEmpty())
   }
 
@@ -1462,7 +1634,10 @@ class ReportSightingViewModelTest {
 
     vm.submitSighting()
 
-    assertEquals(ReportSightingViewModel.ALERT_NOT_LOADED, vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        vm.uiState.value.errorMessage,
+    )
     assertTrue(pendingSightings.pending.isEmpty())
     assertTrue(sightingRepository.reportedSightings.isEmpty())
   }

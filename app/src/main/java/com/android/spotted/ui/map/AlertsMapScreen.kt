@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -138,7 +139,7 @@ fun AlertsMapContent(
           .testTag(AlertsMapTestTags.SCREEN)
   ) {
     SpottedTopBar(
-        title = "Lost pets near you",
+        title = stringResource(R.string.alerts_map_title),
         onBack = onBack,
         backTestTag = AlertsMapTestTags.BACK,
         modifier = Modifier.padding(16.dp),
@@ -197,11 +198,17 @@ private fun PetSheet(
     onDismiss: () -> Unit,
 ) {
   val colors = SpottedTheme.colors
-  val lost = missingDetail(alert.lostAtMillis, nowMillis)
+  val resources = LocalResources.current
+  val lost = missingDetail(alert.lostAtMillis, nowMillis, resources)
   val lastSeen = alert.lastSeenAtMillis
   val lostText =
       if (lastSeen == null || nowMillis <= 0L) lost
-      else stringResource(R.string.alerts_map_last_seen, lost, timeAgo(lastSeen, nowMillis))
+      else
+          stringResource(
+              R.string.alerts_map_last_seen,
+              lost,
+              timeAgo(lastSeen, nowMillis, resources),
+          )
   ModalBottomSheet(
       onDismissRequest = onDismiss,
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

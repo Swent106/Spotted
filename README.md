@@ -189,11 +189,11 @@ Instrumented and end-to-end tests need an emulator or a phone (`adb devices`) **
 Firebase emulators. CI runs them the same way:
 
 ```bash
-firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore \
   "./gradlew testDebugUnitTest connectedDebugAndroidTest jacocoTestReport"
 
 # Only the end-to-end tests
-firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage \
+firebase emulators:exec --project spotted-fd9bf --only auth,firestore \
   "./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.android.spotted.e2e"
 
 # Security rules tests
@@ -212,7 +212,7 @@ on every push. We aim for 95 % line coverage or more; neither CI nor a coverage 
 | Test | Flow | Epic |
 |---|---|---|
 | `MainUserFlowTest` | Sign in → create the profile → add pets and see them on Home → report one missing → report a sighting → sign out | Find my lost pet, Account & pets |
-| `OwnerFlowTest` | Two users: the owner reports a pet missing → a passer-by sees the alert on Home and reports a sighting → the owner confirms it in My alert and marks the pet as home → the passer-by no longer sees the alert | Find my lost pet, Trust & community |
+| `OwnerFlowTest` | Two users: the owner reports a pet missing → a passer-by sees the alert on Home and reports a sighting → the owner confirms it in My alert and marks the pet as home ("Milo is home!" shows, then the owner tells how it was found) → the passer-by no longer sees the alert | Find my lost pet, Trust & community |
 | `CommunityFlowTest` | Two users: a passer-by reports two sightings on an owner's alert → the owner finds them in Notifications from the bell → confirms one and dismisses the other → the passer-by's trust counts only the confirmed one | Trust & community |
 | `TagScanFlowTest` | Two users: the owner links an NFC tag to their pet from its profile → a passer-by scans an unknown tag (not found), then the pet's tag (pet shown, not lost) → the owner reports the pet missing → the passer-by scans again and is offered "Report a sighting" | Pet identity (NFC tags) |
 
