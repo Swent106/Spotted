@@ -384,13 +384,102 @@ class AlertDetailScreenTest {
 
     composeTestRule.onNodeWithTag(AlertDetailTestTags.PHOTO_PLACEHOLDER).assertIsDisplayed()
     composeTestRule.onNodeWithText("Other").assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(2)
 
     composeTestRule.runOnIdle {
       state.value = AlertDetailUiState(alert = alert.copy(petSpecies = Species.DOG))
     }
     composeTestRule.onNodeWithText("Dog").assertIsDisplayed()
   }
+
+  @Test
+  fun noBehaviorsAndNoAllergies_showOneLineInsteadOfNoneListedTwice() {
+    composeTestRule.setContent {
+      AlertDetailContent(state = AlertDetailUiState(alert = warningsAlert()))
+    }
+
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.NO_WARNINGS)
+        .performScrollTo()
+        .assertTextEquals("No behaviour or allergy to know about")
+    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(0)
+  }
+
+  @Test
+  fun onlyBehaviorsMissing_theLineNamesBehaviors() {
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state = AlertDetailUiState(alert = warningsAlert(allergies = listOf("chicken")))
+      )
+    }
+
+    composeTestRule.onNodeWithTag("${AlertDetailTestTags.ALLERGY_PREFIX}0").performScrollTo()
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.NO_WARNINGS)
+        .performScrollTo()
+        .assertTextEquals("No behaviours listed")
+    // The new line replaces both old ones, not only the "nothing listed" case
+    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(0)
+  }
+
+  @Test
+  fun onlyAllergiesMissing_theLineNamesAllergies() {
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state =
+              AlertDetailUiState(
+                  alert = warningsAlert(behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS))
+              )
+      )
+    }
+
+    composeTestRule.onNodeWithTag("${AlertDetailTestTags.BEHAVIOR_PREFIX}0").performScrollTo()
+    composeTestRule
+        .onNodeWithTag(AlertDetailTestTags.NO_WARNINGS)
+        .performScrollTo()
+        .assertTextEquals("No allergies listed")
+    composeTestRule.onAllNodesWithText("None listed").assertCountEquals(0)
+  }
+
+  @Test
+  fun behaviorsAndAllergiesListed_showNoMissingLine() {
+    composeTestRule.setContent {
+      AlertDetailContent(
+          state =
+              AlertDetailUiState(
+                  alert =
+                      warningsAlert(
+                          behaviors = setOf(Behavior.FEARFUL_OF_STRANGERS),
+                          // Capitalised, so the sentence checks it is lowercased
+                          allergies = listOf("Chicken"),
+                      )
+              )
+      )
+    }
+
+    composeTestRule.onNodeWithTag("${AlertDetailTestTags.ALLERGY_PREFIX}0").performScrollTo()
+    composeTestRule.onNodeWithTag(AlertDetailTestTags.NO_WARNINGS).assertDoesNotExist()
+    // The texts this PR moved to strings.xml still get their arguments
+    composeTestRule.onNodeWithText("IF YOU FIND MILO").assertExists()
+    composeTestRule
+        .onNodeWithText("Please don't give this pet food containing chicken.")
+        .assertExists()
+  }
+
+  private fun warningsAlert(
+      behaviors: Set<Behavior> = emptySet(),
+      allergies: List<String> = emptyList(),
+  ) =
+      Alert(
+          id = "alert-warnings",
+          petId = "pet-warnings",
+          ownerId = "owner-1",
+          lastKnownLocation = Location(46.5, 6.6),
+          lostAtMillis = 1_700_000_000_000L,
+          petName = "Milo",
+          petSpecies = Species.CAT,
+          petBehaviors = behaviors,
+          petAllergies = allergies,
+      )
 
   @Test
   fun distance_isShownOnlyWhenKnown() {
