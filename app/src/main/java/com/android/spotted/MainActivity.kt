@@ -63,6 +63,7 @@ import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import com.android.spotted.ui.authentification.SignInScreen
+import com.android.spotted.ui.components.BannerStyle
 import com.android.spotted.ui.components.OfflineBanner
 import com.android.spotted.ui.components.RequestNotificationPermissionOnce
 import com.android.spotted.ui.components.isResumed
@@ -275,9 +276,8 @@ fun SpottedApp(
   NotificationRouting(notificationRoute, destination, navController, onNotificationRouteOpened)
 
   // Added here once, so every screen gets it without adding it itself
-  WithAppOfflineBanner(state.isOnline, navController, modifier, syncBannerText(state.syncBanner)) {
-      contentModifier ->
-    AppNavHost(navController, contentModifier)
+  WithAppOfflineBanner(state.isOnline, navController, modifier, state.syncBanner) {
+    AppNavHost(navController, it)
   }
 }
 
@@ -322,10 +322,10 @@ fun showsAppOfflineBanner(isOnline: Boolean, route: String?): Boolean =
     !isOnline && showsAppBanner(route)
 
 /**
- * The app-wide [OfflineBanner] (Figma 14b) at the top, above the current screen of [navController]:
- * offline (see [showsAppOfflineBanner]), or online when [syncText] has something to say about
- * syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the banner never
- * hides anything whatever the screen's top bar.
+ * The app-wide [OfflineBanner] (Figma 14b and 14c) at the top, above the current screen of
+ * [navController]: offline (see [showsAppOfflineBanner]), or online when [syncBanner] has something
+ * to say about syncing (see [showsAppBanner]). The screen is pushed down instead of covered, so the
+ * banner never hides anything whatever the screen's top bar. "Sending…" is neutral, the rest amber.
  *
  * @param content the screens, drawn with the modifier it is given.
  */
@@ -334,13 +334,13 @@ fun WithAppOfflineBanner(
     isOnline: Boolean,
     navController: NavController,
     modifier: Modifier = Modifier,
-    syncText: String? = null,
+    syncBanner: SyncBanner? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
   val route = navController.currentBackStackEntryAsState().value?.destination?.route
   // The sync status (#623) also shows online: what is being sent, or a refused change
   val showsBanner =
-      showsAppOfflineBanner(isOnline, route) || (syncText != null && showsAppBanner(route))
+      showsAppOfflineBanner(isOnline, route) || (syncBanner != null && showsAppBanner(route))
   // The screens' background behind the banner, so the strip above the screen looks like part of it
   // in both themes
   Box(modifier.fillMaxSize().background(SpottedTheme.colors.screenBackground)) {
@@ -348,7 +348,18 @@ fun WithAppOfflineBanner(
       if (showsBanner) {
         val bannerModifier =
             Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp, end = 20.dp)
-        OfflineBanner(bannerModifier, syncText ?: stringResource(R.string.offline_banner_text))
+        OfflineBanner(
+            bannerModifier,
+            syncBannerText(syncBanner) ?: stringResource(R.string.offline_banner_text),
+            // Sending is good news, so it doesn't use the amber of a warning (#673). Exhaustive, so
+            // a new banner type must pick its style
+            when (syncBanner) {
+              is SyncBanner.Sending -> BannerStyle.Neutral
+              null,
+              is SyncBanner.Waiting,
+              is SyncBanner.Refused -> BannerStyle.Warning
+            },
+        )
       }
       // The banner already leaves room for the status bar: the screens must not add it again
       val insets =
