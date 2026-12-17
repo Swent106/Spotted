@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
+import com.android.spotted.data.moderation.BlockRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.data.settings.SettingsRepositoryDataStore
 import com.android.spotted.data.settings.settingsDataStore
@@ -16,6 +17,7 @@ import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.alert.AlertRepository
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.model.moderation.BlockRepository
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.UserRepository
@@ -27,7 +29,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel of the Settings screen: picking the theme, signing out and deleting the account.
+ * ViewModel of the Settings screen: picking the theme, counting the blocked users, signing out and
+ * deleting the account.
  *
  * Both clear the signed-in user, so MainViewModel sends the app back to Sign in; this ViewModel
  * does not navigate itself.
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
  * @property petRepository deletes the user's pets with the account.
  * @property alertRepository deletes the user's alerts with the account.
  * @property settingsRepository gives and saves the theme.
+ * @property blockRepository counts the users the user blocked; without it, no count is shown.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
@@ -44,6 +48,7 @@ class SettingsViewModel(
     private val petRepository: PetRepository,
     private val alertRepository: AlertRepository,
     private val settingsRepository: SettingsRepository,
+    private val blockRepository: BlockRepository? = null,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(SettingsUiState())
@@ -62,6 +67,21 @@ class SettingsViewModel(
     // The repository is the only source of the theme: a saved choice comes back through here
     viewModelScope.launch {
       settingsRepository.themeMode.collect { mode -> _uiState.update { it.copy(themeMode = mode) } }
+    }
+    observeBlockedCount()
+  }
+
+  /**
+   * Keeps [SettingsUiState.blockedCount] up to date, e.g. after an unblock in the Blocked users
+   * list. A failed read shows no number rather than a wrong "0".
+   */
+  private fun observeBlockedCount() {
+    val repository = blockRepository ?: return
+    val uid = authRepository.currentUser.value?.uid ?: return
+    viewModelScope.launch {
+      repository.observeBlocked(uid).collect { result ->
+        _uiState.update { it.copy(blockedCount = result.getOrNull()?.size) }
+      }
     }
   }
 
@@ -176,6 +196,7 @@ class SettingsViewModel(
             alertRepository = AlertRepositoryFirestore(),
             // The app's single DataStore, shared with MainViewModel
             settingsRepository = SettingsRepositoryDataStore(application.settingsDataStore),
+            blockRepository = BlockRepositoryFirestore(),
         )
       }
     }

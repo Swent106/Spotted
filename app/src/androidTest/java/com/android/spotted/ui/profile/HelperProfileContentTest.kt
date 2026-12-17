@@ -45,6 +45,7 @@ class HelperProfileContentTest {
                   onCameraClick = click("camera"),
                   onEditProfileClick = click("edit"),
                   onMySightingsClick = click("sightings"),
+                  onBlockedUsersClick = click("blocked"),
               ),
       )
     }
@@ -190,12 +191,23 @@ class HelperProfileContentTest {
         .onNodeWithTag(HelperProfileTestTags.EDIT_PROFILE)
         .performScrollTo()
         .performClick()
+    composeTestRule
+        .onNodeWithTag(HelperProfileTestTags.BLOCKED_USERS)
+        .performScrollTo()
+        .performClick()
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_HOME).performClick()
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_MAP).performClick()
     composeTestRule.onNodeWithTag(HomeScreenTestTags.TAB_CAMERA).performClick()
 
     assertEquals(
-        mapOf("sightings" to 1, "edit" to 1, "home" to 1, "map" to 1, "camera" to 1),
+        mapOf(
+            "sightings" to 1,
+            "edit" to 1,
+            "blocked" to 1,
+            "home" to 1,
+            "map" to 1,
+            "camera" to 1,
+        ),
         clicks,
     )
   }
@@ -216,6 +228,24 @@ class HelperProfileContentTest {
     composeTestRule
         .onNodeWithTag(HelperProfileTestTags.MY_SIGHTINGS)
         .assertTextEquals(context.getString(R.string.my_sightings_title))
+  }
+
+  @Test
+  fun blockedUsersCard_showsTheCount_orNoNumberWithoutOne() {
+    setContent(HelperProfileUiState(name = "Rayen", blockedCount = 2))
+
+    composeTestRule
+        .onNodeWithTag(HelperProfileTestTags.BLOCKED_USERS)
+        .assertTextEquals("2", context.getString(R.string.blocked_users_title))
+  }
+
+  @Test
+  fun blockedUsersCard_withoutACount_showsNoNumber() {
+    setContent(HelperProfileUiState(name = "Rayen", blockedCount = null))
+
+    composeTestRule
+        .onNodeWithTag(HelperProfileTestTags.BLOCKED_USERS)
+        .assertTextEquals(context.getString(R.string.blocked_users_title))
   }
 
   @Test

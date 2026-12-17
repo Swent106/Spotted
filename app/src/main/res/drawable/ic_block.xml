@@ -1,0 +1,19 @@
+<!-- Portions of this file were generated with the help of Claude (Anthropic). -->
+<!-- "Blocked" icon, a circle crossed by a line, drawn like the other stroke icons: the Blocked
+     users rows, their empty list and the profile shortcut. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:pathData="M11,2.75C15.556,2.75 19.25,6.444 19.25,11C19.25,15.556 15.556,19.25 11,19.25C6.444,19.25 2.75,15.556 2.75,11C2.75,6.444 6.444,2.75 11,2.75Z"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M5.167,5.167L16.833,16.833"
+        android:strokeWidth="1.83333"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+</vector>

@@ -63,6 +63,7 @@ import com.android.spotted.ui.addpets.AddPetsScreen
 import com.android.spotted.ui.alertdetail.AlertDetailScreen
 import com.android.spotted.ui.alertdetail.AlertDetailViewModel
 import com.android.spotted.ui.authentification.SignInScreen
+import com.android.spotted.ui.blocked.BlockedUsersScreen
 import com.android.spotted.ui.components.BannerStyle
 import com.android.spotted.ui.components.OfflineBanner
 import com.android.spotted.ui.components.RequestNotificationPermissionOnce
@@ -141,6 +142,8 @@ object Route {
   const val SETTINGS = "settings"
   /** The user's own sightings and what each owner decided, opened from the Helper profile. */
   const val MY_SIGHTINGS = "my_sightings"
+
+  const val BLOCKED_USERS = "blocked_users"
 
   fun petProfile(petId: String) = "$PET/$petId"
 
@@ -480,7 +483,8 @@ fun NavGraphBuilder.addPetsDestination(
  * user's own sightings, also opened from the Helper profile, [editPetContent] the edit form of a
  * pet, [linkTagContent] the screen linking an NFC tag to a pet, [myAlertContent] the owner's own
  * alert, opened from a missing pet on Home, [thanksContent] "Thank your helpers", opened from My
- * alert once the pet is home, and [settingsContent] the Settings screen; tests replace them to use
+ * alert once the pet is home, [settingsContent] the Settings screen, and [blockedUsersContent] the
+ * user's block list, opened from the Helper profile and from Settings; tests replace them to use
  * hand-built states instead of the real ViewModels.
  */
 fun NavGraphBuilder.homeDestinations(
@@ -628,8 +632,12 @@ fun NavGraphBuilder.homeDestinations(
         { onBack, onOpenAlert ->
           MySightingsScreen(onBack = onBack, onOpenAlert = onOpenAlert)
         },
-    settingsContent: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
-      SettingsScreen(onBack = onBack)
+    settingsContent: @Composable (onBack: () -> Unit, onBlockedUsersClick: () -> Unit) -> Unit =
+        { onBack, onBlockedUsersClick ->
+          SettingsScreen(onBack = onBack, onBlockedUsersClick = onBlockedUsersClick)
+        },
+    blockedUsersContent: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
+      BlockedUsersScreen(onBack = onBack)
     },
 ) {
   // Every click below is ignored while a transition is running (the screen is not RESUMED), so
@@ -664,7 +672,13 @@ fun NavGraphBuilder.homeDestinations(
     )
   }
   composable(Route.SETTINGS) {
-    settingsContent(dropUnlessResumed { navController.popBackStackSafely() })
+    settingsContent(
+        dropUnlessResumed { navController.popBackStackSafely() },
+        dropUnlessResumed { navController.navigate(Route.BLOCKED_USERS) },
+    )
+  }
+  composable(Route.BLOCKED_USERS) {
+    blockedUsersContent(dropUnlessResumed { navController.popBackStackSafely() })
   }
   composable(Route.NOTIFICATIONS) { entry ->
     notificationsContent({ navController.popBackStackSafely() }) { alertId ->
@@ -693,6 +707,7 @@ fun NavGraphBuilder.homeDestinations(
             onCameraClick = dropUnlessResumed { navController.navigate(Route.NEW_SIGHTING) },
             onEditProfileClick = dropUnlessResumed { navController.navigate(Route.EDIT_PROFILE) },
             onMySightingsClick = dropUnlessResumed { navController.navigate(Route.MY_SIGHTINGS) },
+            onBlockedUsersClick = dropUnlessResumed { navController.navigate(Route.BLOCKED_USERS) },
         )
     )
   }
