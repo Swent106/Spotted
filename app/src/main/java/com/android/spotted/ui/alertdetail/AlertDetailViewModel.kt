@@ -23,7 +23,9 @@ import com.android.spotted.model.distanceKm
 import com.android.spotted.model.formatDistance
 import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.LocationRepository
+import com.android.spotted.model.moderation.BlockContext
 import com.android.spotted.model.moderation.BlockRepository
+import com.android.spotted.model.moderation.BlockedRole
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.ReportRepository
 import com.android.spotted.model.moderation.UserReport
@@ -175,15 +177,16 @@ class AlertDetailViewModel(
 
   /**
    * Blocks the alert's owner. On success [AlertDetailUiState.ownerBlocked] is set: their alerts are
-   * hidden from now on, so the screen goes back.
+   * hidden from now on, so the screen goes back. The block list says they own this pet.
    */
   fun blockOwner() {
     val (userId, ownerId) = userAndOwner() ?: return
     val repository = blockRepository ?: return
+    val context = _uiState.value.alert?.let { BlockContext(BlockedRole.OWNER, it.petName) }
     _uiState.update { it.copy(moderationErrorMessage = null) }
     viewModelScope.launch {
       repository
-          .block(userId, ownerId)
+          .block(userId, ownerId, context)
           .fold(
               onSuccess = { _uiState.update { it.copy(ownerBlocked = true) } },
               onFailure = { _uiState.update { it.copy(moderationErrorMessage = BLOCK_FAILED) } },

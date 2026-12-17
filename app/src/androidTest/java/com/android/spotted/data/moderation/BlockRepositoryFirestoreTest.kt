@@ -3,6 +3,9 @@ package com.android.spotted.data.moderation
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.fakes.FakeWriteRejectionReporter
+import com.android.spotted.model.moderation.BlockContext
+import com.android.spotted.model.moderation.BlockedRole
+import com.android.spotted.model.moderation.BlockedUser
 import com.android.spotted.model.sync.WriteRejectionReason
 import com.android.spotted.utils.assertReported
 import com.android.spotted.utils.awaitServerAnswers
@@ -18,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -72,6 +76,38 @@ class BlockRepositoryFirestoreTest {
     assertTrue(repository.unblock(me, troll).isSuccess)
 
     assertEquals(setOf(spammer), blocked())
+  }
+
+  @Test
+  fun block_withAContext_readsItBack_andWithoutOneHasNone() = runTest {
+    val helper = BlockContext(BlockedRole.HELPER, "Milo")
+
+    assertTrue(repository.block(me, spammer, helper).isSuccess)
+    assertTrue(repository.block(me, troll).isSuccess)
+
+    val users = repository.observeBlockedUsers(me).first().getOrThrow()
+    assertEquals(
+        setOf(BlockedUser(spammer, helper), BlockedUser(troll, context = null)),
+        users.toSet(),
+    )
+    // The rules accept both
+    rejections.assertReported(emptyList(), firestore)
+  }
+
+  @Test
+  fun block_cutsALongPetName_andSavesNoContextForAnEmptyOne() = runTest {
+    val longName = "M".repeat(BlockContext.MAX_PET_NAME_LENGTH + 20)
+
+    assertTrue(repository.block(me, spammer, BlockContext(BlockedRole.OWNER, longName)).isSuccess)
+    assertTrue(repository.block(me, troll, BlockContext(BlockedRole.HELPER, "  ")).isSuccess)
+
+    val users = repository.observeBlockedUsers(me).first().getOrThrow().associateBy { it.uid }
+    assertEquals(
+        BlockContext(BlockedRole.OWNER, "M".repeat(BlockContext.MAX_PET_NAME_LENGTH)),
+        users.getValue(spammer).context,
+    )
+    assertNull(users.getValue(troll).context)
+    rejections.assertReported(emptyList(), firestore)
   }
 
   @Test fun emptyList_isEmpty() = runTest { assertEquals(emptySet<String>(), blocked()) }

@@ -10,6 +10,8 @@ import com.android.spotted.model.fakes.FakeBlockRepository
 import com.android.spotted.model.fakes.FakeReportRepository
 import com.android.spotted.model.fakes.FakeSightingRepository
 import com.android.spotted.model.fakes.FakeTrustRepository
+import com.android.spotted.model.moderation.BlockContext
+import com.android.spotted.model.moderation.BlockedRole
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.UserReport
 import com.android.spotted.model.sighting.Sighting
@@ -87,6 +89,11 @@ class MyAlertModerationTest {
         advanceUntilIdle()
 
         assertEquals(setOf(MARC), blockRepository.blockedBy(OWNER))
+        // The block list will say they helped on Luna's alert
+        assertEquals(
+            BlockContext(BlockedRole.HELPER, "Luna"),
+            blockRepository.contextOf(OWNER, MARC),
+        )
         assertEquals(listOf(BY_SOFIA), viewModel.uiState.value.sightings)
         // Marc's was the only confirmed sighting
         assertNull(viewModel.uiState.value.likelyArea)

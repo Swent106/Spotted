@@ -3,6 +3,9 @@ package com.android.spotted.ui.profile
 
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeBlockRepository
+import com.android.spotted.model.moderation.BlockContext
+import com.android.spotted.model.moderation.BlockedRole
+import com.android.spotted.model.moderation.BlockedUser
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import java.io.IOException
@@ -47,17 +50,32 @@ class HelperProfileBlockedUsersTest {
       HelperProfileViewModel(userRepository, authRepository, blockRepository = blockRepository)
           .apply { load() }
 
+  private fun HelperProfileUiState.blockedUserIds() = blockedUsers.map { it.uid }
+
   @Test
   fun blockedUsers_areListedSorted_andFollowChanges() = runTest {
     blockRepository.block(uid, "sofia")
     blockRepository.block(uid, "marc")
     val viewModel = viewModel()
 
-    assertEquals(listOf("marc", "sofia"), viewModel.uiState.value.blockedUserIds)
+    assertEquals(listOf("marc", "sofia"), viewModel.uiState.value.blockedUserIds())
 
     // Blocked from another screen: the list follows
     blockRepository.block(uid, "anna")
-    assertEquals(listOf("anna", "marc", "sofia"), viewModel.uiState.value.blockedUserIds)
+    assertEquals(listOf("anna", "marc", "sofia"), viewModel.uiState.value.blockedUserIds())
+  }
+
+  @Test
+  fun blockedUsers_sayWhoTheyWereWhenBlocked() = runTest {
+    val helper = BlockContext(BlockedRole.HELPER, "Milo")
+    blockRepository.block(uid, "marc", helper)
+    blockRepository.block(uid, "sofia") // Blocked before the context was saved
+    val viewModel = viewModel()
+
+    assertEquals(
+        listOf(BlockedUser("marc", helper), BlockedUser("sofia", context = null)),
+        viewModel.uiState.value.blockedUsers,
+    )
   }
 
   @Test
@@ -68,7 +86,7 @@ class HelperProfileBlockedUsersTest {
     viewModel.unblock("marc")
 
     assertTrue(blockRepository.blockedBy(uid).isEmpty())
-    assertTrue(viewModel.uiState.value.blockedUserIds.isEmpty())
+    assertTrue(viewModel.uiState.value.blockedUserIds().isEmpty())
     assertNull(viewModel.uiState.value.blockedErrorMessage)
   }
 
@@ -84,7 +102,7 @@ class HelperProfileBlockedUsersTest {
         HelperProfileViewModel.UNBLOCK_FAILED,
         viewModel.uiState.value.blockedErrorMessage,
     )
-    assertEquals(listOf("marc"), viewModel.uiState.value.blockedUserIds)
+    assertEquals(listOf("marc"), viewModel.uiState.value.blockedUserIds())
   }
 
   @Test
@@ -107,6 +125,6 @@ class HelperProfileBlockedUsersTest {
 
     blockRepository.block(uid, "marc")
 
-    assertEquals(listOf("marc"), viewModel.uiState.value.blockedUserIds)
+    assertEquals(listOf("marc"), viewModel.uiState.value.blockedUserIds())
   }
 }
