@@ -27,19 +27,20 @@ function profile(uid, extra = {}) {
   return { uid, name: `User ${uid}`, username: uid.toLowerCase(), ...extra };
 }
 
-/** An account in Authentication, and its profile in Firestore. */
+// Every seeded account was created on this date, far from "now", so a test can tell the account's
+// date apart from the server time
+const ACCOUNT_CREATED_AT = Timestamp.fromDate(new Date("2024-03-01T12:00:00Z"));
+
+/** An account in Authentication, created on ACCOUNT_CREATED_AT, and its profile in Firestore. */
 async function seed(uid, extra) {
-  await auth.createUser({ uid });
+  const creationTime = ACCOUNT_CREATED_AT.toDate().toUTCString();
+  const { failureCount, errors } = await auth.importUsers([{ uid, metadata: { creationTime } }]);
+  assert.equal(failureCount, 0, errors[0]?.error.message);
   await users.doc(uid).set(profile(uid, extra));
 }
 
 async function createdAtOf(uid) {
   return (await users.doc(uid).get()).get("createdAt");
-}
-
-async function accountCreationTime(uid) {
-  const { metadata } = await auth.getUser(uid);
-  return Timestamp.fromDate(new Date(metadata.creationTime));
 }
 
 beforeEach(async () => {
@@ -78,7 +79,7 @@ describe("apply", () => {
     const { written } = await backfillCreatedAt(db, auth, { apply: true });
 
     assert.deepEqual(written, ["old"]);
-    assert.deepEqual(await createdAtOf("old"), await accountCreationTime("old"));
+    assert.deepEqual(await createdAtOf("old"), ACCOUNT_CREATED_AT);
   });
 
   test("replaces a null createdAt", async () => {
@@ -86,7 +87,7 @@ describe("apply", () => {
 
     await backfillCreatedAt(db, auth, { apply: true });
 
-    assert.deepEqual(await createdAtOf("nullDate"), await accountCreationTime("nullDate"));
+    assert.deepEqual(await createdAtOf("nullDate"), ACCOUNT_CREATED_AT);
   });
 
   test("leaves a profile that has a createdAt unchanged", async () => {
@@ -114,10 +115,13 @@ describe("apply", () => {
 
     await backfillCreatedAt(db, auth, { apply: true });
 
+    const end = Timestamp.now().toMillis();
     const createdAt = await createdAtOf("noAccount");
     assert.ok(createdAt instanceof Timestamp);
     // The emulator's clock and this one can differ by a few ms: allow a second
     assert.ok(createdAt.toMillis() >= start - 1000);
+    assert.ok(createdAt.toMillis() <= end + 1000);
+    assert.notDeepEqual(createdAt, ACCOUNT_CREATED_AT);
   });
 
   test("a second run finds nothing left to do", async () => {
@@ -138,13 +142,13 @@ describe("apply", () => {
 
     assert.equal(written.length, 101);
     const last = uids[100];
-    assert.deepEqual(await createdAtOf(last), await accountCreationTime(last));
+    assert.deepEqual(await createdAtOf(last), ACCOUNT_CREATED_AT);
   });
 });
 
 describe("one write", () => {
-  // The app can save a profile between the moment the script lists it and the moment it writes
-  test("never replaces a createdAt set after the profiles were listed", async () => {
+  // Unit checks of the transaction only: they don't stage a real save between the list and the write
+  test("does not replace an existing createdAt", async () => {
     await seed("savedMeanwhile", { createdAt: SEEDED_CREATED_AT });
 
     const wrote = await setCreatedAtIfMissing(db, "savedMeanwhile", Timestamp.now());
@@ -153,7 +157,7 @@ describe("one write", () => {
     assert.deepEqual(await createdAtOf("savedMeanwhile"), SEEDED_CREATED_AT);
   });
 
-  test("does not recreate a profile deleted after the profiles were listed", async () => {
+  test("does not create a profile that does not exist", async () => {
     const wrote = await setCreatedAtIfMissing(db, "deletedMeanwhile", Timestamp.now());
 
     assert.equal(wrote, false);
