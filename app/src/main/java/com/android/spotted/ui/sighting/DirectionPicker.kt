@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
 import android.content.Context
@@ -110,7 +111,7 @@ fun DirectionPickerContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text(
-          "DIRECTION",
+          stringResource(R.string.direction_title),
           style = jakarta(14, 20f, 700, SpottedTheme.colors.inkSoft),
       )
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -133,7 +134,7 @@ fun DirectionPickerContent(
                       contentAlignment = Alignment.Center,
                   ) {
                     Text(
-                        "Don't know",
+                        stringResource(R.string.direction_dont_know),
                         style = jakarta(14, 20f, 600, SpottedTheme.colors.inkSoft),
                     )
                   }

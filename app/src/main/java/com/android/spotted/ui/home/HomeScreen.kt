@@ -608,13 +608,13 @@ private fun Header(
     )
     HeaderButton(
         R.drawable.ic_gear,
-        "Settings",
+        stringResource(R.string.home_settings),
         onSettingsClick,
         HomeScreenTestTags.SETTINGS_BUTTON,
     )
     HeaderButton(
         R.drawable.ic_bell,
-        "Notifications",
+        stringResource(R.string.home_notifications),
         onNotificationsClick,
         HomeScreenTestTags.NOTIFICATIONS_BUTTON,
         badgeCount = pendingSightings,

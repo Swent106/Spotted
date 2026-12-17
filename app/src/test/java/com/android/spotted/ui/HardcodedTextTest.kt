@@ -11,9 +11,10 @@ import org.junit.Test
  * the screens under ui/ and fails on a text written in the Kotlin code.
  *
  * It finds a quoted text with at least one letter, outside `${...}`, in `Text("...")`, in a text
- * parameter (`title = "..."`, `contentDescription = "..."`...) or after `->`. It skips lines with a
- * test tag or a log, and ids such as "home_tab". A sentence built elsewhere and passed along, e.g.
- * `Pill("Lost $time")`, is not found: those are checked in review.
+ * parameter (`title = "..."`, `contentDescription = "..."`...), after `->` or in a branch of `if
+ * (..) "..." else "..."`, also when ktfmt puts it on the next line. It skips test tags, logs and
+ * ids such as "home_tab". A sentence built elsewhere and passed along, e.g. `Pill("Lost $time")`,
+ * is not found: those are checked in review.
  */
 class HardcodedTextTest {
 
@@ -45,6 +46,21 @@ class HardcodedTextTest {
   }
 
   @Test
+  fun hardcodedTexts_findsTextsTheWayKtfmtWritesThem() {
+    // ktfmt puts the text on its own line
+    assertEquals(listOf("Hello"), hardcodedTexts("Text(\n    \"Hello\",\n    style = s,\n)"))
+    assertEquals(listOf("Close"), hardcodedTexts("contentDescription =\n    \"Close\""))
+    // A test tag on the same line doesn't hide the text
+    assertEquals(listOf("Close"), hardcodedTexts("""Text("Close", Modifier.testTag("x_close"))"""))
+    // Both branches of an if
+    assertEquals(listOf("Lost", "Found"), hardcodedTexts("""Text(if (a) "Lost" else "Found")"""))
+    assertEquals(
+        listOf("Yes", "No"),
+        hardcodedTexts("""text = if (isOn(a)) "Yes" else "No""""),
+    )
+  }
+
+  @Test
   fun hardcodedTexts_ignoresWhatIsNotShownToTheUser() {
     val source =
         """
@@ -55,6 +71,10 @@ class HardcodedTextTest {
         Log.d(TAG, "Loaded the alerts")
         Tab.HOME -> "home_tab"
         else -> error("No label")
+        /** Shows "Lost" else "Found". */
+        val url = "https://example.com" // Text("Not code")
+        format(if (is24Hour) "HH:mm" else "h:mm a")
+        else "${'$'}{format("d MMM")}, ${'$'}time"
         """
     assertTrue(hardcodedTexts(source).toString(), hardcodedTexts(source).isEmpty())
   }
@@ -94,17 +114,40 @@ class HardcodedTextTest {
                     """description|onClickLabel|confirmText|dismissText)\s*=\s*$LITERAL"""
             ),
             Regex("""->\s*$LITERAL"""),
+            // The branches of `if (..) "..." else "..."`; the condition may hold one level of ()
+            Regex("""\bif\s*\((?:[^()]|\([^()]*\))*\)\s*$LITERAL"""),
+            Regex("""\belse\s+$LITERAL"""),
         )
-    private val TEMPLATE = Regex("""\$\{[^}]*}|\$\w+""")
+    private val TEST_TAG = Regex("""testTag\(\s*$LITERAL\s*\)""")
+    /** A comment, or a text that may hold `//` and so must be skipped whole. */
+    private val COMMENT_OR_LITERAL = Regex("""//[^\n]*|/\*[\s\S]*?\*/|$LITERAL""")
+    // `${format("d MMM")}` is cut at its inner quote: `${format(` is then left unclosed
+    private val TEMPLATE = Regex("""\$\{[^}]*(?:}|$)|\$\w+""")
+    /** A date format such as "HH:mm", "h:mm a" or "d MMM", not a text. */
+    private val DATE_PATTERN = Regex("""[yMdHhmsaE]+(?:[ :.,/-]+[yMdHhmsaE]+)*""")
     private val LETTER = Regex("""\p{L}""")
     private val ID = Regex("""[a-z][A-Za-z0-9]*_[A-Za-z0-9_]*""")
 
     /** The texts shown to the user that [source] writes in the code. */
-    fun hardcodedTexts(source: String): List<String> =
-        source
-            .lines()
-            .filterNot { "testTag" in it || "Log." in it }
-            .flatMap { line -> PLACES.flatMap { it.findAll(line).map { m -> m.groupValues[1] } } }
-            .filter { LETTER.containsMatchIn(it.replace(TEMPLATE, "")) && !ID.matches(it) }
+    fun hardcodedTexts(source: String): List<String> {
+      // The whole file at once, so that `\s*` also matches a line break
+      val code =
+          source
+              .replace(COMMENT_OR_LITERAL) { if (it.value.startsWith("/")) "" else it.value }
+              .lines()
+              .filterNot { "Log." in it }
+              .joinToString("\n")
+              .replace(TEST_TAG, "testTag()")
+      return PLACES.flatMap { place ->
+            place.findAll(code).map { it.range.first to it.groupValues[1] }
+          }
+          .sortedBy { it.first }
+          .map { it.second }
+          .filter {
+            LETTER.containsMatchIn(it.replace(TEMPLATE, "")) &&
+                !ID.matches(it) &&
+                !DATE_PATTERN.matches(it)
+          }
+    }
   }
 }

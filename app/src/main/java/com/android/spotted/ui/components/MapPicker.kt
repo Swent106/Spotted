@@ -90,6 +90,11 @@ object MapPickerTestTags {
 /** Where the map is centred while no location is chosen yet: Lausanne. */
 val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
 
+/** "Within 3 km", the default [MapPicker] radius label. */
+private fun withinKm(resources: Resources): (Int) -> String = { km ->
+  resources.getString(R.string.map_picker_within_km, km)
+}
+
 /**
  * Reusable OpenStreetMap map on which the user places a pin, with a circle of [radiusKm] around it.
  * No API key is needed.
@@ -109,11 +114,6 @@ val DefaultMapCenter = Location(latitude = 46.5197, longitude = 6.6323)
  * @param hint shown on the preview while no location is chosen, and under [title].
  * @param radiusLabel shown once a location is chosen, built from [radiusKm].
  */
-/** "Within 3 km", the default [MapPicker] radius label. */
-private fun withinKm(resources: Resources): (Int) -> String = { km ->
-  resources.getString(R.string.map_picker_within_km, km)
-}
-
 @Composable
 fun MapPicker(
     location: Location?,
