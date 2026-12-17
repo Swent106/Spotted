@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.R
+import com.android.spotted.model.settings.AppLanguage
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
@@ -49,6 +50,7 @@ class SettingsContentTest {
   private var signOutClicks = 0
   private var deleteAccountClicks = 0
   private val selectedThemes = mutableListOf<ThemeMode>()
+  private val selectedLanguages = mutableListOf<AppLanguage>()
 
   private fun setContent(state: SettingsUiState = SettingsUiState()) {
     composeTestRule.setContent {
@@ -58,6 +60,7 @@ class SettingsContentTest {
           onSignOut = { signOutClicks++ },
           onDeleteAccount = { deleteAccountClicks++ },
           onThemeSelected = { selectedThemes += it },
+          onLanguageSelected = { selectedLanguages += it },
       )
     }
   }
@@ -399,5 +402,72 @@ class SettingsContentTest {
         listOfNotNull(node.config.getOrNull(SemanticsProperties.TestTag)) +
             node.children.flatMap(::walk)
     return walk(root.fetchSemanticsNode())
+  }
+
+  // ===================== Language =====================
+
+  @Test
+  fun languageSection_showsItsLabelAndTheThreeLanguages() {
+    setContent()
+
+    scrolledTo(SettingsScreenTestTags.LANGUAGE_TITLE)
+        .assertIsDisplayed()
+        .assertTextEquals(resources.getString(SettingsScreenTexts.LANGUAGE))
+    // English and French are written in their own language, whatever the app shows
+    mapOf(
+            AppLanguage.SYSTEM to resources.getString(SettingsScreenTexts.LANGUAGE_SYSTEM),
+            AppLanguage.ENGLISH to "English",
+            AppLanguage.FRENCH to "Français",
+        )
+        .forEach { (language, label) ->
+          composeTestRule
+              .onNodeWithTag(SettingsScreenTestTags.languageOption(language))
+              .performScrollTo()
+              .assertIsDisplayed()
+              .assert(hasText(label))
+              .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        }
+  }
+
+  @Test
+  fun languageInUse_isTheOnlySelectedOption() {
+    setContent(SettingsUiState(language = AppLanguage.FRENCH))
+
+    AppLanguage.entries.forEach { language ->
+      val option =
+          composeTestRule
+              .onNodeWithTag(SettingsScreenTestTags.languageOption(language))
+              .performScrollTo()
+      if (language == AppLanguage.FRENCH) option.assertIsSelected()
+      else option.assertIsNotSelected()
+    }
+  }
+
+  @Test
+  fun tappingALanguage_reportsIt() {
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(SettingsScreenTestTags.languageOption(AppLanguage.FRENCH))
+        .performScrollTo()
+        .performClick()
+
+    assertEquals(listOf(AppLanguage.FRENCH), selectedLanguages)
+  }
+
+  @Test
+  fun languageError_isShownOnlyWhenThereIsOne() {
+    setContent(SettingsUiState(languageErrorMessage = SettingsViewModel.LANGUAGE_SAVE_FAILED))
+
+    scrolledTo(SettingsScreenTestTags.LANGUAGE_ERROR)
+        .assertIsDisplayed()
+        .assertTextEquals(SettingsViewModel.LANGUAGE_SAVE_FAILED.asString(resources))
+  }
+
+  @Test
+  fun noLanguageError_showsNoError() {
+    setContent()
+
+    node(SettingsScreenTestTags.LANGUAGE_ERROR).assertDoesNotExist()
   }
 }

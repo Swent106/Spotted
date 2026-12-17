@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
+import com.android.spotted.model.settings.FakeLanguageRepository
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.model.user.FakeUserRepository
@@ -50,6 +51,7 @@ class SettingsScreenTest {
             PetRepositoryLocal(),
             FakeOpenAlertsRepository(),
             settingsRepository,
+            FakeLanguageRepository(),
         )
     // Fakes for the Notifications section too, so the test never reaches Firebase
     val notificationsViewModel =

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.MutableCreationExtras
+import com.android.spotted.data.settings.LanguageRepositoryAppCompat
 import com.android.spotted.data.settings.SettingsRepositoryDataStore
 import com.android.spotted.data.settings.settingsDataStore
 import com.android.spotted.model.Location
@@ -18,6 +19,8 @@ import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeAlertRepository
+import com.android.spotted.model.settings.AppLanguage
+import com.android.spotted.model.settings.FakeLanguageRepository
 import com.android.spotted.model.settings.FakeSettingsRepository
 import com.android.spotted.model.settings.SettingsRepository
 import com.android.spotted.model.settings.ThemeMode
@@ -63,6 +66,7 @@ class SettingsViewModelTest {
   private val petRepository = PetRepositoryLocal()
   private val alertRepository = FakeAlertRepository()
   private var settingsRepository = CountingSettingsRepository()
+  private var languageRepository = FakeLanguageRepository()
 
   /** Where the Factory test's mocked app keeps its files. */
   @get:Rule val settingsFolder = TemporaryFolder()
@@ -145,6 +149,7 @@ class SettingsViewModelTest {
           petRepository,
           alertRepository,
           settingsRepository,
+          languageRepository,
       )
 
   // ===================== Initial state =====================
@@ -152,6 +157,83 @@ class SettingsViewModelTest {
   @Test
   fun initialState_isNotLeaving_andHasNoError() {
     assertEquals(SettingsUiState(isLeaving = false, errorMessage = null), viewModel().uiState.value)
+  }
+
+  // ===================== Language =====================
+
+  @Test
+  fun initialState_showsTheLanguageInUse() {
+    languageRepository = FakeLanguageRepository(AppLanguage.FRENCH)
+
+    assertEquals(AppLanguage.FRENCH, viewModel().uiState.value.language)
+  }
+
+  @Test
+  fun onLanguageSelected_switchesTheApp_andShowsTheNewLanguage() {
+    val vm = viewModel()
+
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    assertEquals(AppLanguage.FRENCH, languageRepository.language)
+    assertEquals(AppLanguage.FRENCH, vm.uiState.value.language)
+    assertNull(vm.uiState.value.languageErrorMessage)
+  }
+
+  @Test
+  fun onLanguageSelected_backToSystem_followsThePhoneAgain() {
+    languageRepository = FakeLanguageRepository(AppLanguage.ENGLISH)
+    val vm = viewModel()
+
+    vm.onLanguageSelected(AppLanguage.SYSTEM)
+
+    assertEquals(AppLanguage.SYSTEM, languageRepository.language)
+    assertEquals(AppLanguage.SYSTEM, vm.uiState.value.language)
+  }
+
+  @Test
+  fun onLanguageSelected_languageInUse_changesNothing() {
+    languageRepository = FakeLanguageRepository(AppLanguage.FRENCH)
+    val vm = viewModel()
+
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    // Switching would redraw every screen for nothing
+    assertEquals(0, languageRepository.setLanguageCalls)
+  }
+
+  @Test
+  fun onLanguageSelected_refused_keepsTheLanguage_andShowsTheError() {
+    languageRepository.failure = IllegalStateException("refused")
+    val vm = viewModel()
+
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    assertEquals(AppLanguage.SYSTEM, vm.uiState.value.language)
+    assertEquals(SettingsViewModel.LANGUAGE_SAVE_FAILED, vm.uiState.value.languageErrorMessage)
+  }
+
+  @Test
+  fun onLanguageSelected_afterARefusal_clearsTheError() {
+    languageRepository.failure = IllegalStateException("refused")
+    val vm = viewModel()
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    languageRepository.failure = null
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    assertEquals(AppLanguage.FRENCH, vm.uiState.value.language)
+    assertNull(vm.uiState.value.languageErrorMessage)
+  }
+
+  @Test
+  fun onLanguageSelected_languageInUse_clearsTheError() {
+    languageRepository.failure = IllegalStateException("refused")
+    val vm = viewModel()
+    vm.onLanguageSelected(AppLanguage.FRENCH)
+
+    vm.onLanguageSelected(AppLanguage.SYSTEM)
+
+    assertNull(vm.uiState.value.languageErrorMessage)
   }
 
   // ===================== Sign out: success =====================
@@ -716,6 +798,13 @@ class SettingsViewModelTest {
     val settingsRepository = privateField(created, "settingsRepository")
     assertTrue(settingsRepository is SettingsRepositoryDataStore)
     assertSame(application.settingsDataStore, privateField(settingsRepository!!, "dataStore"))
+  }
+
+  @Test
+  fun factory_switchesTheLanguageThroughAppCompat() {
+    val (created, _) = createWithFactory()
+
+    assertTrue(privateField(created, "languageRepository") is LanguageRepositoryAppCompat)
   }
 
   private companion object {

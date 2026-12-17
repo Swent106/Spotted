@@ -6,9 +6,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -159,7 +159,8 @@ object Route {
   fun reportSighting(alertId: String) = "$NEW_SIGHTING/$alertId"
 }
 
-class MainActivity : ComponentActivity() {
+// AppCompatActivity, not ComponentActivity: AppCompat applies the language picked in Settings
+class MainActivity : AppCompatActivity() {
 
   private val mainViewModel: MainViewModel by viewModels { MainViewModel.Factory }
 

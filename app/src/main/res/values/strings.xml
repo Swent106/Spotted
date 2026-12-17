@@ -755,4 +755,10 @@
     <string name="settings_account">ACCOUNT</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_delete_account">Delete account</string>
+    <string name="settings_language">LANGUAGE</string>
+    <string name="settings_language_system">Phone language</string>
+    <!-- Each language is written in its own language, so it reads the same whatever the app shows -->
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_french" translatable="false">Français</string>
+    <string name="settings_language_save_failed">Couldn\'t change the language. Please try again.</string>
 </resources>
