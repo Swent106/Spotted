@@ -17,6 +17,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.spotted.model.sync.WriteKind
+import com.android.spotted.ui.SyncBanner
 import com.android.spotted.ui.components.OfflineBannerTestTags
 import com.android.spotted.ui.home.HomeScreenContent
 import com.android.spotted.ui.home.HomeScreenTestTags
@@ -32,14 +35,15 @@ import org.junit.Test
 /**
  * Checks [WithAppOfflineBanner] over the app's screens: it shows offline, hides when the connection
  * is back, also while staying on Home and Report sighting, and is the only "You're offline" there.
- * The connection is a plain flag here; [SpottedAppOfflineBannerTest] checks the real app wiring.
+ * It also checks the style of each sync state: only "Sending…" is neutral. The connection is a
+ * plain flag here; [SpottedAppOfflineBannerTest] checks the real app wiring.
  */
 class AppOfflineBannerTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
   private var isOnline by mutableStateOf(true)
-  private var syncText by mutableStateOf<String?>(null)
+  private var syncBanner by mutableStateOf<SyncBanner?>(null)
 
   private lateinit var navController: NavHostController
 
@@ -48,7 +52,7 @@ class AppOfflineBannerTest {
     composeTestRule.setContent {
       SpottedTheme(darkTheme = darkTheme) {
         navController = rememberNavController()
-        WithAppOfflineBanner(isOnline, navController, syncText = syncText) { contentModifier ->
+        WithAppOfflineBanner(isOnline, navController, syncBanner = syncBanner) { contentModifier ->
           NavHost(navController, startDestination = start, modifier = contentModifier) {
             composable(Route.MAP) { Text("Map") }
             composable(Route.SIGNIN) { Text("Sign in") }
@@ -63,6 +67,24 @@ class AppOfflineBannerTest {
   }
 
   private fun appBanner() = composeTestRule.onNodeWithTag(OfflineBannerTestTags.BANNER)
+
+  private fun sendingText(count: Int) =
+      InstrumentationRegistry.getInstrumentation()
+          .targetContext
+          .resources
+          .getQuantityString(R.plurals.sync_banner_sending, count, count)
+
+  /** The amber style: the warning sign, and no spinner. */
+  private fun assertWarningStyle() {
+    composeTestRule.onNodeWithTag(OfflineBannerTestTags.WARNING_ICON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(OfflineBannerTestTags.PROGRESS).assertDoesNotExist()
+  }
+
+  /** The neutral style: the spinner, and no warning sign. */
+  private fun assertNeutralStyle() {
+    composeTestRule.onNodeWithTag(OfflineBannerTestTags.PROGRESS).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(OfflineBannerTestTags.WARNING_ICON).assertDoesNotExist()
+  }
 
   @Test
   fun offline_showsTheBanner_andReconnecting_hidesIt() {
@@ -85,17 +107,42 @@ class AppOfflineBannerTest {
   }
 
   @Test
-  fun online_withSyncText_showsItsText() {
-    syncText = "Sending 2 changes…"
+  fun offline_noChangeWaiting_usesTheWarningStyle() {
+    isOnline = false
     setApp(Route.MAP)
 
-    appBanner().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Sending 2 changes…").assertIsDisplayed()
+    assertWarningStyle()
   }
 
   @Test
-  fun beforeSignIn_withSyncText_showsNoBanner() {
-    syncText = "Sending 2 changes…"
+  fun offline_changesWaiting_usesTheWarningStyle() {
+    isOnline = false
+    syncBanner = SyncBanner.Waiting(2)
+    setApp(Route.MAP)
+
+    assertWarningStyle()
+  }
+
+  @Test
+  fun online_sending_showsTheCount_inTheNeutralStyle() {
+    syncBanner = SyncBanner.Sending(2)
+    setApp(Route.MAP)
+
+    composeTestRule.onNodeWithText(sendingText(2)).assertIsDisplayed()
+    assertNeutralStyle()
+  }
+
+  @Test
+  fun online_aRefusedChange_usesTheWarningStyle() {
+    syncBanner = SyncBanner.Refused(WriteKind.PET)
+    setApp(Route.MAP)
+
+    assertWarningStyle()
+  }
+
+  @Test
+  fun beforeSignIn_sending_showsNoBanner() {
+    syncBanner = SyncBanner.Sending(2)
     setApp(Route.SIGNIN)
 
     appBanner().assertDoesNotExist()
