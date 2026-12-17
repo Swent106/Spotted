@@ -1,7 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.data.sighting
 
-import com.android.spotted.data.photo.NotAnImageException
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreException.Code
 import java.io.FileNotFoundException
@@ -20,7 +20,7 @@ private val REFUSAL_CODES =
 /**
  * True when sending a queued sighting failed with [error] for good, so it must be dropped instead
  * of sent again: the server refused it (Firestore rules or invalid data), or its photo copy is
- * missing or is not an image.
+ * missing or can't be saved (not an image, too small or too narrow: see [InvalidPhotoException]).
  *
  * Anything else (no network, server unavailable, an unexpected bug...) is false: it may work later,
  * so the sighting is kept. A sighting sent while signed out or by another account is also refused
@@ -33,5 +33,5 @@ fun isSightingRefusal(error: Throwable): Boolean =
         .any {
           (it is FirebaseFirestoreException && it.code in REFUSAL_CODES) ||
               it is FileNotFoundException ||
-              it is NotAnImageException
+              it is InvalidPhotoException
         }

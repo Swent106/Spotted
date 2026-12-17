@@ -21,7 +21,10 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -956,6 +959,34 @@ class EditPetViewModelTest {
         assertEquals(0, petRepository.updateCalls)
         assertEquals(R.string.edit_pet_photo_upload_error, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.saving)
+      }
+
+  // #687: a refused photo says why, so the user can pick another one
+
+  @Test
+  fun save_withARefusedPhoto_doesNotUpdateThePet_andShowsTheReason() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val viewModel = loadedViewModel(pet)
+        viewModel.onPhotoAdded("content://photos/new")
+        val refusals =
+            mapOf(
+                PhotoTooSmallException("content://photos/new", 40, 40) to R.string.photo_too_small,
+                PhotoTooNarrowException("content://photos/new", 4000, 200) to
+                    R.string.photo_too_narrow,
+                NotAnImageException("content://photos/new") to R.string.photo_not_an_image,
+            )
+
+        refusals.forEach { (refusal, message) ->
+          photoRepository.failure = refusal
+          viewModel.save()
+          advanceUntilIdle()
+
+          assertEquals(message, viewModel.uiState.value.errorMessage)
+          assertFalse(viewModel.uiState.value.saving)
+        }
+        assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
+        assertEquals(0, petRepository.updateCalls)
       }
 
   @Test

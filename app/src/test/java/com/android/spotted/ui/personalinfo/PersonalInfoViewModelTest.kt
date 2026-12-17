@@ -9,6 +9,9 @@ import com.android.spotted.model.fakes.FakeLocationRepository
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationException
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.NotAnImageException
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -467,7 +470,10 @@ class PersonalInfoViewModelTest {
               advanceUntilIdle()
 
               val state = viewModel.uiState.value
-              assertEquals(PersonalInfoViewModel.SAVE_FAILED, state.errorMessage)
+              assertEquals(
+                  PersonalInfoMessage.Text(PersonalInfoViewModel.SAVE_FAILED),
+                  state.errorMessage,
+              )
               assertFalse(state.isSaved)
               assertFalse(state.isSaving)
             }
@@ -483,7 +489,10 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val failed = editViewModel.uiState.value
-        assertEquals(PersonalInfoViewModel.PROFILE_LOAD_FAILED, failed.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PROFILE_LOAD_FAILED),
+            failed.errorMessage,
+        )
         assertFalse(failed.isEditing)
         assertTrue(failed.canSave)
 
@@ -566,7 +575,7 @@ class PersonalInfoViewModelTest {
             username = "jamie",
             name = "Jamie",
             homeArea = "Lausanne",
-            errorMessage = "Save failed",
+            errorMessage = PersonalInfoMessage.Text("Save failed"),
         )
 
     assertTrue(failed.canSave)
@@ -658,7 +667,7 @@ class PersonalInfoViewModelTest {
 
         assertNull(gpsViewModel.uiState.value.homeLocation)
         assertEquals(
-            PersonalInfoViewModel.LOCATION_UNAVAILABLE,
+            PersonalInfoMessage.Text(PersonalInfoViewModel.LOCATION_UNAVAILABLE),
             gpsViewModel.uiState.value.errorMessage,
         )
       }
@@ -679,7 +688,7 @@ class PersonalInfoViewModelTest {
     viewModel.onLocationPermissionDenied()
 
     assertEquals(
-        PersonalInfoViewModel.LOCATION_PERMISSION_DENIED,
+        PersonalInfoMessage.Text(PersonalInfoViewModel.LOCATION_PERMISSION_DENIED),
         viewModel.uiState.value.errorMessage,
     )
   }
@@ -796,8 +805,46 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val state = photoViewModel.uiState.value
-        assertEquals(PersonalInfoViewModel.PHOTO_UPLOAD_FAILED, state.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PHOTO_UPLOAD_FAILED),
+            state.errorMessage,
+        )
         assertFalse(state.isSaved)
+        assertTrue(userRepository.getUser("user-1").isFailure)
+      }
+
+  // #687: a refused photo says why, so the user can pick another one
+
+  @Test
+  fun saveProfile_withARefusedPhoto_keepsTheFormAndShowsTheReason() =
+      runTest(testDispatcher) {
+        val refusals =
+            mapOf(
+                PhotoTooSmallException("content://photos/me", 40, 40) to R.string.photo_too_small,
+                PhotoTooNarrowException("content://photos/me", 4000, 200) to
+                    R.string.photo_too_narrow,
+                NotAnImageException("content://photos/me") to R.string.photo_not_an_image,
+            )
+        refusals.forEach { (refusal, message) ->
+          val photoRepository = FakePhotoRepository().apply { failure = refusal }
+          val photoViewModel =
+              PersonalInfoViewModel(
+                  user = User(uid = "user-1", email = "jamie@example.com"),
+                  userRepository = userRepository,
+                  photoRepository = photoRepository,
+              )
+          photoViewModel.onUsernameChanged("jamie")
+          photoViewModel.onFirstNameChanged("Jamie")
+          photoViewModel.onHomeAreaChanged("Lausanne")
+          photoViewModel.onPhotoSelected("content://photos/me")
+
+          photoViewModel.saveProfile()
+          advanceUntilIdle()
+
+          val state = photoViewModel.uiState.value
+          assertEquals(PersonalInfoMessage.Resource(message), state.errorMessage)
+          assertFalse(state.isSaved)
+        }
         assertTrue(userRepository.getUser("user-1").isFailure)
       }
 
@@ -833,7 +880,10 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val state = editing.uiState.value
-        assertEquals(PersonalInfoViewModel.PHOTO_DELETE_FAILED, state.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PHOTO_DELETE_FAILED),
+            state.errorMessage,
+        )
         assertFalse(state.isSaved)
         assertFalse(state.isSaving)
         assertEquals("the profile is not saved", savesBefore, userRepository.saveCalls)

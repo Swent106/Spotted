@@ -15,9 +15,11 @@ import com.android.spotted.model.auth.User
 import com.android.spotted.model.location.AddressRepository
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationRepository
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.messageRes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +64,10 @@ class PersonalInfoViewModel(
             // The repository reports a missing profile as NoSuchElementException
             if (failure !is NoSuchElementException) {
               _uiState.update {
-                it.copy(isProfileLoadFailed = true, errorMessage = PROFILE_LOAD_FAILED)
+                it.copy(
+                    isProfileLoadFailed = true,
+                    errorMessage = PersonalInfoMessage.Text(PROFILE_LOAD_FAILED),
+                )
               }
             }
             return@launch
@@ -238,7 +243,9 @@ class PersonalInfoViewModel(
     viewModelScope.launch {
       val location =
           repository.getCurrentLocation().getOrElse {
-            _uiState.update { it.copy(errorMessage = LOCATION_UNAVAILABLE) }
+            _uiState.update {
+              it.copy(errorMessage = PersonalInfoMessage.Text(LOCATION_UNAVAILABLE))
+            }
             return@launch
           }
       onHomeLocationChanged(location)
@@ -248,7 +255,7 @@ class PersonalInfoViewModel(
 
   /** Called by the View when the user refuses the location permission. */
   fun onLocationPermissionDenied() {
-    _uiState.update { it.copy(errorMessage = LOCATION_PERMISSION_DENIED) }
+    _uiState.update { it.copy(errorMessage = PersonalInfoMessage.Text(LOCATION_PERMISSION_DENIED)) }
   }
 
   /**
@@ -298,15 +305,22 @@ class PersonalInfoViewModel(
               photoUri != null &&
               photoUri != repository.profilePhotoUrl(signedInUser.uid)
       ) {
-        repository.uploadProfilePhoto(signedInUser.uid, photoUri).onFailure {
-          _uiState.update { it.copy(isSaving = false, errorMessage = PHOTO_UPLOAD_FAILED) }
+        repository.uploadProfilePhoto(signedInUser.uid, photoUri).onFailure { failure ->
+          // A refused photo says why, so the user can pick another one
+          val message =
+              (failure as? InvalidPhotoException)?.let {
+                PersonalInfoMessage.Resource(it.messageRes())
+              } ?: PersonalInfoMessage.Text(PHOTO_UPLOAD_FAILED)
+          _uiState.update { it.copy(isSaving = false, errorMessage = message) }
           return@launch
         }
       }
       // A removed photo is deleted too, or it would come back the next time the profile opens
       if (repository != null && photoUri == null && currentState.isEditing) {
         repository.deleteProfilePhoto(signedInUser.uid).onFailure {
-          _uiState.update { it.copy(isSaving = false, errorMessage = PHOTO_DELETE_FAILED) }
+          _uiState.update {
+            it.copy(isSaving = false, errorMessage = PersonalInfoMessage.Text(PHOTO_DELETE_FAILED))
+          }
           return@launch
         }
       }
@@ -319,7 +333,11 @@ class PersonalInfoViewModel(
               },
               onFailure = {
                 _uiState.update {
-                  it.copy(isSaving = false, isSaved = false, errorMessage = SAVE_FAILED)
+                  it.copy(
+                      isSaving = false,
+                      isSaved = false,
+                      errorMessage = PersonalInfoMessage.Text(SAVE_FAILED),
+                  )
                 }
               },
           )
