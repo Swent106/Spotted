@@ -335,6 +335,32 @@ class UserRepositoryFirestoreTest {
   }
 
   @Test
+  fun saveUser_editWithLoaded_renaming_updatesThePublicProfile() = runTest {
+    val loaded = jamie().copy(name = "Jamie Dupont")
+    repository.saveUser(loaded).getOrThrow()
+
+    repository.saveUser(loaded.copy(name = "Alex Martin"), loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals("Alex M.", onServer(publicProfileDocument()).getString("shortName"))
+  }
+
+  @Test
+  fun saveUser_editWithLoaded_withoutRenaming_keepsTheRenameOfAnotherPhone() = runTest {
+    val loaded = jamie().copy(name = "Jamie Dupont")
+    repository.saveUser(loaded).getOrThrow()
+    // Another phone renames the user after this one loaded the profile
+    UserRepositoryFirestore(firestore).saveUser(loaded.copy(name = "Alex Martin"), loaded)
+
+    // This phone only changes the radius: the name it has is stale and must not be sent
+    repository.saveUser(loaded.copy(alertRadiusKm = 10), loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals("Alex M.", onServer(publicProfileDocument()).getString("shortName"))
+    assertEquals("Alex Martin", repository.getUser(currentUserId()).getOrThrow().name)
+  }
+
+  @Test
   fun getShortName_isReadByAnotherUser_whoStillCannotReadTheProfile() = runTest {
     repository.saveUser(jamie().copy(name = "Jamie Dupont")).getOrThrow()
     val jamieUid = currentUserId()

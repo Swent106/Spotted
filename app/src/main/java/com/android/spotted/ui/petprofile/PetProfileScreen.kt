@@ -57,6 +57,7 @@ import com.android.spotted.ui.components.InfoChip
 import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.PetDetailsChips
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.editpet.EditPetViewModel
 import com.android.spotted.ui.editpet.PetScreenHeader
 import com.android.spotted.ui.theme.SpottedIllustration
@@ -254,7 +255,7 @@ fun PetProfileContent(
             modifier = Modifier.fillMaxWidth().testTag(PetProfileScreenTestTags.PHOTO_VIEWER_IMAGE),
         )
         Text(
-            text = "Close",
+            text = stringResource(R.string.close),
             color = SpottedTheme.colors.onAccent,
             modifier =
                 Modifier.align(Alignment.TopEnd)

@@ -58,6 +58,7 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.PetDetailsInput
 import com.android.spotted.ui.components.SpottedBackButton
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -84,14 +85,6 @@ object AddPetsScreenTestTags {
 
 /** Pages of the form: the pet, then its details. */
 private const val STEP_COUNT = 2
-
-/** Resource label shown for each [Species] chip. */
-internal fun Species.labelRes(): Int =
-    when (this) {
-      Species.DOG -> R.string.add_pets_species_dog
-      Species.CAT -> R.string.add_pets_species_cat
-      Species.OTHER -> R.string.add_pets_species_other
-    }
 
 /** Resource label shown for each [Behavior] chip, under "Characteristics". */
 internal fun Behavior.labelRes(): Int =

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.FakeAuthRepository
@@ -58,7 +59,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )
@@ -135,7 +136,7 @@ class ReportSightingContentTest {
                           NearbyAlertOption(
                               alertId = "alert_1",
                               petName = "Milo",
-                              description = "Orange tabby",
+                              species = Species.CAT,
                           ),
                       ),
               ),
@@ -273,6 +274,37 @@ class ReportSightingContentTest {
   }
 
   @Test
+  fun detectedSpecies_dogOrCatIsNamed() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.CAT,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule.onNodeWithText("Looks like a cat · you can correct this").assertIsDisplayed()
+  }
+
+  @Test
+  fun detectedSpecies_otherReadsAsAnAnimal() {
+    val state =
+        ReportSightingUiState(
+            photoUri = PHOTO,
+            photoCheck = PhotoCheck.ANIMAL,
+            detectedSpecies = Species.OTHER,
+        )
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule
+        .onNodeWithText("Looks like an animal · you can correct this")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Looks like a other", substring = true).assertDoesNotExist()
+  }
+
+  @Test
   fun loader_displayedWhenSubmitting() {
     val state = ReportSightingUiState(isSubmitting = true)
 
@@ -287,7 +319,8 @@ class ReportSightingContentTest {
 
   @Test
   fun errorMessage_displayedWhenPresent() {
-    val state = ReportSightingUiState(errorMessage = "Submission failed")
+    val state =
+        ReportSightingUiState(errorMessage = ReportSightingMessage.Text("Submission failed"))
 
     composeTestRule.setContent { ReportSightingContent(state = state) }
 
@@ -296,6 +329,22 @@ class ReportSightingContentTest {
         .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("Submission failed")
+  }
+
+  @Test
+  fun errorMessage_aRefusedPhoto_showsItsReason() {
+    val state =
+        ReportSightingUiState(
+            errorMessage = ReportSightingMessage.Resource(R.string.photo_too_small)
+        )
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    composeTestRule.setContent { ReportSightingContent(state = state) }
+
+    composeTestRule
+        .onNodeWithTag(ReportSightingScreenTestTags.ERROR_MESSAGE)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.photo_too_small))
   }
 
   @Test
@@ -379,7 +428,7 @@ class ReportSightingContentTest {
                   isOffline = true,
                   savedOffline = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -406,7 +455,7 @@ class ReportSightingContentTest {
                   savedOffline = true,
                   isNoMatchingAlertSelected = true,
                   selectedAlertId = "alert_1",
-                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", "Cat")),
+                  nearbyAlerts = listOf(NearbyAlertOption("alert_1", "Milo", Species.CAT)),
               )
       )
     }
@@ -448,7 +497,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange cat",
+                        species = Species.CAT,
                         photoUrl = "https://example.com/photo.jpg",
                     ),
                 ),
@@ -481,7 +530,7 @@ class ReportSightingContentTest {
                     NearbyAlertOption(
                         alertId = "alert_1",
                         petName = "Milo",
-                        description = "Orange tabby",
+                        species = Species.CAT,
                     ),
                 ),
         )

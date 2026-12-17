@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.components
 
+import android.content.res.Resources
 import android.graphics.DashPathEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,8 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.model.formatKm
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.ui.theme.SpottedTheme
@@ -32,8 +35,8 @@ import org.osmdroid.views.overlay.Polygon
  * The legend of the likely area, e.g. "Most likely area · 400 m": metres under 1 km (rounded to 10
  * m), then kilometres, like the other distances of the app ([formatKm]).
  */
-fun likelyAreaLegend(radiusMeters: Double): String =
-    "Most likely area · ${formatKm(radiusMeters / METERS_PER_KM)}"
+fun likelyAreaLegend(radiusMeters: Double, resources: Resources): String =
+    resources.getString(R.string.likely_area_legend, formatKm(radiusMeters / METERS_PER_KM))
 
 /**
  * The legend shown over a map with a likely area (Figma 07 and My alert): a red dot, the same red
@@ -53,7 +56,7 @@ fun LikelyAreaLegend(radiusMeters: Double, testTag: String, modifier: Modifier =
     Spacer(Modifier.width(8.dp))
     // On the text, so tests read it whether or not they merge the tree
     Text(
-        likelyAreaLegend(radiusMeters),
+        likelyAreaLegend(radiusMeters, LocalResources.current),
         style = jakarta(12, 16f, 600, SpottedTheme.colors.ink),
         modifier = Modifier.testTag(testTag),
     )

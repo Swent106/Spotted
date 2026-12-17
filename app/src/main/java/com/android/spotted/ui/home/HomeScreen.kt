@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -607,13 +608,13 @@ private fun Header(
     )
     HeaderButton(
         R.drawable.ic_gear,
-        "Settings",
+        stringResource(R.string.home_settings),
         onSettingsClick,
         HomeScreenTestTags.SETTINGS_BUTTON,
     )
     HeaderButton(
         R.drawable.ic_bell,
-        "Notifications",
+        stringResource(R.string.home_notifications),
         onNotificationsClick,
         HomeScreenTestTags.NOTIFICATIONS_BUTTON,
         badgeCount = pendingSightings,
@@ -797,17 +798,22 @@ private fun PetBubble(
     onClick: () -> Unit,
 ) {
   val colors = SpottedTheme.colors
+  val resources = LocalResources.current
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier =
           Modifier.width(PET_BUBBLE_SIZE)
               .clickable(
                   onClickLabel =
-                      if (alert != null) "See ${name}'s alert" else "See ${name}'s profile",
+                      stringResource(
+                          if (alert != null) R.string.home_see_alert else R.string.home_see_profile,
+                          name,
+                      ),
                   onClick = onClick,
               )
               .semantics {
-                if (alert != null) stateDescription = missingDetail(alert.lostAtMillis, nowMillis)
+                if (alert != null)
+                    stateDescription = missingDetail(alert.lostAtMillis, nowMillis, resources)
               }
               .testTag(HomeScreenTestTags.petCard(petId)),
   ) {

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.android.spotted.R
-import com.android.spotted.model.Pet.Species
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.text.SimpleDateFormat
@@ -181,7 +181,7 @@ private fun WaitingRow(
               .padding(horizontal = 14.dp, vertical = 12.dp)
               .testTag(HomeScreenTestTags.waitingRow(sighting.id)),
   ) {
-    val title = sighting.petName ?: speciesName(sighting.species)
+    val title = sighting.petName ?: stringResource(sighting.species.labelRes())
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -350,10 +350,6 @@ private fun CheckCircle() {
 internal fun sentMessage(sighting: WaitingSighting): String =
     sighting.petName?.let { stringResource(R.string.home_sighting_sent_pet, it) }
         ?: stringResource(R.string.home_sighting_sent)
-
-/** "Dog", "Cat", "Other". */
-internal fun speciesName(species: Species): String =
-    species.name.lowercase().replaceFirstChar(Char::titlecase)
 
 /**
  * "14:32" when [millis] is on the same day as [nowMillis], else "24 Nov, 14:32", as a sighting can

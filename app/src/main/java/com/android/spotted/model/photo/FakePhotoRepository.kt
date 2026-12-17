@@ -10,6 +10,17 @@ class FakePhotoRepository : PhotoRepository {
 
   var failure: Throwable? = null
 
+  /** What [checkPhoto] fails with; null means every photo passes the check. */
+  var checkFailure: Throwable? = null
+
+  /** Local URIs passed to [checkPhoto], in order. */
+  val checkedUris = mutableListOf<String>()
+
+  override suspend fun checkPhoto(localUri: String): Result<Unit> {
+    checkedUris += localUri
+    return checkFailure?.let { Result.failure(it) } ?: Result.success(Unit)
+  }
+
   /** Uploaded photos, as a map from the returned URL to the local URI that was uploaded. */
   val uploadedPhotos: Map<String, String>
     get() = photos.toMap()

@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,10 +34,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.ui.components.avatarKind
@@ -50,17 +54,16 @@ import com.android.spotted.ui.theme.jakarta
  *
  * @param sex Picks "him", "her" or, when unknown, "them".
  */
-fun petHomeMessage(helperCount: Int, sex: Sex): String {
-  if (helperCount <= 0) return "One short step helps the next owner, and it's optional."
-  val pronoun =
+fun petHomeMessage(helperCount: Int, sex: Sex, resources: Resources): String {
+  if (helperCount <= 0) return resources.getString(R.string.pet_home_no_helper)
+  // One sentence per pronoun: other languages change more than the pronoun
+  val sentence =
       when (sex) {
-        Sex.MALE -> "him"
-        Sex.FEMALE -> "her"
-        Sex.UNKNOWN -> "them"
+        Sex.MALE -> R.plurals.pet_home_helpers_him
+        Sex.FEMALE -> R.plurals.pet_home_helpers_her
+        Sex.UNKNOWN -> R.plurals.pet_home_helpers_them
       }
-  val people = if (helperCount == 1) "1 neighbour" else "$helperCount neighbours"
-  return "$people helped you find $pronoun. " +
-      "Two short steps help the next owner, and both are optional."
+  return resources.getQuantityString(sentence, helperCount, helperCount)
 }
 
 /**
@@ -84,6 +87,8 @@ fun PetHomeCelebrationContent(
     onHowFound: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False once the owner told how the pet was found: the details are saved only once. */
+    showHowFound: Boolean = true,
 ) {
   BackHandler(onBack = onSkip)
   val colors = SpottedTheme.colors
@@ -114,7 +119,7 @@ fun PetHomeCelebrationContent(
         )
       }
       Text(
-          "Home safe · alert closed",
+          stringResource(R.string.pet_home_chip),
           style = jakarta(13, 18f, 700, colors.safeChipText),
           modifier =
               Modifier.padding(top = 20.dp)
@@ -124,7 +129,7 @@ fun PetHomeCelebrationContent(
                   .testTag(MyAlertScreenTestTags.FOUND_CHIP),
       )
       Text(
-          "$petName is home!",
+          stringResource(R.string.pet_home_title, petName),
           style = jakarta(34, 40f, 800, colors.ink, TextAlign.Center),
           modifier =
               Modifier.fillMaxWidth()
@@ -132,7 +137,7 @@ fun PetHomeCelebrationContent(
                   .testTag(MyAlertScreenTestTags.FOUND_TITLE),
       )
       Text(
-          petHomeMessage(helperCount, sex),
+          petHomeMessage(helperCount, sex, LocalResources.current),
           style = jakarta(16, 22f, 500, colors.textSecondary, TextAlign.Center),
           modifier =
               Modifier.fillMaxWidth()
@@ -156,23 +161,28 @@ fun PetHomeCelebrationContent(
                     .height(50.dp)
                     .testTag(MyAlertScreenTestTags.FOUND_THANK_HELPERS),
         ) {
-          Text("Thank your helpers", style = jakarta(16, 20f, 700, colors.onAccent))
+          Text(
+              stringResource(R.string.thank_your_helpers),
+              style = jakarta(16, 20f, 700, colors.onAccent),
+          )
         }
       }
-      Button(
-          onClick = onHowFound,
-          colors = ButtonDefaults.buttonColors(containerColor = colors.blueTint),
-          shape = RoundedCornerShape(14.dp),
-          modifier =
-              Modifier.fillMaxWidth()
-                  .heightIn(min = 50.dp)
-                  .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
-      ) {
-        Text(
-            "How was $petName found?",
-            style = jakarta(16, 20f, 700, colors.ink, TextAlign.Center),
-            modifier = Modifier.fillMaxWidth(),
-        )
+      if (showHowFound) {
+        Button(
+            onClick = onHowFound,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.blueTint),
+            shape = RoundedCornerShape(14.dp),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag(MyAlertScreenTestTags.FOUND_HOW_FOUND),
+        ) {
+          Text(
+              stringResource(R.string.found_form_title, petName),
+              style = jakarta(16, 20f, 700, colors.ink, TextAlign.Center),
+              modifier = Modifier.fillMaxWidth(),
+          )
+        }
       }
       TextButton(
           onClick = onSkip,
@@ -180,7 +190,7 @@ fun PetHomeCelebrationContent(
               Modifier.align(Alignment.CenterHorizontally)
                   .testTag(MyAlertScreenTestTags.FOUND_SKIP),
       ) {
-        Text("Skip for now", style = jakarta(14, 18f, 600, colors.blueText))
+        Text(stringResource(R.string.skip_for_now), style = jakarta(14, 18f, 600, colors.blueText))
       }
     }
   }

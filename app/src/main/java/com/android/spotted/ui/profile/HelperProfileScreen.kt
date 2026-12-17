@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Copilot.
 package com.android.spotted.ui.profile
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -126,9 +128,9 @@ fun HelperProfileContent(
         state.trust?.let { TrustLevelCard(it, state.thanksCount) }
         PetsBroughtHome(state.petsBroughtHome)
         Shortcuts(state.sightingsCount, navigation)
-        SectionLabel("BADGES")
+        SectionLabel(stringResource(R.string.helper_profile_badges))
         Badges(state)
-        SectionLabel("HELPERS AROUND YOU THIS YEAR")
+        SectionLabel(stringResource(R.string.helper_profile_leaderboard))
         Leaderboard(state.petsBroughtHome)
       }
       Box(Modifier.fillMaxWidth().navigationBarsPadding(), Alignment.Center) {
@@ -162,7 +164,7 @@ private fun Header(state: HelperProfileUiState) {
         state.photoUrl?.let { url ->
           AsyncImage(
               model = url,
-              contentDescription = "Profile photo",
+              contentDescription = stringResource(R.string.helper_profile_photo),
               contentScale = ContentScale.Crop,
               modifier = Modifier.matchParentSize().clip(CircleShape),
           )
@@ -184,8 +186,8 @@ private fun Header(state: HelperProfileUiState) {
           )
         }
         Text(
-            if (state.homeArea.isBlank()) "Helping out nearby"
-            else "Helping out in ${state.homeArea}",
+            if (state.homeArea.isBlank()) stringResource(R.string.helper_profile_helping_nearby)
+            else stringResource(R.string.helper_profile_helping_in, state.homeArea),
             style = jakarta(10, 17f, FontWeight.Medium, SpottedTheme.colors.textSecondary),
             maxLines = 1,
             modifier = Modifier.testTag(HelperProfileTestTags.AREA),
@@ -202,13 +204,7 @@ private fun Header(state: HelperProfileUiState) {
  */
 @Composable
 private fun TrustLevelCard(trust: TrustScore, thanksCount: Int?) {
-  val label =
-      when (trust.level) {
-        TrustLevel.NEW -> "New"
-        TrustLevel.LOW -> "Low"
-        TrustLevel.TRUSTED -> "Trusted"
-        TrustLevel.VERY_TRUSTED -> "Very trusted"
-      }
+  val label = stringResource(trust.level.labelRes())
   Column(
       verticalArrangement = Arrangement.spacedBy(12.dp),
       modifier =
@@ -218,17 +214,16 @@ private fun TrustLevelCard(trust: TrustScore, thanksCount: Int?) {
               .padding(18.dp),
   ) {
     Text(
-        "TRUST LEVEL",
+        stringResource(R.string.helper_profile_trust_level),
         style = jakarta(11, 14f, FontWeight.Bold, SpottedTheme.colors.textLabel),
     )
     Text(
-        "★ $label",
+        stringResource(R.string.helper_profile_trust_level_value, label),
         style = jakarta(25, 33f, FontWeight.ExtraBold, SpottedTheme.colors.onAccent),
         modifier = Modifier.testTag(HelperProfileTestTags.TRUST_LEVEL),
     )
     Text(
-        if (trust.judged == 1) "Based on 1 judged sighting"
-        else "Based on ${trust.judged} judged sightings",
+        pluralStringResource(R.plurals.helper_profile_judged, trust.judged, trust.judged),
         style = jakarta(13, 17f, FontWeight.Medium, SpottedTheme.colors.statText),
         modifier = Modifier.testTag(HelperProfileTestTags.TRUST_JUDGED),
     )
@@ -243,8 +238,19 @@ private fun TrustLevelCard(trust: TrustScore, thanksCount: Int?) {
 }
 
 /** "♥ Thanked once by owners", or "♥ Thanked 4 times by owners". */
+@Composable
 internal fun thanksLabel(count: Int): String =
-    if (count == 1) "♥ Thanked once by owners" else "♥ Thanked $count times by owners"
+    pluralStringResource(R.plurals.helper_profile_thanked, count, count)
+
+/** Label of a trust level: "New", "Low", "Trusted" or "Very trusted". */
+@StringRes
+internal fun TrustLevel.labelRes(): Int =
+    when (this) {
+      TrustLevel.NEW -> R.string.trust_level_new
+      TrustLevel.LOW -> R.string.trust_level_low
+      TrustLevel.TRUSTED -> R.string.trust_level_trusted
+      TrustLevel.VERY_TRUSTED -> R.string.trust_level_very_trusted
+    }
 
 /** Blue card: how many pets the user helped bring home. */
 @Composable
@@ -258,12 +264,12 @@ private fun PetsBroughtHome(count: Int) {
               .padding(18.dp),
   ) {
     Text(
-        if (count == 1) "1 pet brought home" else "$count pets brought home",
+        pluralStringResource(R.plurals.helper_profile_pets_brought_home, count, count),
         style = jakarta(25, 33f, FontWeight.ExtraBold, SpottedTheme.colors.onAccent),
         modifier = Modifier.testTag(HelperProfileTestTags.PETS_BROUGHT_HOME),
     )
     Text(
-        "Thanks to sightings you reported and their owners confirmed",
+        stringResource(R.string.helper_profile_pets_brought_home_detail),
         style = jakarta(13, 17f, FontWeight.Medium, SpottedTheme.colors.statText),
     )
   }
@@ -280,16 +286,32 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun Badges(state: HelperProfileUiState) {
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-    Badge("First find", R.drawable.ic_badge_first_find, earned = state.hasFirstFind)
-    Badge("5 confirmed", R.drawable.ic_badge_confirmed, earned = state.hasFiveConfirmed)
+    Badge(
+        R.string.helper_profile_badge_first_find,
+        "first_find",
+        R.drawable.ic_badge_first_find,
+        earned = state.hasFirstFind,
+    )
+    Badge(
+        R.string.helper_profile_badge_five_confirmed,
+        "five_confirmed",
+        R.drawable.ic_badge_confirmed,
+        earned = state.hasFiveConfirmed,
+    )
     // Not tracked yet: sightings don't record the time of day
-    Badge("Night walker", R.drawable.ic_badge_night_walker, earned = false)
+    Badge(
+        R.string.helper_profile_badge_night_walker,
+        "night_walker",
+        R.drawable.ic_badge_night_walker,
+        earned = false,
+    )
   }
 }
 
 /** A badge; not earned yet, it is greyed out. */
 @Composable
-private fun RowScope.Badge(label: String, icon: Int, earned: Boolean) {
+private fun RowScope.Badge(@StringRes labelRes: Int, name: String, icon: Int, earned: Boolean) {
+  val label = stringResource(labelRes)
   Column(
       verticalArrangement = Arrangement.spacedBy(8.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -298,7 +320,7 @@ private fun RowScope.Badge(label: String, icon: Int, earned: Boolean) {
               .clip(RoundedCornerShape(18.dp))
               .background(SpottedTheme.colors.surface)
               .padding(vertical = 14.dp)
-              .testTag(HelperProfileTestTags.badge(label)),
+              .testTag(HelperProfileTestTags.badge(name)),
   ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -350,12 +372,12 @@ private fun Leaderboard(petsBroughtHome: Int) {
     ) {
       Text("1", style = jakarta(13, 17f, FontWeight.ExtraBold, SpottedTheme.colors.blueText))
       Text(
-          "You",
+          stringResource(R.string.helper_profile_you),
           style = jakarta(15, 20f, FontWeight.ExtraBold, SpottedTheme.colors.ink),
           modifier = Modifier.weight(1f),
       )
       Text(
-          if (petsBroughtHome == 1) "1 pet" else "$petsBroughtHome pets",
+          pluralStringResource(R.plurals.helper_profile_pets, petsBroughtHome, petsBroughtHome),
           style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.textSecondary),
       )
     }

@@ -26,7 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,7 +108,7 @@ fun NotificationsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       SpottedTopBar(
-          title = "Notifications",
+          title = stringResource(R.string.notifications_title),
           onBack = onBack,
           backTestTag = NotificationsScreenTestTags.BACK_BUTTON,
       )
@@ -132,7 +134,7 @@ private fun Body(
             iconColor = SpottedTheme.colors.error,
             iconBackground = SpottedTheme.colors.errorTint,
             title = state.errorMessage,
-            text = "Check your connection and try again.",
+            text = stringResource(R.string.notifications_error_text),
             tag = NotificationsScreenTestTags.ERROR,
             onRetry = onRetry,
             retryTag = NotificationsScreenTestTags.RETRY,
@@ -142,8 +144,8 @@ private fun Body(
             icon = R.drawable.ic_notifications,
             iconColor = SpottedTheme.colors.blueText,
             iconBackground = SpottedTheme.colors.blueTint,
-            title = "No new sightings",
-            text = "When someone reports seeing one of your pets, it shows up here.",
+            title = stringResource(R.string.notifications_empty_title),
+            text = stringResource(R.string.notifications_empty_text),
             tag = NotificationsScreenTestTags.EMPTY,
         )
     else -> {
@@ -195,14 +197,17 @@ private fun NotificationRow(
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(
-          "Someone saw ${notification.petName}",
+          stringResource(R.string.notifications_someone_saw, notification.petName),
           style = jakarta(15, 20f, FontWeight.SemiBold, SpottedTheme.colors.ink),
       )
       Text(
-          timeAgo(notification.seenAtMillis, nowMillis),
+          timeAgo(notification.seenAtMillis, nowMillis, LocalResources.current),
           style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
       )
     }
-    Text("Review", style = jakarta(13, 16f, 700, SpottedTheme.colors.blueText))
+    Text(
+        stringResource(R.string.notifications_review),
+        style = jakarta(13, 16f, 700, SpottedTheme.colors.blueText),
+    )
   }
 }

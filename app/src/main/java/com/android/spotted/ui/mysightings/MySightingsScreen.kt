@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -215,7 +216,7 @@ private fun SightingRow(row: MySightingRow, nowMillis: Long, onOpen: (String) ->
       Text(
           stringResource(
               R.string.my_sightings_seen,
-              timeAgo(row.seenAtMillis, nowMillis),
+              timeAgo(row.seenAtMillis, nowMillis, LocalResources.current),
               row.place,
           ),
           style = jakarta(12, 16f, FontWeight.Medium, SpottedTheme.colors.textSecondary),

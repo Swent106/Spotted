@@ -22,6 +22,9 @@ class ScriptedPreferencesRepository : NotificationPreferencesRepository {
 
   override fun observePreferences(uid: String): Flow<Result<NotificationPreferences>> = reads
 
-  override suspend fun savePreferences(uid: String, preferences: NotificationPreferences) =
-      error("not used")
+  override suspend fun savePreferences(
+      uid: String,
+      preferences: NotificationPreferences,
+      before: NotificationPreferences?,
+  ): Result<Unit> = error("not used")
 }

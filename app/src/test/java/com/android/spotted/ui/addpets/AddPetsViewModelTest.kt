@@ -16,6 +16,7 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -351,8 +352,28 @@ class AddPetsViewModelTest {
     assertNull(saved.photoUrl)
   }
 
+  // #687: a refused photo says why; the pet is still saved without it
+  @Test
+  fun savePet_withARefusedPhoto_savesThePetWithoutIt_andShowsTheReason() = runTest {
+    photoRepository.failure = PhotoTooNarrowException("content://photos/milo", 4000, 200)
+    fillForm(name = "Milo", species = Species.CAT)
+    viewModel.onPhotoAdded("content://photos/milo")
+
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(
+        AddPetsMessage.Resource(com.android.spotted.R.string.photo_too_narrow),
+        state.errorMessage,
+    )
+    assertFalse(state.isSaving)
+    assertNull(savedPets().single().photoUrl)
+  }
+
   @Test
   fun onPhotoAdded_keepsTheOrderIgnoresDuplicatesAndStopsAtTheLimit() {
+
     val uris = List(Pet.MAX_PHOTOS) { "content://photos/$it" }
 
     uris.forEach(viewModel::onPhotoAdded)

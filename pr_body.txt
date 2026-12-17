@@ -1,0 +1,53 @@
+## What
+Each sighting card shows who reported it, as the short name from #699 ("Marc D."), or
+"A Spotted user" when there is none (account deleted, or saved before #699).
+
+- **`MyAlertViewModel`**: `reporterNames` in the state, read once per reporter (new
+  `userRepository`, wired in its `Factory`). A failed read is tried again with the next sightings.
+  A blocked reporter's name goes with their sightings, and comes back when unblocked.
+- **`AlertDetailViewModel`**: the same, for the public sightings only, through the
+  `userRepository` it already had. A newer alert load cancels the reads.
+- **Screens**: the name under the title on every My alert card (dismissed and hidden ones too),
+  and under "time · place" on Alert detail (`myAlertReporter_<id>`,
+  `alertDetail_sightingReporter_<id>`).
+
+## Why
+Issue #678: the Figma shows it, and the owner can't tell whether two sightings come from the
+same person.
+
+## Good to know
+- A name that can't be read never hides a sighting nor shows an error: the card says
+  "A Spotted user".
+- No rules, model or repository change in this PR.
+
+## How to test
+1. With two accounts named "Marc Dupont" and "Sofia Rossi", report a sighting on someone's alert
+   from each.
+2. The owner's My alert and Alert detail show "Marc D." and "Sofia R." on their cards.
+3. Delete Marc's account: his card shows "A Spotted user".
+
+## Acceptance criteria
+- [x] Each sighting card shows the reporter's first name and initial, or "A Spotted user".
+- [x] Nothing else from the reporter's profile can be read (#699).
+- [x] Rules tests (#699).
+- [x] ViewModel and UI tests for a name and for no name.
+
+## Architecture
+- [x] `MyAlertViewModel` now depends on `UserRepository`: <update `docs/architecture/` or say why
+  not>
+
+## Tests
+- `MyAlertReporterNamesTest` (7), `AlertDetailReporterNamesTest` (4): names by reporter,
+  no name, failed read, read once, retry, blocked and unblocked, late answers.
+- androidTest: `MyAlertReporterNameTest` (2), `AlertDetailSightingsTest` (2 new): name on each
+  card, fallback, the reporter's id never shown, light and dark.
+- 24 bugs were injected one at a time (15 in the ViewModels, 9 in the screens and the string):
+  each made a test fail. Not covered by a test: the `Factory` passing `userRepository`.
+
+## Results
+- `./gradlew check ktfmtCheck`: pass.
+- `connectedDebugAndroidTest`: <to fill in>
+
+Closes #678
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

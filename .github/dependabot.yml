@@ -1,0 +1,13 @@
+# Portions of this file were generated with the help of Claude (Anthropic).
+# The actions are pinned to a SHA, which doesn't update by itself: Dependabot
+# opens a PR that updates the SHA and the version in the comment next to it.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    # "/" covers every workflow in .github/workflows
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      # Dependabot adds the colon: "chore(ci): bump ..."
+      prefix: "chore(ci)"

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Sex
 import com.android.spotted.model.Pet.Species
@@ -48,6 +49,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class MyAlertContentTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -325,7 +327,7 @@ class MyAlertContentTest {
     node(MyAlertScreenTestTags.SCREEN).assertDoesNotExist()
     node(MyAlertScreenTestTags.MAP).assertDoesNotExist()
     node(MyAlertScreenTestTags.FOUND_MESSAGE)
-        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.UNKNOWN))
+        .assertTextEquals(petHomeMessage(helperCount = 1, sex = Sex.UNKNOWN, resources = resources))
   }
 
   @Test
