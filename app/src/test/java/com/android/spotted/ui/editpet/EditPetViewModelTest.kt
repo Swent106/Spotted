@@ -1034,6 +1034,51 @@ class EditPetViewModelTest {
     assertFalse(loaded.copy(isOffline = false, saving = true).canDelete)
   }
 
+  // Text cleaning (#684): a name must have something visible, and is saved without hidden
+  // characters
+  @Test
+  fun invisibleName_cannotBeSaved() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("\u3164\u200B")
+        assertFalse(viewModel.uiState.value.canSave)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(0, petRepository.updateCalls)
+        assertEquals("Buddy", petRepository.getPet("pet-1").getOrThrow().name)
+      }
+
+  @Test
+  fun save_savesTheTextCleaned() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("Rex\u202E\n")
+        viewModel.onBreedChanged(" Lab\nrador ")
+        viewModel.onDescriptionChanged("Friendly\uFEFF\r\nWears a red collar")
+        viewModel.onAllergiesChanged(listOf("\u200B", " Beef\t"))
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = petRepository.getPet("pet-1").getOrThrow()
+        assertEquals("Rex", saved.name)
+        assertEquals("Lab rador", saved.breed)
+        assertEquals("Friendly\nWears a red collar", saved.note)
+        assertEquals(listOf("Beef"), saved.allergies)
+      }
+
+  @Test
+  fun onNameChanged_atTheLimit_neverKeepsHalfAnEmoji() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH - 1) + "\uD83D\uDC15")
+
+        assertEquals("n".repeat(Pet.MAX_NAME_LENGTH - 1), viewModel.uiState.value.name)
+      }
+
   private suspend fun TestScope.loadedViewModel(
       pet: Pet,
       network: FakeNetworkMonitor? = null,
