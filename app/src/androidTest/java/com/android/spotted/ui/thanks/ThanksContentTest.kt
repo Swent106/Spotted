@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 /** UI tests for [ThanksContent], the "Thank your helpers" step after "My pet is home" (#468). */
 @RunWith(AndroidJUnit4::class)
 class ThanksContentTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -61,8 +63,8 @@ class ThanksContentTest {
     setContent(loaded)
 
     composeTestRule.onNodeWithText("Thank your helpers").assertIsDisplayed()
-    composeTestRule.onNodeWithText(helperLabel(marc)).assertIsDisplayed()
-    composeTestRule.onNodeWithText(helperLabel(sofia)).assertIsDisplayed()
+    composeTestRule.onNodeWithText(helperLabel(marc, resources)).assertIsDisplayed()
+    composeTestRule.onNodeWithText(helperLabel(sofia, resources)).assertIsDisplayed()
   }
 
   @Test
@@ -128,7 +130,9 @@ class ThanksContentTest {
   fun thanked_helperIsMarkedAndCannotBePicked() {
     setContent(loaded.copy(helpers = listOf(marc.copy(thanked = true), sofia)))
 
-    composeTestRule.onNodeWithText("✓ Thanked · ${helperLabel(marc)}").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("✓ Thanked · ${helperLabel(marc, resources)}")
+        .assertIsDisplayed()
     node(ThanksScreenTestTags.helper("marc")).assertIsNotEnabled()
     node(ThanksScreenTestTags.helper("marc")).performClick()
     assertEquals(emptyList<String>(), toggled)

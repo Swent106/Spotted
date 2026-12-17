@@ -3,6 +3,7 @@
 package com.android.spotted.ui.myalert
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.paint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,7 +69,7 @@ fun FoundFormScreen(
   LaunchedEffect(state.sent) { if (state.sent) onDone() }
   FoundFormContent(
       state = state,
-      petName = state.alert?.petName ?: "your pet",
+      petName = state.alert?.petName ?: stringResource(R.string.found_form_your_pet),
       onLocationChange = viewModel::setLocation,
       onHowChange = viewModel::setHow,
       onConditionChange = viewModel::setCondition,
@@ -108,8 +110,8 @@ fun FoundFormContent(
       verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     SpottedTopBar(
-        title = "How was $petName found?",
-        subtitle = "Optional · helps the app learn",
+        title = stringResource(R.string.found_form_title, petName),
+        subtitle = stringResource(R.string.found_form_subtitle),
         onBack = back,
         backTestTag = FoundFormScreenTestTags.BACK,
     )
@@ -126,21 +128,20 @@ fun FoundFormContent(
       }
 
       FoundFormCard(
-          title = "WHERE WAS $petName FOUND?",
+          title = stringResource(R.string.found_form_where, petName),
           testTag = FoundFormScreenTestTags.LOCATION_CARD,
       ) {
         MapPicker(
             location = state.foundLocation,
             radiusKm = 0,
             onLocationChange = onLocationChange,
-            title = "Where was $petName found?",
-            hint = "Tap the map to place a pin",
+            title = stringResource(R.string.found_form_where, petName),
             modifier = Modifier.fillMaxWidth().height(96.dp),
         )
       }
 
       FoundFormCard(
-          title = "HOW WAS $petName FOUND?",
+          title = stringResource(R.string.found_form_title, petName),
           testTag = FoundFormScreenTestTags.HOW_CARD,
       ) {
         ChipFlow {
@@ -148,7 +149,7 @@ fun FoundFormContent(
               .filter { it != FoundHow.UNKNOWN }
               .forEach { how ->
                 FormChip(
-                    text = foundHowLabel(how),
+                    text = stringResource(foundHowLabel(how)),
                     selected = state.how == how,
                     role = Role.RadioButton,
                     testTag = FoundFormScreenTestTags.howChip(how),
@@ -159,18 +160,20 @@ fun FoundFormContent(
       }
 
       FoundFormCard(
-          title = "HOW IS $petName?",
+          title = stringResource(R.string.found_form_how_is, petName),
           testTag = FoundFormScreenTestTags.CONDITION_CARD,
       ) {
         ChipFlow {
           FoundCondition.entries.forEach { condition ->
             FormChip(
                 text =
-                    when (condition) {
-                      FoundCondition.FINE -> "Fine"
-                      FoundCondition.INJURED -> "Injured"
-                      FoundCondition.UNKNOWN -> "I don't know"
-                    },
+                    stringResource(
+                        when (condition) {
+                          FoundCondition.FINE -> R.string.found_form_condition_fine
+                          FoundCondition.INJURED -> R.string.found_form_condition_injured
+                          FoundCondition.UNKNOWN -> R.string.found_form_dont_know
+                        }
+                    ),
                 selected = state.condition == condition,
                 role = Role.RadioButton,
                 testTag = FoundFormScreenTestTags.conditionChip(condition),
@@ -179,7 +182,7 @@ fun FoundFormContent(
           }
         }
         Text(
-            "Distance and time since $petName got lost are computed for you.",
+            stringResource(R.string.found_form_computed, petName),
             style = jakarta(12, 16f, FontWeight.Medium, colors.textSecondary),
         )
       }
@@ -206,7 +209,10 @@ fun FoundFormContent(
                 modifier = Modifier.height(20.dp),
             )
           } else {
-            Text("Send", style = jakarta(15, 20f, FontWeight.Bold, colors.onAccent))
+            Text(
+                stringResource(R.string.found_form_send),
+                style = jakarta(15, 20f, FontWeight.Bold, colors.onAccent),
+            )
           }
         }
         TextButton(
@@ -215,7 +221,7 @@ fun FoundFormContent(
             modifier = Modifier.fillMaxWidth().testTag(FoundFormScreenTestTags.SKIP),
         ) {
           Text(
-              "Skip",
+              stringResource(R.string.found_form_skip),
               style = jakarta(14, 18f, FontWeight.Bold, colors.textSecondary),
           )
         }
@@ -242,13 +248,14 @@ private fun FoundFormCard(title: String, testTag: String, content: @Composable (
   }
 }
 
-private fun foundHowLabel(how: FoundHow): String =
+@StringRes
+private fun foundHowLabel(how: FoundHow): Int =
     when (how) {
-      FoundHow.CAME_HOME_ALONE -> "Came home alone"
-      FoundHow.APP_SIGHTING -> "Through a Spotted sighting"
-      FoundHow.TAG_SCAN -> "Through its NFC tag"
-      FoundHow.NEIGHBOUR_OR_POSTER -> "Neighbour or poster"
-      FoundHow.SHELTER_OR_VET -> "Shelter or vet"
-      FoundHow.OTHER -> "Other"
-      FoundHow.UNKNOWN -> "I don't know"
+      FoundHow.CAME_HOME_ALONE -> R.string.found_form_how_came_home_alone
+      FoundHow.APP_SIGHTING -> R.string.found_form_how_app_sighting
+      FoundHow.TAG_SCAN -> R.string.found_form_how_tag_scan
+      FoundHow.NEIGHBOUR_OR_POSTER -> R.string.found_form_how_neighbour_or_poster
+      FoundHow.SHELTER_OR_VET -> R.string.found_form_how_shelter_or_vet
+      FoundHow.OTHER -> R.string.add_pets_species_other
+      FoundHow.UNKNOWN -> R.string.found_form_dont_know
     }

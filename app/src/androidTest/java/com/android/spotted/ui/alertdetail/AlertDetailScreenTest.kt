@@ -268,7 +268,11 @@ class AlertDetailScreenTest {
     // Named for TalkBack, and the target of the tap
     composeTestRule
         .onNodeWithTag(AlertDetailTestTags.OPEN_MAP)
-        .assertContentDescriptionEquals(OPEN_MAP_DESCRIPTION)
+        .assertContentDescriptionEquals(
+            InstrumentationRegistry.getInstrumentation()
+                .targetContext
+                .getString(R.string.alert_detail_open_map_description)
+        )
         .assertHasClickAction()
         .performClick()
 

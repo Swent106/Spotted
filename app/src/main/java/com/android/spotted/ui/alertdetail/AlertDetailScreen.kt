@@ -71,6 +71,7 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.sighting.LikelyArea
 import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
+import com.android.spotted.ui.addpets.labelRes
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.FullScreenPhotos
 import com.android.spotted.ui.components.LikelyAreaLegend
@@ -475,6 +476,7 @@ private fun MapHeader(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 48.dp),
     )
     // Named for TalkBack, which has no text to read on an icon
+    val openMapDescription = stringResource(R.string.alert_detail_open_map_description)
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -483,7 +485,7 @@ private fun MapHeader(
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(SpottedTheme.colors.surface)
-                .semantics { contentDescription = OPEN_MAP_DESCRIPTION }
+                .semantics { contentDescription = openMapDescription }
                 .clickable(
                     onClickLabel = stringResource(R.string.alert_detail_open_in_maps),
                     role = Role.Button,
@@ -539,8 +541,11 @@ private fun PetSummary(
     }
     Text(
         // The place's name once it is known, e.g. "Ouchy, Lausanne"; until then, the coordinates
-        "Lost ${timeAgo(alert.lostAtMillis, System.currentTimeMillis(), LocalResources.current)} · " +
-            (placeName ?: locationCoordinates(alert.lastKnownLocation)),
+        stringResource(
+            R.string.alert_detail_lost_at,
+            timeAgo(alert.lostAtMillis, System.currentTimeMillis(), LocalResources.current),
+            placeName ?: locationCoordinates(alert.lastKnownLocation),
+        ),
         style = jakarta(12, 17f, 600, SpottedTheme.colors.error),
         modifier = Modifier.testTag(AlertDetailTestTags.LOST_AT),
     )
@@ -641,12 +646,13 @@ private fun PetWarnings(alert: Alert) {
         stringResource(R.string.alert_detail_if_you_find, alert.petName.uppercase()),
         style = jakarta(11, 14f, 600, SpottedTheme.colors.textSecondary),
     )
+    val resources = LocalResources.current
     alert.petBehaviors
-        .sortedBy { it.displayName() }
+        .sortedBy { resources.getString(it.labelRes()) }
         .forEachIndexed { index, behavior ->
           WarningCard(
-              title = behavior.displayName(),
-              detail = behavior.warningDetail(),
+              title = stringResource(behavior.labelRes()),
+              detail = stringResource(behavior.warningDetailRes()),
               warning = true,
               valueTag = "${AlertDetailTestTags.BEHAVIOR_PREFIX}$index",
           )
@@ -769,9 +775,6 @@ private fun Context.openInMaps(location: Location) {
   }
 }
 
-/** What TalkBack reads for the button that opens the last seen place in the maps app. */
-internal const val OPEN_MAP_DESCRIPTION = "Open the last seen place in your maps app"
-
 /** Share of the screen's height taken by the map (Figma 07: 470 of 844). */
 private const val MAP_HEIGHT_FRACTION = 0.52f
 /** In landscape, the map's share of the width: the sheet gets the rest, full height. */
@@ -859,7 +862,7 @@ private fun LatestSightings(
           )
       sightings.isEmpty() ->
           Text(
-              "No sightings yet.",
+              stringResource(R.string.alert_detail_no_sightings),
               style = jakarta(13, 18f, 500, SpottedTheme.colors.textSecondary),
               modifier = Modifier.testTag(AlertDetailTestTags.NO_SIGHTINGS),
           )
@@ -907,7 +910,11 @@ private fun SightingVoteRow(
     number?.let { NumberPin(it, AlertDetailTestTags.sightingNumber(sighting.id)) }
     Spacer(Modifier.width(12.dp))
     Text(
-        "${timeAgo(sighting.seenAtMillis, System.currentTimeMillis(), LocalResources.current)} · $place",
+        stringResource(
+            R.string.sighting_time_place,
+            timeAgo(sighting.seenAtMillis, System.currentTimeMillis(), LocalResources.current),
+            place,
+        ),
         style = jakarta(13, 17f, 700, SpottedTheme.colors.ink),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -919,7 +926,10 @@ private fun SightingVoteRow(
     if (canVote || blockedOffline || vote?.alreadyVoted == true) {
       val color = if (canVote) SpottedTheme.colors.error else SpottedTheme.colors.textSecondary
       Text(
-          if (canVote || blockedOffline) "⚑ This looks false" else "✓ Flagged",
+          stringResource(
+              if (canVote || blockedOffline) R.string.alert_detail_flag_false
+              else R.string.alert_detail_flagged
+          ),
           style = jakarta(12, 16f, 700, color),
           modifier =
               Modifier.padding(start = 8.dp)
@@ -955,20 +965,12 @@ private fun SightingVoteRow(
 private fun locationCoordinates(location: Location) =
     "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
 
-private fun Behavior.displayName() =
+private fun Behavior.warningDetailRes() =
     when (this) {
-      Behavior.STRESSED_IN_CROWDS -> "Stressed in crowds"
-      Behavior.DOESNT_LIKE_BEING_TOUCHED -> "Doesn't like being touched"
-      Behavior.REACTIVE_TO_OTHER_ANIMALS -> "Reactive to other animals"
-      Behavior.FEARFUL_OF_STRANGERS -> "Fearful of strangers"
-    }
-
-private fun Behavior.warningDetail() =
-    when (this) {
-      Behavior.STRESSED_IN_CROWDS -> "Approach calmly and give them room."
-      Behavior.DOESNT_LIKE_BEING_TOUCHED -> "Please don't try to pet or pick them up."
-      Behavior.REACTIVE_TO_OTHER_ANIMALS -> "Keep some distance from other animals."
-      Behavior.FEARFUL_OF_STRANGERS -> "Crouch, call their name softly, don't grab them."
+      Behavior.STRESSED_IN_CROWDS -> R.string.alert_detail_behavior_stressed_in_crowds
+      Behavior.DOESNT_LIKE_BEING_TOUCHED -> R.string.alert_detail_behavior_doesnt_like_being_touched
+      Behavior.REACTIVE_TO_OTHER_ANIMALS -> R.string.alert_detail_behavior_reactive_to_other_animals
+      Behavior.FEARFUL_OF_STRANGERS -> R.string.alert_detail_behavior_fearful_of_strangers
     }
 
 @Preview(showBackground = true, name = "Alert detail", widthDp = 390, heightDp = 844)

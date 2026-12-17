@@ -94,16 +94,10 @@ class HardcodedTextTest {
      */
     val NOT_MIGRATED_YET =
         setOf(
-            "alertdetail/AlertDetailScreen.kt",
-            "myalert/FoundFormScreen.kt",
-            "myalert/MyAlertScreen.kt",
-            "myalert/PetHomeCelebration.kt",
-            "profile/HelperProfileScreen.kt",
             "report/ReportMissingScreen.kt",
             "scantag/ScanTagScreen.kt",
             "sighting/ReportSightingScreen.kt",
             "sighting/ReportSightingViewModel.kt",
-            "thanks/ThanksScreen.kt",
         )
 
     private const val LITERAL = "\"((?:[^\"\\\\\\n]|\\\\.)*)\""
