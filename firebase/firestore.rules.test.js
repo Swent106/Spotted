@@ -2702,6 +2702,8 @@ describe("Firestore photo access rules", () => {
 
     await assertSucceeds(writePhoto("user-1", "sighting-1_uuid"));
     await assertFails(writePhoto("user-2", "sighting-1_uuid"));
+    // A new id, so only the sighting's reporter can refuse it, not the photo's owner
+    await assertFails(writePhoto("user-2", "sighting-1_other"));
   });
 
   it("photo of a pet or sighting not saved yet: is allowed, the app uploads it first", async () => {
@@ -2712,6 +2714,8 @@ describe("Firestore photo access rules", () => {
   it("profile photo: the user's own is allowed, another user's is denied", async () => {
     await assertSucceeds(writePhoto("user-1", "profile_user-1"));
     await assertFails(writePhoto("user-2", "profile_user-1"));
+    // A profile photo nobody saved yet: only the profile's uid can refuse it
+    await assertFails(writePhoto("user-2", "profile_user-3"));
     await assertFails(writePhoto("user-1", "profile_user-1_extra"));
     // Without a uid, it is nobody's profile
     await assertFails(writePhoto("user-1", "profile_"));
