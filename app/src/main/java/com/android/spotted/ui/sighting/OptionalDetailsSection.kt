@@ -66,8 +66,7 @@ internal fun OptionalDetailsSection(
     detailsCount: Int,
     content: @Composable () -> Unit,
 ) {
-  val chevronRotation by
-      animateFloatAsState(targetValue = if (expanded) 90f else -90f, label = "chevron")
+  val chevronRotation by animateFloatAsState(targetValue = if (expanded) 90f else -90f)
   val stateText =
       stringResource(
           if (expanded) R.string.sighting_details_expanded else R.string.sighting_details_collapsed
