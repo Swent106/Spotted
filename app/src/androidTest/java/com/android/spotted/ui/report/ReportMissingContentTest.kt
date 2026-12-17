@@ -93,6 +93,9 @@ class ReportMissingContentTest {
     override suspend fun closeAlert(alertId: String, found: FoundDetails): Result<Unit> =
         Result.success(Unit)
 
+    override suspend fun addFoundDetails(alertId: String, found: FoundDetails): Result<Unit> =
+        Result.success(Unit)
+
     override suspend fun updateLastSeen(alertId: String, location: Location, seenAtMillis: Long) =
         Result.success(false)
 

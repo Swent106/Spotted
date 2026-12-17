@@ -102,6 +102,7 @@ class HardcodedTextTest {
             "report/ReportMissingScreen.kt",
             "scantag/ScanTagScreen.kt",
             "sighting/ReportSightingScreen.kt",
+            "sighting/ReportSightingViewModel.kt",
             "thanks/ThanksScreen.kt",
         )
 

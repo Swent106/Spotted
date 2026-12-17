@@ -201,7 +201,10 @@ fun PersonalInfoContent(
         )
         state.errorMessage?.let { message ->
           Text(
-              message,
+              when (message) {
+                is PersonalInfoMessage.Resource -> stringResource(message.id)
+                is PersonalInfoMessage.Text -> message.text
+              },
               Modifier.fillMaxWidth().testTag(PersonalInfoScreenTestTags.ERROR_MESSAGE),
               style =
                   jakarta(13, 18, FontWeight.SemiBold, SpottedTheme.colors.error, TextAlign.Center),

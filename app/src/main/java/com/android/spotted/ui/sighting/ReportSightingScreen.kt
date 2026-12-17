@@ -523,7 +523,10 @@ fun ReportSightingContent(
       // Error Message
       state.errorMessage?.let { msg ->
         Text(
-            msg,
+            when (msg) {
+              is ReportSightingMessage.Resource -> stringResource(msg.id)
+              is ReportSightingMessage.Text -> msg.text
+            },
             modifier = Modifier.fillMaxWidth().testTag(ReportSightingScreenTestTags.ERROR_MESSAGE),
             style = jakarta(13, 18f, 600, SpottedTheme.colors.error, TextAlign.Center),
         )
