@@ -190,6 +190,14 @@
     <string name="sighting_photo_gallery">Gallery</string>
     <string name="sighting_photo_no_animal">We couldn\'t see an animal in this photo. Choose another one.</string>
     <string name="sighting_photo_required">Add a photo: with no matching alert, it\'s how the owner will recognise their pet.</string>
+    <!-- Report sighting: the row that folds the direction and the chips (#677) -->
+    <string name="sighting_more_details">More details (optional)</string>
+    <plurals name="sighting_details_added">
+        <item quantity="one">%1$d detail added</item>
+        <item quantity="other">%1$d details added</item>
+    </plurals>
+    <string name="sighting_details_expanded">Expanded</string>
+    <string name="sighting_details_collapsed">Collapsed</string>
     <!-- Report sighting: optional details (chips) -->
     <string name="sighting_details_title">What was it doing?</string>
     <string name="sighting_details_subtitle">All optional · tap what you saw</string>

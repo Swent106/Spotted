@@ -128,6 +128,11 @@ class SightingDetailsSectionTest {
       ReportSightingScreen(viewModel = viewModel, onSubmitted = { submitted = true })
     }
 
+    // The details are folded behind "More details" (#677)
+    composeTestRule
+        .onNodeWithTag(OptionalDetailsSectionTestTags.TOGGLE)
+        .performScrollTo()
+        .performClick()
     composeTestRule
         .onNodeWithTag(SightingDetailsSectionTestTags.SECTION)
         .performScrollTo()
@@ -149,6 +154,16 @@ class SightingDetailsSectionTest {
     tap(CollarStatus.WORE_COLLAR)
     chip(AnimalCondition.INJURED).assertIsOff()
     chip(CollarStatus.WORE_COLLAR).assertIsNotSelected()
+
+    // Folding hides the chips but keeps what was chosen: it is still sent
+    composeTestRule
+        .onNodeWithTag(OptionalDetailsSectionTestTags.TOGGLE)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.onNodeWithTag(SightingDetailsSectionTestTags.SECTION).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(OptionalDetailsSectionTestTags.COUNT, useUnmergedTree = true)
+        .assertTextEquals("4 details added")
 
     composeTestRule
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)

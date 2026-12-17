@@ -35,6 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,6 +122,8 @@ fun ReportSightingContent(
           onPhotoSelected = onPhotoSelected,
           onCameraUnavailable = onCameraUnavailable,
       )
+  // Saveable, so the details stay open on rotation
+  var detailsExpanded by rememberSaveable { mutableStateOf(false) }
 
   Column(
       modifier =
@@ -456,19 +461,25 @@ fun ReportSightingContent(
         }
       }
 
-      DirectionPicker(
-          selectedHeadingDegrees = state.direction?.toDouble(),
-          onDirectionSelected = onDirectionSelected,
-      )
-
-      SightingDetailsSection(
-          state = state,
-          onActivityToggled = onActivityToggled,
-          onConditionToggled = onConditionToggled,
-          onReactionToggled = onReactionToggled,
-          onPlaceTypeSelected = onPlaceTypeSelected,
-          onCollarSelected = onCollarSelected,
-      )
+      // All optional, so folded by default: Send stays close to the required fields (#677)
+      OptionalDetailsSection(
+          expanded = detailsExpanded,
+          onExpandedChange = { detailsExpanded = it },
+          detailsCount = state.detailsCount,
+      ) {
+        DirectionPicker(
+            selectedHeadingDegrees = state.direction?.toDouble(),
+            onDirectionSelected = onDirectionSelected,
+        )
+        SightingDetailsSection(
+            state = state,
+            onActivityToggled = onActivityToggled,
+            onConditionToggled = onConditionToggled,
+            onReactionToggled = onReactionToggled,
+            onPlaceTypeSelected = onPlaceTypeSelected,
+            onCollarSelected = onCollarSelected,
+        )
+      }
 
       // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
       // app-wide banner says the phone is offline; this says what happens to the sighting
