@@ -6,12 +6,15 @@ import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.fakes.FakeNotificationRepository
 import com.android.spotted.model.fakes.FakeNotifier
+import com.android.spotted.model.fakes.FakeThanksRepository
 import com.android.spotted.model.fakes.ScriptedPreferencesRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.model.thanks.Thanks
+import com.android.spotted.model.thanks.ThanksRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.FirebaseFirestore
@@ -48,6 +51,7 @@ class SightingNotifierViewModelTest {
   private val repository = FakeNotificationRepository()
   private val notifier = FakeNotifier()
   private val preferences = FakeNotificationPreferencesRepository()
+  private val thanks = FakeThanksRepository()
   private var nowMillis = millisAt(hour = 12, minute = 0)
 
   @Before
@@ -69,6 +73,7 @@ class SightingNotifierViewModelTest {
           preferences,
           { nowMillis },
           ZoneOffset.UTC,
+          thanks,
       )
 
   @Test
@@ -252,6 +257,115 @@ class SightingNotifierViewModelTest {
     assertEquals("Alice's switch is not Bob's", listOf(BOBS), notifier.sightings)
   }
 
+  // ===================== Thanks received (#667) =====================
+
+  @Test
+  fun aNewThanks_isNotifiedOnce() = runTest {
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    thanks.thank(THANKS_MILO)
+
+    assertEquals(listOf(THANKS_MILO), notifier.thanks)
+    assertTrue(notifier.silentIds.isEmpty())
+
+    // Another thanks: only that one is news
+    thanks.thank(THANKS_LUNA)
+    assertEquals(listOf(THANKS_MILO, THANKS_LUNA), notifier.thanks)
+  }
+
+  @Test
+  fun thanksAlreadyReceivedWhenTheAppStarts_areNotNotified() = runTest {
+    thanks.thank(THANKS_MILO)
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    assertTrue("already received at launch", notifier.thanks.isEmpty())
+
+    // A restart, with the same thanks still there: nothing again
+    viewModel()
+    assertTrue(notifier.thanks.isEmpty())
+  }
+
+  @Test
+  fun withThanksTurnedOff_nothingIsNotified() = runTest {
+    preferences.savePreferences(ALICE.uid, NotificationPreferences(thanksReceived = false))
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    thanks.thank(THANKS_MILO)
+    assertTrue("thanks are turned off", notifier.thanks.isEmpty())
+
+    // Turned back on: the earlier thanks is not replayed, a new one is notified
+    preferences.savePreferences(ALICE.uid, NotificationPreferences())
+    thanks.thank(THANKS_LUNA)
+    assertEquals(listOf(THANKS_LUNA), notifier.thanks)
+  }
+
+  @Test
+  fun withSightingsTurnedOff_thanksAreStillNotified() = runTest {
+    preferences.savePreferences(ALICE.uid, NotificationPreferences(newSightingOnMyAlert = false))
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    thanks.thank(THANKS_MILO)
+
+    assertEquals(listOf(THANKS_MILO), notifier.thanks)
+  }
+
+  @Test
+  fun duringQuietHours_thanksArePostedSilently() = runTest {
+    preferences.savePreferences(ALICE.uid, NIGHTS_QUIET)
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    nowMillis = millisAt(hour = 23, minute = 30)
+    thanks.thank(THANKS_MILO)
+
+    assertEquals(listOf(THANKS_MILO), notifier.thanks)
+    assertEquals(listOf(THANKS_MILO.id), notifier.silentIds)
+  }
+
+  @Test
+  fun thanksToSomeoneElse_areNotNotified() = runTest {
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    thanks.thank(THANKS_MILO.copy(helperId = BOB.uid))
+
+    assertTrue(notifier.thanks.isEmpty())
+  }
+
+  @Test
+  fun unreadableThanks_notifyNothing_andSightingsGoOn() {
+    thanks.failure = RuntimeException("offline")
+    auth.currentUser.value = ALICE
+    viewModel()
+
+    repository.setPending(ALICE.uid, listOf(FIRST))
+
+    assertTrue(notifier.thanks.isEmpty())
+    assertEquals(listOf(FIRST), notifier.sightings)
+  }
+
+  @Test
+  fun thanksThatThrowWhenRead_stillLetSightingsBeNotified() {
+    auth.currentUser.value = ALICE
+    SightingNotifierViewModel(
+        auth,
+        repository,
+        notifier,
+        preferences,
+        { nowMillis },
+        ZoneOffset.UTC,
+        ThrowingThanksRepository(),
+    )
+
+    repository.setPending(ALICE.uid, listOf(FIRST))
+
+    assertEquals(listOf(FIRST), notifier.sightings)
+  }
+
   @Test
   fun factory_buildsTheViewModel() {
     // The Factory uses the real Firebase singletons, which don't exist in a unit test
@@ -288,6 +402,13 @@ class SightingNotifierViewModelTest {
         preferences: NotificationPreferences,
         before: NotificationPreferences?,
     ): Result<Unit> = error("broken")
+  }
+
+  /** Thanks whose reading throws instead of returning a failure. */
+  private class ThrowingThanksRepository : ThanksRepository by FakeThanksRepository() {
+    override fun observeThanksReceived(helperId: String): Flow<Result<List<Thanks>>> = flow {
+      error("broken")
+    }
   }
 
   /** [AuthRepository] whose signed-in user is set directly by the test. */
@@ -327,5 +448,18 @@ class SightingNotifierViewModelTest {
     val FIRST = seen("first")
     val SECOND = seen("second")
     val BOBS = seen("bobs")
+
+    /** Bob thanks Alice for her sighting on his alert. */
+    val THANKS_MILO =
+        Thanks(
+            alertId = "milo-alert",
+            ownerId = "bob",
+            helperId = "alice",
+            sightingId = "s1",
+            petName = "Milo",
+            thankedAtMillis = 100L,
+        )
+    val THANKS_LUNA =
+        THANKS_MILO.copy(alertId = "luna-alert", petName = "Luna", thankedAtMillis = 200L)
   }
 }

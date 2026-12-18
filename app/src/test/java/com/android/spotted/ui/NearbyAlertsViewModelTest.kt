@@ -14,6 +14,7 @@ import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.Notifier
 import com.android.spotted.model.notification.QuietHours
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.model.thanks.Thanks
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import java.time.LocalDateTime
@@ -278,6 +279,8 @@ class NearbyAlertsViewModelTest {
     val silentIds = mutableListOf<String>()
 
     override fun notifySighting(notification: SightingNotification, silent: Boolean) = Unit
+
+    override fun notifyThanks(thanks: Thanks, silent: Boolean) = Unit
 
     override fun notifyNearbyAlert(alert: Alert, distanceKm: Double, silent: Boolean) {
       alertIds += alert.id

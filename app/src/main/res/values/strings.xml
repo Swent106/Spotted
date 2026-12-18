@@ -327,6 +327,9 @@
     <string name="notification_sighting_text">Tap to review this sighting</string>
     <string name="notification_nearby_alert_title">%1$s is lost %2$s from your home</string>
     <string name="notification_nearby_alert_text">Tap to see the alert</string>
+    <string name="notification_channel_thanks">Thanks</string>
+    <string name="notification_thanks_title">%1$s\'s owner thanked you</string>
+    <string name="notification_thanks_text">Thanks for your sighting. Tap to see your profile</string>
     <string name="delete_account_confirm_title">Delete your account?</string>
     <string name="delete_account_confirm_text">Your profile, pets and alerts will be deleted. This can\'t be undone.</string>
     <string name="delete_account_confirm_delete">Delete</string>
@@ -573,7 +576,7 @@
         <item quantity="other">%1$d pets</item>
     </plurals>
     <!-- Thanks -->
-    <string name="thanks_optional">Optional</string>
+    <string name="thanks_optional">Optional · they get a notification</string>
     <string name="thanks_empty">Nobody to thank yet: no sighting was confirmed on this alert.</string>
     <string name="thanks_who_helped">WHO HELPED?</string>
     <string name="thanks_hint">Only people whose sightings you confirmed are listed.</string>

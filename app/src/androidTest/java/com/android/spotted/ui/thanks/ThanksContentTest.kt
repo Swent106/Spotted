@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.spotted.R
 import com.android.spotted.ui.theme.SpottedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -177,6 +178,16 @@ class ThanksContentTest {
     node(ThanksScreenTestTags.SEND).assertIsNotEnabled()
     node(ThanksScreenTestTags.SKIP).performClick()
     assertEquals(1, clicks("skip"))
+  }
+
+  @Test
+  fun subtitle_saysHelpersGetANotification() {
+    setContent(loaded)
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // A thanks now sends the helper a notification (#667)
+    composeTestRule.onNodeWithText(context.getString(R.string.thanks_optional)).assertIsDisplayed()
+    composeTestRule.onNodeWithText("they get a notification", substring = true).assertIsDisplayed()
   }
 
   @Test

@@ -4,15 +4,17 @@ package com.android.spotted.model.fakes
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.notification.Notifier
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.model.thanks.Thanks
 
 /**
- * [Notifier] that records what would have been posted, in [sightings] and [nearbyAlerts], and the
- * ids of the ones posted silently in [silentIds].
+ * [Notifier] that records what would have been posted, in [sightings], [nearbyAlerts] and [thanks],
+ * and the ids of the ones posted silently in [silentIds].
  */
 class FakeNotifier : Notifier {
   val sightings = mutableListOf<SightingNotification>()
   val nearbyAlerts = mutableListOf<Pair<Alert, Double>>()
-  /** Sighting ids and alert ids of the notifications posted silently. */
+  val thanks = mutableListOf<Thanks>()
+  /** Sighting, alert and thanks ids of the notifications posted silently. */
   val silentIds = mutableListOf<String>()
 
   override fun notifySighting(notification: SightingNotification, silent: Boolean) {
@@ -23,5 +25,10 @@ class FakeNotifier : Notifier {
   override fun notifyNearbyAlert(alert: Alert, distanceKm: Double, silent: Boolean) {
     nearbyAlerts += alert to distanceKm
     if (silent) silentIds += alert.id
+  }
+
+  override fun notifyThanks(thanks: Thanks, silent: Boolean) {
+    this.thanks += thanks
+    if (silent) silentIds += thanks.id
   }
 }

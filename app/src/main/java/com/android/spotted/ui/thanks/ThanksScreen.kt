@@ -116,7 +116,6 @@ fun ThanksContent(
         stringResource(R.string.thank_your_helpers),
         onBack,
         backTestTag = ThanksScreenTestTags.BACK_BUTTON,
-        // No notification is sent for a thanks yet, so the screen doesn't promise one
         subtitle = stringResource(R.string.thanks_optional),
     )
     Column(
