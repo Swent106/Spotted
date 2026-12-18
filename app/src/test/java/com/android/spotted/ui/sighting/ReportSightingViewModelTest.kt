@@ -1356,6 +1356,36 @@ class ReportSightingViewModelTest {
     assertTrue(complete.withDetails().canSubmit)
   }
 
+  @Test
+  fun detailsCount_isZeroWithoutDetails_andUnknownPlaceOrCollarDontCount() {
+    val none = ReportSightingUiState()
+    assertEquals(0, none.detailsCount)
+    assertEquals(
+        0,
+        none.copy(placeType = PlaceType.UNKNOWN, collar = CollarStatus.UNKNOWN).detailsCount,
+    )
+  }
+
+  @Test
+  fun detailsCount_countsTheDirectionEachChipThePlaceAndTheCollar() {
+    val state =
+        ReportSightingUiState(
+            direction = 90,
+            activities = setOf(AnimalActivity.EATING, AnimalActivity.HIDING),
+            conditions = setOf(AnimalCondition.INJURED),
+            reactions = setOf(AnimalReaction.HID),
+            placeType = PlaceType.GARDEN,
+            collar = CollarStatus.NO_COLLAR,
+        )
+
+    assertEquals(7, state.detailsCount)
+    // Each kind counts on its own, so dropping one from the sum would fail one of these
+    assertEquals(1, ReportSightingUiState(direction = 0).detailsCount)
+    assertEquals(1, ReportSightingUiState(reactions = setOf(AnimalReaction.HID)).detailsCount)
+    assertEquals(1, ReportSightingUiState(placeType = PlaceType.PARK).detailsCount)
+    assertEquals(1, ReportSightingUiState(collar = CollarStatus.WORE_COLLAR).detailsCount)
+  }
+
   // ===================== Sending while offline =====================
 
   @Test

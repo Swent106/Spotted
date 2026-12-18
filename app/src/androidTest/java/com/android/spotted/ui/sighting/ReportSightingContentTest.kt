@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -88,6 +89,31 @@ class ReportSightingContentTest {
         .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
         .performScrollTo()
         .assertIsDisplayed()
+  }
+
+  @Test
+  fun onOpening_theOptionalDetailsAreFolded_andTheirRowSitsJustBeforeSend() {
+    composeTestRule.setContent { ReportSightingContent(state = ReportSightingUiState()) }
+
+    // Neither the direction nor the chips are there until the row is opened
+    composeTestRule.onNodeWithTag("sighting_noIdea").assertDoesNotExist()
+    composeTestRule.onNodeWithTag(SightingDetailsSectionTestTags.SECTION).assertDoesNotExist()
+    // Both measured at the same scroll position
+    val send =
+        composeTestRule
+            .onNodeWithTag(ReportSightingScreenTestTags.SUBMIT_BUTTON)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+    val row =
+        composeTestRule
+            .onNodeWithTag(OptionalDetailsSectionTestTags.TOGGLE)
+            .getUnclippedBoundsInRoot()
+    assertTrue("The details row should be above Send", row.bottom <= send.top)
+
+    composeTestRule.onNodeWithTag(OptionalDetailsSectionTestTags.TOGGLE).performClick()
+    composeTestRule.onNodeWithTag("sighting_noIdea").assertExists()
+    composeTestRule.onNodeWithTag(SightingDetailsSectionTestTags.SECTION).assertExists()
   }
 
   @Test

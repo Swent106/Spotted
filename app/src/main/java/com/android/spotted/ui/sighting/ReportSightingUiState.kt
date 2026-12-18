@@ -79,4 +79,17 @@ data class ReportSightingUiState(
    */
   val isPhotoMissing: Boolean
     get() = isNoMatchingAlertSelected && photoUri == null
+
+  /**
+   * How many optional details are chosen, shown on the folded "More details" row (#677): the
+   * direction, each chip, and the place and collar unless unknown.
+   */
+  val detailsCount: Int
+    get() =
+        (if (direction != null) 1 else 0) +
+            activities.size +
+            conditions.size +
+            reactions.size +
+            (if (placeType != PlaceType.UNKNOWN) 1 else 0) +
+            (if (collar != CollarStatus.UNKNOWN) 1 else 0)
 }

@@ -35,6 +35,7 @@ import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.personalinfo.PersonalInfoScreenTestTags
 import com.android.spotted.ui.report.ReportMissingScreenTestTags
 import com.android.spotted.ui.settings.SettingsScreenTestTags
+import com.android.spotted.ui.sighting.OptionalDetailsSectionTestTags
 import com.android.spotted.ui.sighting.ReportSightingScreenTestTags
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
@@ -251,7 +252,9 @@ abstract class EndToEndTest {
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
     }
-    // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
+    // The passerby says the pet went north-east: NE is 45 degrees clockwise from north. The
+    // direction is folded behind "More details" (#677)
+    node(OptionalDetailsSectionTestTags.TOGGLE).performScrollTo().performClick()
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
     waitUntil("\"Submit\" should be enabled after the alert loads") {
       runCatching {
