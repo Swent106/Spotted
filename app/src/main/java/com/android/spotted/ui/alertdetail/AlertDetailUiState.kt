@@ -29,6 +29,8 @@ import com.android.spotted.model.sighting.SightingStatus
  * @property moderationErrorMessage failure of a block or a report; null otherwise.
  * @property likelyArea where the pet most likely is, from the confirmed [sightings]; null until the
  *   owner confirms one.
+ * @property reporterNames the short name of each reporter ("Marc D."), by reporter ID; absent while
+ *   unknown, when the read fails or when they have none: the card then says "A Spotted user".
  * @property sightingPlaces where each sighting was seen, e.g. "Ouchy, Lausanne", by sighting ID;
  *   absent while unknown or when the place can't be named.
  */
@@ -50,6 +52,7 @@ data class AlertDetailUiState(
     val moderationErrorMessage: String? = null,
     val likelyArea: LikelyArea? = null,
     val sightingPlaces: Map<String, String> = emptyMap(),
+    val reporterNames: Map<String, String> = emptyMap(),
 ) {
   /** Someone else's alert can be reported, and its owner blocked. */
   val canModerate: Boolean

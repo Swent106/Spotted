@@ -36,6 +36,8 @@ import com.android.spotted.model.trust.TrustLevel
  * @property reportedSightingIds Sightings reported from this screen, which can't be reported again.
  * @property moderationErrorMessage Failure of a block or a report; null otherwise. Kept apart from
  *   [errorMessage], so a block or a report never clears an unrelated error.
+ * @property reporterNames The short name of each reporter ("Marc D."), by reporter ID; absent while
+ *   unknown, when the read fails or when they have none: the card then says "A Spotted user".
  * @property isOffline The phone has no connection: confirming and restoring a sighting update the
  *   reporter's trust on the server, so they are disabled ([canConfirmOrRestore]). Dismissing is a
  *   plain write that is sent later, so it stays possible.
@@ -67,6 +69,7 @@ data class MyAlertUiState(
     val moderationErrorMessage: String? = null,
     val reportedSightingIds: Set<String> = emptySet(),
     val isOffline: Boolean = false,
+    val reporterNames: Map<String, String> = emptyMap(),
 ) {
   /** "It's my pet" and "Restore" can be used: they need the server (trust score). */
   val canConfirmOrRestore: Boolean

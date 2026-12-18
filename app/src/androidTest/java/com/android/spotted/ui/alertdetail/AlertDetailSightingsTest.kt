@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -155,6 +156,33 @@ class AlertDetailSightingsTest {
     setContent(emptyMap(), STATE.copy(sightings = emptyList()))
 
     node(AlertDetailTestTags.NO_SIGHTINGS).assertIsDisplayed()
+  }
+
+  // #678: who reported each sighting
+
+  @Test
+  fun eachSighting_showsItsOwnReportersName() {
+    val bySofia = SIGHTING.copy(id = "s-2", reporterId = "sofia")
+    setContent(
+        emptyMap(),
+        STATE.copy(
+            sightings = listOf(SIGHTING, bySofia),
+            reporterNames = mapOf("marc" to "Marc D.", "sofia" to "Sofia R."),
+        ),
+    )
+
+    node(AlertDetailTestTags.sightingReporter("s-1")).assertTextEquals("Marc D.")
+    node(AlertDetailTestTags.sightingReporter("s-2")).assertTextEquals("Sofia R.")
+  }
+
+  @Test
+  fun unknownName_showsASpottedUser_neverTheReportersId() {
+    setContent(emptyMap(), darkTheme = true)
+
+    node(AlertDetailTestTags.sightingReporter("s-1")).assertTextEquals("A Spotted user")
+    composeTestRule
+        .onAllNodesWithText("marc", substring = true, ignoreCase = true, useUnmergedTree = true)
+        .assertCountEquals(0)
   }
 
   private companion object {
