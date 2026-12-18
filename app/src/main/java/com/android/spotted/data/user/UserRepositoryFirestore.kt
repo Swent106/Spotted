@@ -18,6 +18,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -82,9 +83,10 @@ class UserRepositoryFirestore(
   /**
    * Saves the profile: an edit sends only the fields that differ from [loaded], or every field
    * without it. The short name others see is saved in the same batch, so both are saved or refused
-   * together; an edit sends it only when it sends the name, so a stale phone never brings back an
-   * old one. `createdAt` is never changed: the vote rules read it to require an account at least 7
-   * days old, and the Firestore rules require it and never let it change.
+   * together; an edit sends it only when it sends the name, or when the account has none yet (see
+   * [nameMissingInPublic]), so a stale phone never brings back an old one. `createdAt` is never
+   * changed: the vote rules read it to require an account at least 7 days old, and the Firestore
+   * rules require it and never let it change.
    * - A profile that already exists (on the server, or in this phone's cache when offline) is an
    *   edit, which may be made offline: it is merged without `createdAt` (so the stored one is kept;
    *   an old profile without one gets the server time) and returns at once (see [startWrite]); a
@@ -119,13 +121,16 @@ class UserRepositoryFirestore(
               // server time (@ServerTimestamp), the only value the rules accept for them
               val fields =
                   if (stored.contains(CREATED_AT_FIELD)) changed else changed + CREATED_AT_FIELD
+              val publicName = if (NAME_FIELD in fields) user.name else nameMissingInPublic(stored)
               // Nothing to send
-              if (fields.isEmpty()) return@firestoreResult
+              if (fields.isEmpty() && publicName == null) return@firestoreResult
               startWrite(rejections, profile, WriteKind.PROFILE) {
                 firestore
                     .batch()
-                    .set(it, document, SetOptions.mergeFields(fields))
-                    .apply { if (NAME_FIELD in fields) savePublicProfile(user) }
+                    .apply {
+                      if (fields.isNotEmpty()) set(it, document, SetOptions.mergeFields(fields))
+                      if (publicName != null) savePublicProfile(user.uid, publicName)
+                    }
                     .commit()
               }
             } else {
@@ -139,7 +144,7 @@ class UserRepositoryFirestore(
                   firestore
                       .batch()
                       .set(it, document, SetOptions.merge())
-                      .savePublicProfile(user)
+                      .savePublicProfile(user.uid, user.name)
                       .commit()
                 }
               }
@@ -148,12 +153,32 @@ class UserRepositoryFirestore(
       }
 
   /**
-   * Adds the public profile of [user] to this batch: its short name, or no document without one.
+   * Adds the public profile of user [uid], called [name], to this batch: their short name, or no
+   * document without one.
    */
-  private fun WriteBatch.savePublicProfile(user: UserProfile): WriteBatch {
-    val publicProfile = publicProfiles.document(user.uid)
-    val shortName = shortNameOf(user.name) ?: return delete(publicProfile)
+  private fun WriteBatch.savePublicProfile(uid: String, name: String): WriteBatch {
+    val publicProfile = publicProfiles.document(uid)
+    val shortName = shortNameOf(name) ?: return delete(publicProfile)
     return set(publicProfile, mapOf(SHORT_NAME_FIELD to shortName))
+  }
+
+  /**
+   * The name to publish for an account saved before short names existed (#678): the one in
+   * [stored], as this phone's copy may be older. Null when the account has a short name already, or
+   * can't have one. Also null when the server can't tell, e.g. offline: the next save online
+   * publishes it.
+   */
+  private suspend fun nameMissingInPublic(stored: DocumentSnapshot): String? {
+    if (stored.metadata.isFromCache) return null
+    val name = stored.getString(NAME_FIELD)?.takeIf { shortNameOf(it) != null } ?: return null
+    return withContext(Dispatchers.IO) {
+      try {
+        val public = Tasks.await(publicProfiles.document(stored.id).get(Source.SERVER))
+        name.takeUnless { public.exists() }
+      } catch (unknown: ExecutionException) {
+        null
+      }
+    }
   }
 
   /**
