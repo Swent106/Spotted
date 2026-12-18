@@ -360,6 +360,75 @@ class UserRepositoryFirestoreTest {
     assertEquals("Alex Martin", repository.getUser(currentUserId()).getOrThrow().name)
   }
 
+  // An account saved before #678 has no public profile until its next save online
+
+  @Test
+  fun saveUser_editWithoutRenaming_createsAMissingPublicProfile() = runTest {
+    val loaded = accountWithoutPublicProfile()
+
+    repository.saveUser(loaded.copy(alertRadiusKm = 10), loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals(mapOf("shortName" to "Jamie D."), onServer(publicProfileDocument()).data)
+    assertEquals(10, repository.getUser(currentUserId()).getOrThrow().alertRadiusKm)
+  }
+
+  @Test
+  fun saveUser_withoutAnyChange_createsAMissingPublicProfile() = runTest {
+    val loaded = accountWithoutPublicProfile()
+
+    repository.saveUser(loaded, loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals(mapOf("shortName" to "Jamie D."), onServer(publicProfileDocument()).data)
+    assertEquals(loaded, repository.getUser(currentUserId()).getOrThrow())
+  }
+
+  @Test
+  fun saveUser_missingPublicProfile_isCreatedFromTheStoredName_notFromAnOldCopy() = runTest {
+    val loaded = accountWithoutPublicProfile()
+    // Renamed since by another phone, with a version of the app without short names
+    withContext(Dispatchers.IO) { Tasks.await(profileDocument().update("name", "Alex Martin")) }
+
+    repository.saveUser(loaded.copy(alertRadiusKm = 10), loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals("Alex M.", onServer(publicProfileDocument()).getString("shortName"))
+  }
+
+  @Test
+  fun saveUser_offlineEdit_returnsAtOnce_andTheNextOneOnlineCreatesThePublicProfile() = runTest {
+    val loaded = accountWithoutPublicProfile()
+    val moved = loaded.copy(alertRadiusKm = 10)
+
+    firestore.whileOffline {
+      assertTrue(returnsWithoutWaitingForServer { repository.saveUser(moved, loaded) }.isSuccess)
+    }
+    firestore.awaitServerAnswers()
+    // Offline, the name on the phone may be old: it is not published
+    assertFalse(onServer(publicProfileDocument()).exists())
+
+    repository.saveUser(moved.copy(homeArea = "Geneva"), moved).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals("Jamie D.", onServer(publicProfileDocument()).getString("shortName"))
+  }
+
+  @Test
+  fun saveUser_editWithoutRenaming_doesNotRewriteAnExistingPublicProfile() = runTest {
+    val loaded = jamie().copy(name = "Jamie Dupont")
+    repository.saveUser(loaded).getOrThrow()
+    // Different from the name on purpose, so a rewrite would show
+    withContext(Dispatchers.IO) {
+      Tasks.await(publicProfileDocument().set(mapOf("shortName" to "Untouched")))
+    }
+
+    repository.saveUser(loaded.copy(alertRadiusKm = 10), loaded).getOrThrow()
+
+    rejections.assertReported(emptyList(), firestore)
+    assertEquals("Untouched", onServer(publicProfileDocument()).getString("shortName"))
+  }
+
   @Test
   fun getShortName_isReadByAnotherUser_whoStillCannotReadTheProfile() = runTest {
     repository.saveUser(jamie().copy(name = "Jamie Dupont")).getOrThrow()
@@ -396,6 +465,14 @@ class UserRepositoryFirestoreTest {
     assertFalse(onServer(profileDocument()).exists())
     assertFalse(onServer(publicProfileDocument()).exists())
     assertNull(repository.getShortName(currentUserId()).getOrThrow())
+  }
+
+  /** Saves "Jamie Dupont" as before #678: a profile, but no public profile. */
+  private suspend fun accountWithoutPublicProfile(): UserProfile {
+    val user = jamie().copy(name = "Jamie Dupont")
+    repository.saveUser(user).getOrThrow()
+    withContext(Dispatchers.IO) { Tasks.await(publicProfileDocument().delete()) }
+    return user
   }
 
   private fun jamie() =
