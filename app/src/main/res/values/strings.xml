@@ -401,7 +401,8 @@
     <string name="moderation_block">Block</string>
     <string name="moderation_cancel">Cancel</string>
     <string name="moderation_block_title">Block this person?</string>
-    <string name="moderation_block_message">You won’t see their sightings or alerts any more, and they won’t know. You can unblock them in Settings.</string>
+    <string name="moderation_owner_blocked">Blocked. You won’t see their alerts any more.</string>
+    <string name="moderation_block_message">You won’t see their sightings or alerts any more, and they won’t know.</string>
     <string name="moderation_block_confirm">Block</string>
     <string name="moderation_report_title">Report this person</string>
     <string name="moderation_report_message">Why are you reporting them? Spotted’s team reviews every report. They won’t see it.</string>

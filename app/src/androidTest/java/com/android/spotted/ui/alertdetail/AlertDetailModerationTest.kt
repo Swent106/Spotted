@@ -1,6 +1,9 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.alertdetail
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -64,6 +67,9 @@ class AlertDetailModerationTest {
     show(AlertDetailUiState(alert = ALERT))
 
     node(AlertDetailTestTags.REPORT_OWNER).performScrollTo().performClick()
+    // The reasons are one group of choices for TalkBack
+    node(ModerationTestTags.REASONS)
+        .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
     node(ModerationTestTags.REPORT_SEND).assertIsNotEnabled()
     node(ModerationTestTags.reason(ReportReason.FAKE_SIGHTING)).performClick()
     node(ModerationTestTags.REPORT_SEND).assertIsEnabled().performClick()

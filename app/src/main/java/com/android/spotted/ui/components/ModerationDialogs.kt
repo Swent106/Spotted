@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,9 @@ object ModerationTestTags {
   const val REPORT_DIALOG = "moderation_reportDialog"
   const val REPORT_SEND = "moderation_reportSend"
   const val REPORT_CANCEL = "moderation_reportCancel"
+
+  /** The row of reasons in the Report dialog, one group of choices. */
+  const val REASONS = "moderation_reasons"
 
   fun reason(reason: ReportReason) = "moderation_reason_${reason.name}"
 }
@@ -119,9 +123,11 @@ fun ReportDialog(onSend: (ReportReason) -> Unit, onDismiss: () -> Unit) {
       confirmTag = ModerationTestTags.REPORT_SEND,
       cancelTag = ModerationTestTags.REPORT_CANCEL,
   ) {
+    // One group of choices, so TalkBack reads the reasons together
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.selectableGroup().testTag(ModerationTestTags.REASONS),
     ) {
       ReportReason.entries.forEach { option ->
         ReasonChip(option, selected = option == reason, onClick = { reason = option })

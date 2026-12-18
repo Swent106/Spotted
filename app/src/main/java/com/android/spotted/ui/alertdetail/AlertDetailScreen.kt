@@ -181,8 +181,14 @@ fun AlertDetailScreen(
       if (state.isOwnAlert) emptyMap()
       else state.sightings.associate { it.id to key(it.id) { voteViewModel(it.id) } }
   val voteStates = voteViewModels.mapValues { (_, vm) -> vm.uiState.collectAsState().value }
-  // Their alerts are hidden from now on: nothing left to show
-  LaunchedEffect(state.ownerBlocked) { if (state.ownerBlocked) onBack() }
+  // Their alerts are hidden from now on: nothing left to show. Say it worked, as My alert does
+  val ownerBlockedText = stringResource(R.string.moderation_owner_blocked)
+  LaunchedEffect(state.ownerBlocked) {
+    if (state.ownerBlocked) {
+      Toast.makeText(context, ownerBlockedText, Toast.LENGTH_SHORT).show()
+      onBack()
+    }
+  }
   // "Reported. Thank you.": shown once, then cleared
   LaunchedEffect(state.moderationMessage) {
     state.moderationMessage?.let {
