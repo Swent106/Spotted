@@ -18,4 +18,5 @@ commit_message.txt
 # Kotlin compiler caches (Kotlin 2.x)
 .kotlin/
 firebase/node_modules/
+firebase/scripts/node_modules/
 pr_body.txt

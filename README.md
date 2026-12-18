@@ -184,6 +184,7 @@ it and how to add an offline action) is in [`docs/offline.md`](docs/offline.md).
 | Instrumented | `app/src/androidTest/` | Compose screens (`…Content`), Firestore repositories against the emulator | see below |
 | End-to-end | `app/src/androidTest/.../e2e/` | Whole user flows through the real app, several accounts, Firebase emulators | see below |
 | Security rules | `firebase/firestore.rules.test.js` | Every Firestore rule, including the attacks it must refuse | see below |
+| Admin scripts | `firebase/scripts/*.test.js` | The one-off maintenance scripts ([`firebase/scripts/README.md`](firebase/scripts/README.md)), against the emulators | see below |
 
 Instrumented and end-to-end tests need an emulator or a phone (`adb devices`) **and** the
 Firebase emulators. CI runs them the same way:
@@ -199,6 +200,10 @@ firebase emulators:exec --project spotted-fd9bf --only auth,firestore \
 # Security rules tests
 npm ci --prefix firebase
 firebase emulators:exec --project demo-spotted-rules --only firestore "npm test --prefix firebase"
+
+# Admin scripts tests
+npm ci --prefix firebase/scripts
+firebase emulators:exec --project demo-spotted-scripts --only auth,firestore "npm test --prefix firebase/scripts"
 
 # Before opening a PR
 ./gradlew check ktfmtCheck
