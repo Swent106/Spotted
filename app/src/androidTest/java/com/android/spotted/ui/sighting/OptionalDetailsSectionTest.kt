@@ -1,11 +1,17 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -18,7 +24,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +62,35 @@ class OptionalDetailsSectionTest {
 
     toggle().performTouchInput { swipeDown() }
     content().assertIsDisplayed()
+  }
+
+  @Test
+  fun inAScrollingForm_aDragOnTheRowScrollsTheForm_andADragDownStillOpensIt() {
+    val scroll = ScrollState(0)
+    composeTestRule.setContent {
+      var expanded by remember { mutableStateOf(false) }
+      Column(Modifier.height(400.dp).verticalScroll(scroll)) {
+        Spacer(Modifier.height(300.dp))
+        OptionalDetailsSection(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            detailsCount = 0,
+        ) {
+          Text(DETAILS)
+        }
+        Spacer(Modifier.height(600.dp))
+      }
+    }
+
+    // Started on the row, a drag up scrolls the form and leaves the details folded
+    toggle().performTouchInput { swipeUp(startY = bottom, endY = top) }
+    composeTestRule.runOnIdle { assertTrue("the form didn't scroll", scroll.value > 0) }
+    content().assertDoesNotExist()
+
+    val scrolled = composeTestRule.runOnIdle { scroll.value }
+    toggle().performTouchInput { swipeDown(startY = top, endY = bottom) }
+    content().assertExists()
+    composeTestRule.runOnIdle { assertTrue("the form didn't scroll", scroll.value < scrolled) }
   }
 
   @Test

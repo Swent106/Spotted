@@ -5,9 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,13 +18,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.android.spotted.R
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
+import kotlin.math.abs
 
 object OptionalDetailsSectionTestTags {
   /** The "More details (optional)" row that opens and folds the details. */
@@ -72,14 +76,9 @@ internal fun OptionalDetailsSection(
           if (expanded) R.string.sighting_details_expanded else R.string.sighting_details_collapsed
       )
   val openDragPx = with(LocalDensity.current) { OPEN_DRAG_DP.dp.toPx() }
-  var dragged by remember { mutableFloatStateOf(0f) }
-  val dragState = rememberDraggableState { delta ->
-    dragged += delta
-    if (!expanded && dragged > openDragPx) {
-      dragged = 0f
-      onExpandedChange(true)
-    }
-  }
+  val currentExpanded by rememberUpdatedState(expanded)
+  val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+  val rowGesture = remember { RowGesture() }
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(
@@ -88,12 +87,31 @@ internal fun OptionalDetailsSection(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .background(SpottedTheme.colors.surface)
-                .clickable(role = Role.Button) { onExpandedChange(!expanded) }
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Vertical,
-                    onDragStarted = { dragged = 0f },
-                )
+                // A finger that moved was a drag, not a tap: it must not fold what it opened
+                .clickable(role = Role.Button) {
+                  if (!rowGesture.moved) onExpandedChange(!expanded)
+                }
+                .onGloballyPositioned { rowGesture.coordinates = it }
+                .pointerInput(openDragPx) {
+                  // Watches the drag without consuming it, so the form still scrolls when the
+                  // finger starts on the row. Measured on the screen, not in the row, which
+                  // moves with the scroll.
+                  awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+                    val startY = rowGesture.screenY(down.position)
+                    rowGesture.moved = false
+                    while (true) {
+                      val change =
+                          awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull {
+                            it.id == down.id
+                          } ?: break
+                      if (!change.pressed) break
+                      val dragged = rowGesture.screenY(change.position) - startY
+                      if (abs(dragged) > viewConfiguration.touchSlop) rowGesture.moved = true
+                      if (!currentExpanded && dragged > openDragPx) currentOnExpandedChange(true)
+                    }
+                  }
+                }
                 .semantics { stateDescription = stateText }
                 .padding(horizontal = 18.dp, vertical = 16.dp)
                 .testTag(OptionalDetailsSectionTestTags.TOGGLE),
@@ -131,4 +149,17 @@ internal fun OptionalDetailsSection(
       }
     }
   }
+}
+
+/** The drag on the row, read by its gesture and its tap. Not state: nothing redraws with it. */
+private class RowGesture {
+  /** Where the row is now: the form scrolls it under the finger during a drag. */
+  var coordinates: LayoutCoordinates? = null
+
+  /** True once the finger moved further than a tap allows since it touched the row. */
+  var moved = false
+
+  /** The y on the screen of [position], a point in the row. */
+  fun screenY(position: Offset): Float =
+      coordinates?.takeIf { it.isAttached }?.localToRoot(position)?.y ?: position.y
 }
