@@ -61,7 +61,6 @@ Spotted turns the people around you into a search network. The owner posts an al
 | Thank your helpers (the helpers are picked; the screen is in review) | 🚧 In progress |
 | Block and report users (rules and repositories done; screens in progress) | 🚧 In progress |
 | Offline: actions that need the server say why they are disabled | 🚧 In progress |
-| Smart location estimate (the Gemini prompt is built; the call is in progress) | 🚧 In progress |
 | Badges on the helper profile | 🚧 Shown, not counted yet |
 | Push notifications with the app closed | 📋 Planned (needs Cloud Functions) |
 
@@ -125,7 +124,7 @@ View (Compose) → ViewModel → repository interface (model/) → implementatio
 | Package | What it holds |
 |---|---|
 | `model/<domain>/` | Plain Kotlin data classes, repository **interfaces** and pure business rules (e.g. `LikelyAreaEstimation.kt`, `TrustScore.kt`, `VoteRules.kt`). No Android or Firebase types. |
-| `data/<domain>/` | The implementations: Firestore, DataStore, WorkManager, NFC, GPS, ML Kit, Overpass. The only place that imports Firebase. |
+| `data/<domain>/` | The implementations: Firestore, DataStore, WorkManager, NFC, GPS, ML Kit. The only place that imports Firebase. |
 | `ui/<feature>/` | One folder per screen: `<Feature>Screen.kt` (View), `<Feature>ViewModel.kt` and `<Feature>UiState.kt`. Shared composables live in `ui/components/`, colours and fonts in `ui/theme/`. |
 | `MainActivity.kt` | The navigation graph. `MainViewModel` picks the first screen (sign-in, onboarding or Home). |
 
@@ -165,7 +164,7 @@ it and how to add an offline action) is in [`docs/offline.md`](docs/offline.md).
 | Pet is home | When the owner marks the pet as found: a celebration screen, then the optional "How was it found?" form, saved on the alert | `Alert`, `ui/myalert` (`FoundForm…`, `PetHomeCelebration.kt`) |
 | Sightings | Report a sighting with GPS (or a place picked on the map), time, compass direction, what the animal was doing, and a photo checked on the phone by ML Kit (animal detected, species pre-filled). Impossible sightings are refused. | `sighting`, `photo`, `ui/sighting` |
 | My sightings | Each sighting the user sent, and what became of it (waiting, confirmed, not the owner's pet, hidden by votes, pet home…) | `sighting`, `ui/mysightings` |
-| My alert and likely area | The owner sees the sightings on a map and in a list, confirms or dismisses them, and sees the area where the pet most likely is (`LikelyAreaEstimation`, from the confirmed sightings and the time since). Nearby places from OpenStreetMap (Overpass) are ready for the smart location estimate, which isn't wired yet. | `sighting`, `places`, `smartlocation`, `ui/myalert` |
+| My alert and likely area | The owner sees the sightings on a map and in a list, confirms or dismisses them, and sees the area where the pet most likely is (`LikelyAreaEstimation`, from the confirmed sightings and the time since). | `sighting`, `ui/myalert` |
 | Trust and votes | Each helper has a trust score from confirmed and false sightings. Other users can flag a false sighting; enough votes hide it, and the owner can restore it. | `trust`, `vote`, `ui/vote`, `ui/profile` |
 | Moderation | Blocked users' alerts are hidden from Home; blocking and reporting are enforced by the rules (screens in progress, #415) | `moderation` |
 | Thanks | After the pet is home, the owner picks which helpers to thank, among those with a confirmed sighting (screen in review, #468) | `thanks`, `ui/thanks` |
