@@ -62,6 +62,7 @@ class LinkTagViewModel(
 
   private val linker = TagLinker(petTagRepository)
   private var linkJob: Job? = null
+  private var phoneJob: Job? = null
 
   init {
     loadPet()
@@ -78,6 +79,15 @@ class LinkTagViewModel(
 
   fun onShowEmailChanged(show: Boolean) {
     if (isEditable()) _uiState.update { it.copy(showEmail = show) }
+  }
+
+  /**
+   * Reads the owner's profile again after [LinkTagUiState.phoneLoadFailed]; ignored otherwise, and
+   * while a read is still running, so a late failure can't overwrite a newer success.
+   */
+  fun retryOwnerPhone() {
+    if (phoneJob?.isActive == true) return
+    if (isEditable() && _uiState.value.phoneLoadFailed) loadOwnerPhone()
   }
 
   /**
@@ -134,6 +144,11 @@ class LinkTagViewModel(
         loadOwner().getOrElse {
           return Result.failure(it)
         }
+    // The profile was read: the phone row shows the number, even if it failed to load when the
+    // screen opened. showPhone becomes what this link uses, so the row matches the tag.
+    _uiState.update {
+      it.copy(ownerPhone = owner.phone.trim(), phoneLoadFailed = false, showPhone = showPhone)
+    }
     // The owner's current number: if it was removed since the screen opened, the tag doesn't show
     // an empty one (a "Call" that dials nothing).
 
@@ -175,14 +190,20 @@ class LinkTagViewModel(
 
   /**
    * Reads the owner's phone number, so the phone switch is off and disabled when there is none. If
-   * the profile can't be read, the switch stays disabled: the email can still be shown, and [link]
-   * reads the profile again anyway.
+   * the profile can't be read, the switch stays disabled and [LinkTagUiState.phoneLoadFailed] says
+   * so: the email can still be shown, and [retryOwnerPhone] or [link] read the profile again.
    */
   private fun loadOwnerPhone() {
-    viewModelScope.launch {
-      loadOwner().onSuccess { owner ->
-        _uiState.update { it.copy(ownerPhone = owner.phone.trim()) }
-      }
+    phoneJob = viewModelScope.launch {
+      loadOwner()
+          .fold(
+              onSuccess = { owner ->
+                _uiState.update {
+                  it.copy(ownerPhone = owner.phone.trim(), phoneLoadFailed = false)
+                }
+              },
+              onFailure = { _uiState.update { it.copy(phoneLoadFailed = true) } },
+          )
     }
   }
 

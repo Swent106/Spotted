@@ -38,6 +38,11 @@ data class LinkTagUiState(
      * owner has none (it is optional, added in Edit profile).
      */
     val ownerPhone: String? = null,
+    /**
+     * The owner's profile couldn't be read, so [ownerPhone] is unknown: the phone row says so and
+     * offers to read it again.
+     */
+    val phoneLoadFailed: Boolean = false,
     /** Why linking failed, shown while [step] is [LinkTagStep.Error]; `null` otherwise. */
     @StringRes val errorMessage: Int? = null,
     /**

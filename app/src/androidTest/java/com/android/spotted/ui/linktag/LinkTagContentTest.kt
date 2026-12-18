@@ -45,6 +45,7 @@ class LinkTagContentTest {
             nfcAvailability = nfc,
             onShowPhoneChange = { calls += "phone=$it" },
             onShowEmailChange = { calls += "email=$it" },
+            onRetryPhone = { calls += "retryPhone" },
             onStart = { calls += "start" },
             onRetry = { calls += "retry" },
             onDone = { calls += "done" },
@@ -224,6 +225,18 @@ class LinkTagContentTest {
     click(LinkTagScreenTestTags.PHONE_SWITCH)
     assertEquals(emptyList<String>(), calls)
     node(LinkTagScreenTestTags.EMAIL_SWITCH).assertIsOn().assertIsEnabled()
+  }
+
+  @Test
+  fun phoneThatCouldNotBeLoaded_saysSoAndRetriesOnTap() {
+    show(idle.copy(ownerPhone = null, phoneLoadFailed = true))
+
+    composeTestRule
+        .onNodeWithText("Couldn't load your phone number · Tap to retry")
+        .assertIsDisplayed()
+    click(LinkTagScreenTestTags.PHONE_SWITCH)
+
+    assertEquals(listOf("retryPhone"), calls)
   }
 
   @Test

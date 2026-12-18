@@ -18,6 +18,7 @@ import com.android.spotted.model.tag.TagWriteOutcome
 import com.android.spotted.model.tag.TagWriter
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.model.user.UserRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ import org.junit.Test
 class LinkTagViewModelTest {
   private val testDispatcher = StandardTestDispatcher()
   private val auth = FakeAuthRepository()
-  private val users = FakeUserRepository()
+  private val users = CountingUserRepository(FakeUserRepository())
   private val pets = PetRepositoryLocal()
   private val writer = FakeTagWriter()
   private lateinit var ownerId: String
@@ -511,6 +512,121 @@ class LinkTagViewModelTest {
       }
 
   @Test
+  fun profileThatCannotBeLoaded_saysSoAndTheEmailCanStillBeUsed() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.phoneLoadFailed)
+        assertNull(state.ownerPhone)
+        assertFalse(state.hasPhone)
+        assertTrue(state.canStart) // The email is enough
+      }
+
+  @Test
+  fun retryAfterAFailedProfileLoad_readsThePhoneAndTheSwitchCanBeTurnedOn() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        users.saveUser(owner)
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+        viewModel.onShowPhoneChanged(false)
+        viewModel.onShowPhoneChanged(true)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.phoneLoadFailed)
+        assertEquals(owner.phone, state.ownerPhone)
+        assertTrue(state.isPhoneShown)
+      }
+
+  @Test
+  fun retryThatFailsAgain_stillSaysTheProfileCouldNotBeLoaded() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        val readsBefore = users.getUserCalls
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+
+        assertEquals(readsBefore + 1, users.getUserCalls) // The profile was really read again
+        assertTrue(viewModel.uiState.value.phoneLoadFailed)
+        assertNull(viewModel.uiState.value.ownerPhone)
+      }
+
+  @Test
+  fun retryTappedTwiceWhileLoading_readsTheProfileOnlyOnce() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        val readsBefore = users.getUserCalls
+        users.gate = CompletableDeferred()
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle() // The first read is still running
+        viewModel.retryOwnerPhone()
+        users.saveUser(owner)
+        users.gate!!.complete(Unit)
+        advanceUntilIdle()
+
+        // A second read could fail late and overwrite this success with phoneLoadFailed
+        assertEquals(readsBefore + 1, users.getUserCalls)
+        val state = viewModel.uiState.value
+        assertFalse(state.phoneLoadFailed)
+        assertEquals(owner.phone, state.ownerPhone)
+      }
+
+  @Test
+  fun retryWhileLinking_isIgnored() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        users.gate = CompletableDeferred()
+        linkWith(viewModel) // Holds on the profile read, before the tap
+        val readsBefore = users.getUserCalls
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+
+        assertEquals(LinkTagStep.WaitingForTag, viewModel.uiState.value.step)
+        assertEquals(readsBefore, users.getUserCalls)
+        users.gate!!.complete(Unit)
+      }
+
+  @Test
+  fun retryAfterTheProfileLoaded_isIgnored() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel()
+        val readsBefore = users.getUserCalls
+
+        viewModel.retryOwnerPhone()
+        advanceUntilIdle()
+
+        assertEquals(readsBefore, users.getUserCalls)
+      }
+
+  @Test
+  fun linkAfterAFailedProfileLoad_showsThePhoneButLeavesItOffLikeTheTag() =
+      runTest(testDispatcher) {
+        users.deleteUser(ownerId)
+        val viewModel = loadedViewModel()
+        users.saveUser(owner)
+
+        linkWith(viewModel)
+
+        val state = viewModel.uiState.value
+        assertEquals(LinkTagStep.Success, state.step)
+        assertFalse(state.phoneLoadFailed)
+        assertEquals(owner.phone, state.ownerPhone)
+        // The phone was off when linking started: the row says so, like the tag
+        assertFalse(state.isPhoneShown)
+        assertFalse(tags.linkedTags.single().showPhone)
+      }
+
+  @Test
   fun phoneRemovedAfterTheScreenOpened_isNotShownOnTheTag() =
       runTest(testDispatcher) {
         val viewModel = loadedViewModel()
@@ -630,6 +746,21 @@ class LinkTagViewModelTest {
 
         assertTrue(tags.linkedTags.isEmpty())
       }
+
+  /** Counts the [getUser] calls, and holds each one until [gate] completes while it is set. */
+  private class CountingUserRepository(private val delegate: UserRepository) :
+      UserRepository by delegate {
+    var getUserCalls = 0
+      private set
+
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getUser(uid: String): Result<UserProfile> {
+      getUserCalls++
+      gate?.await()
+      return delegate.getUser(uid)
+    }
+  }
 
   /** Waits until the test completes [outcome], like a user who taps the tag later. */
   private class TapOnDemandWriter : TagWriter {
