@@ -20,12 +20,19 @@ class FakeUserRepository : UserRepository {
   override fun observeUser(uid: String): Flow<Result<UserProfile>> =
       users.map { it[uid] }.distinctUntilChanged().map { find(uid, it) }
 
-  override suspend fun saveUser(user: UserProfile): Result<Unit> {
+  override suspend fun getShortName(uid: String): Result<String?> {
+    failure?.let {
+      return Result.failure(it)
+    }
+    return Result.success(users.value[uid]?.let { shortNameOf(it.name) })
+  }
+
+  override suspend fun saveUser(user: UserProfile, loaded: UserProfile?): Result<Unit> {
     saveCalls += 1
     failure?.let {
       return Result.failure(it)
     }
-    users.update { it + (user.uid to user) }
+    users.update { saved -> saved + (user.uid to merged(saved[user.uid], user, loaded)) }
     return Result.success(Unit)
   }
 
@@ -35,6 +42,22 @@ class FakeUserRepository : UserRepository {
     }
     users.update { it - uid }
     return Result.success(Unit)
+  }
+
+  /** Like Firestore: with [loaded], only the fields [user] changed replace the [saved] ones. */
+  private fun merged(saved: UserProfile?, user: UserProfile, loaded: UserProfile?): UserProfile {
+    if (saved == null || loaded == null) return user
+    fun <T> pick(field: (UserProfile) -> T): T =
+        if (field(user) != field(loaded)) field(user) else field(saved)
+    return saved.copy(
+        name = pick { it.name },
+        phone = pick { it.phone },
+        email = pick { it.email },
+        homeArea = pick { it.homeArea },
+        homeLocation = pick { it.homeLocation },
+        alertRadiusKm = pick { it.alertRadiusKm },
+        username = pick { it.username },
+    )
   }
 
   private fun find(uid: String, user: UserProfile?): Result<UserProfile> {

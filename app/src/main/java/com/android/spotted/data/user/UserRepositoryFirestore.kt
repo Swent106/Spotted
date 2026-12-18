@@ -9,6 +9,7 @@ import com.android.spotted.model.sync.WriteKind
 import com.android.spotted.model.sync.WriteRejectionReporter
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.model.user.shortNameOf
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
@@ -17,6 +18,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
+import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
@@ -33,6 +37,7 @@ class UserRepositoryFirestore(
     private val rejections: WriteRejectionReporter = WriteRejectionReporterDefault.shared,
 ) : UserRepository {
   private val users = firestore.collection(USERS_COLLECTION)
+  private val publicProfiles = firestore.collection(PUBLIC_PROFILES_COLLECTION)
 
   override suspend fun getUser(uid: String): Result<UserProfile> = firestoreResult {
     withContext(Dispatchers.IO) { Tasks.await(users.document(uid).get()).toUserProfile(uid) }
@@ -68,9 +73,20 @@ class UserRepositoryFirestore(
     return document.toUserProfile()
   }
 
+  override suspend fun getShortName(uid: String): Result<String?> = firestoreResult {
+    withContext(Dispatchers.IO) {
+      // A document that doesn't exist has no fields: null
+      Tasks.await(publicProfiles.document(uid).get()).getString(SHORT_NAME_FIELD)
+    }
+  }
+
   /**
-   * Saves the whole profile. `createdAt` is never changed: the vote rules read it to require an
-   * account at least 7 days old, and the Firestore rules require it and never let it change.
+   * Saves the profile: an edit sends only the fields that differ from [loaded], or every field
+   * without it. The short name others see is saved in the same batch, so both are saved or refused
+   * together; an edit sends it only when it sends the name, or when the account has none yet (see
+   * [nameMissingInPublic]), so a stale phone never brings back an old one. `createdAt` is never
+   * changed: the vote rules read it to require an account at least 7 days old, and the Firestore
+   * rules require it and never let it change.
    * - A profile that already exists (on the server, or in this phone's cache when offline) is an
    *   edit, which may be made offline: it is merged without `createdAt` (so the stored one is kept;
    *   an old profile without one gets the server time) and returns at once (see [startWrite]); a
@@ -84,33 +100,85 @@ class UserRepositoryFirestore(
    * NotificationPreferencesRepositoryFirestore) are kept. Merge never deletes keys: removing a
    * field from [UserProfile] needs a migration, or the rules' `hasOnly` will refuse later saves.
    */
-  override suspend fun saveUser(user: UserProfile): Result<Unit> = firestoreResult {
-    val profile = users.document(user.uid)
-    val document = UserProfileDocument.from(user)
-    val stored = storedOrNull(profile)
-    val write =
-        if (stored != null) {
-          // Profiles saved before createdAt existed get it now: the null createdAt becomes the
-          // server time (@ServerTimestamp), the only value the rules accept for them
-          val fields =
-              if (stored.contains(CREATED_AT_FIELD)) EDITABLE_FIELDS
-              else EDITABLE_FIELDS + CREATED_AT_FIELD
-          startWrite(rejections, profile, WriteKind.PROFILE) {
-            it.set(document, SetOptions.mergeFields(fields))
-          }
-        } else {
-          document.createdAt =
-              withContext(Dispatchers.IO) {
-                Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
-              }
-          // On IO, so the time limit is real time whatever the caller's dispatcher
-          withContext(Dispatchers.IO) {
-            writeAndWaitBriefly(rejections, profile, WriteKind.PROFILE) {
-              it.set(document, SetOptions.merge())
-            }
-          }
+  override suspend fun saveUser(user: UserProfile, loaded: UserProfile?): Result<Unit> =
+      firestoreResult {
+        require(loaded == null || loaded.uid == user.uid) {
+          "Both versions must be of the same user"
         }
-    write.getOrThrow()
+        val profile = users.document(user.uid)
+        val document = UserProfileDocument.from(user)
+        val stored = storedOrNull(profile)
+        val write =
+            if (stored != null) {
+              // Only what this edit changed (#689), so another phone's edit to other fields is kept
+              val changed =
+                  if (loaded == null) EDITABLE_FIELDS
+                  else {
+                    val before = UserProfileDocument.from(loaded)
+                    EDITABLE.filter { it.get(before) != it.get(document) }.map { it.name }
+                  }
+              // Profiles saved before createdAt existed get it now: the null createdAt becomes the
+              // server time (@ServerTimestamp), the only value the rules accept for them
+              val fields =
+                  if (stored.contains(CREATED_AT_FIELD)) changed else changed + CREATED_AT_FIELD
+              val publicName = if (NAME_FIELD in fields) user.name else nameMissingInPublic(stored)
+              // Nothing to send
+              if (fields.isEmpty() && publicName == null) return@firestoreResult
+              startWrite(rejections, profile, WriteKind.PROFILE) {
+                firestore
+                    .batch()
+                    .apply {
+                      if (fields.isNotEmpty()) set(it, document, SetOptions.mergeFields(fields))
+                      if (publicName != null) savePublicProfile(user.uid, publicName)
+                    }
+                    .commit()
+              }
+            } else {
+              document.createdAt =
+                  withContext(Dispatchers.IO) {
+                    Tasks.await(profile.get()).getTimestamp(CREATED_AT_FIELD)
+                  }
+              // On IO, so the time limit is real time whatever the caller's dispatcher
+              withContext(Dispatchers.IO) {
+                writeAndWaitBriefly(rejections, profile, WriteKind.PROFILE) {
+                  firestore
+                      .batch()
+                      .set(it, document, SetOptions.merge())
+                      .savePublicProfile(user.uid, user.name)
+                      .commit()
+                }
+              }
+            }
+        write.getOrThrow()
+      }
+
+  /**
+   * Adds the public profile of user [uid], called [name], to this batch: their short name, or no
+   * document without one.
+   */
+  private fun WriteBatch.savePublicProfile(uid: String, name: String): WriteBatch {
+    val publicProfile = publicProfiles.document(uid)
+    val shortName = shortNameOf(name) ?: return delete(publicProfile)
+    return set(publicProfile, mapOf(SHORT_NAME_FIELD to shortName))
+  }
+
+  /**
+   * The name to publish for an account saved before short names existed (#678): the one in
+   * [stored], as this phone's copy may be older. Null when the account has a short name already, or
+   * can't have one. Also null when the server can't tell, e.g. offline: the next save online
+   * publishes it.
+   */
+  private suspend fun nameMissingInPublic(stored: DocumentSnapshot): String? {
+    if (stored.metadata.isFromCache) return null
+    val name = stored.getString(NAME_FIELD)?.takeIf { shortNameOf(it) != null } ?: return null
+    return withContext(Dispatchers.IO) {
+      try {
+        val public = Tasks.await(publicProfiles.document(stored.id).get(Source.SERVER))
+        name.takeUnless { public.exists() }
+      } catch (unknown: ExecutionException) {
+        null
+      }
+    }
   }
 
   /**
@@ -131,7 +199,13 @@ class UserRepositoryFirestore(
 
   override suspend fun deleteUser(uid: String): Result<Unit> = firestoreResult {
     withContext(Dispatchers.IO) {
-      Tasks.await(users.document(uid).delete())
+      Tasks.await(
+          firestore
+              .batch()
+              .delete(users.document(uid))
+              .delete(publicProfiles.document(uid))
+              .commit()
+      )
       Unit
     }
   }
@@ -193,18 +267,22 @@ class UserRepositoryFirestore(
 
   private companion object {
     const val USERS_COLLECTION = "users"
+    const val PUBLIC_PROFILES_COLLECTION = "publicProfiles"
+    const val SHORT_NAME_FIELD = "shortName"
+    const val NAME_FIELD = "name"
     const val CREATED_AT_FIELD = "createdAt"
 
     /**
      * Every field of the profile document but `createdAt`, read from [UserProfileDocument] itself
      * so a field added there is also saved by an edit.
      */
-    val EDITABLE_FIELDS: List<String> =
+    val EDITABLE: List<Field> =
         UserProfileDocument::class
             .java
             .declaredFields
-            .filterNot { Modifier.isStatic(it.modifiers) }
-            .map { it.name }
-            .filterNot { it == CREATED_AT_FIELD }
+            .filterNot { Modifier.isStatic(it.modifiers) || it.name == CREATED_AT_FIELD }
+            .onEach { it.isAccessible = true }
+
+    val EDITABLE_FIELDS: List<String> = EDITABLE.map { it.name }
   }
 }

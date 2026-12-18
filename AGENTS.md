@@ -7,7 +7,7 @@ Durable rules for any AI agent working in this repository. Read this before acti
 A Kotlin/Android app (`com.android.spotted`) built with an **MVVM** architecture.
 
 - `model/` holds data classes and repository **interfaces**.
-- `data/` holds repository implementations (Firestore, Storage, Auth, Location, ...).
+- `data/` holds repository implementations (Firestore, Auth, Location, ...).
 - `ui/` holds screens and their **ViewModels**.
 - Repository implementations are wired into ViewModels by each ViewModel's
   `companion object { val Factory }` (see [ViewModel](#viewmodel)).
@@ -48,7 +48,7 @@ Once approved:
 ### Layers and packages
 - `ui/<feature>/`: `<Feature>Screen.kt` (View) and `<Feature>ViewModel.kt`
 - `model/`: data classes (Pet, Alert, UserProfile...) and repository interfaces
-- `data/`: repository implementations (Firestore, Storage, Auth) and fakes for tests
+- `data/`: repository implementations (Firestore, Auth) and fakes for tests
 - Dependencies point one way: View → ViewModel → Repository interface → implementation.
 
 ### Model / data layer
@@ -92,7 +92,7 @@ This project has four test suites:
 - `app/src/androidTest/`: instrumented tests (Compose screens, Firestore
   repositories). Need a running Android emulator or device, and the Firebase
   emulators. Command, as in CI:
-  `firebase emulators:exec --project spotted-fd9bf --only auth,firestore,storage "./gradlew connectedDebugAndroidTest"`
+  `firebase emulators:exec --project spotted-fd9bf --only auth,firestore "./gradlew connectedDebugAndroidTest"`
 - `app/src/androidTest/.../e2e/`: end-to-end tests of whole user flows, built
   on `utils/EndToEndTest`. Same requirements. To run only them, add
   `-Pandroid.testInstrumentationRunnerArguments.package=com.android.spotted.e2e`

@@ -7,6 +7,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
+import com.android.spotted.model.text.cleanText
 import com.android.spotted.ui.components.PetDetailsInput
 
 data class EditPetUiState(
@@ -37,7 +38,16 @@ data class EditPetUiState(
      * [deleteOfflineReason] says why. Saving stays possible.
      */
     val isOffline: Boolean = false,
+    /**
+     * The pet's photos, as loaded, that one of its closed alerts lists. Saving keeps them, since a
+     * closed alert can't be changed: [removedPhotoStaysOnPastAlerts] tells the owner.
+     */
+    val photosOnPastAlerts: Set<String> = emptySet(),
 ) {
+  /** A photo removed from the form stays on a closed alert of the pet: the form says so. */
+  val removedPhotoStaysOnPastAlerts: Boolean
+    get() = photosOnPastAlerts.any { it !in photoUris }
+
   /** The pet is loaded and can be deleted now: online, nothing in progress, not deleted yet. */
   val canDelete: Boolean
     get() = !isLoading && !loadFailed && !saving && !deleted && !isOffline
@@ -49,13 +59,17 @@ data class EditPetUiState(
         if (isOffline && !isLoading && !loadFailed && !deleted) R.string.edit_pet_delete_offline
         else null
 
+  /** [name] as it is checked and saved: see [cleanText]. Empty when nothing visible is typed. */
+  val cleanName: String
+    get() = cleanText(name, singleLine = true)
+
   val canSave: Boolean
     get() =
         !isLoading &&
             !loadFailed &&
             !saving &&
             !deleted &&
-            name.isNotBlank() &&
+            cleanName.isNotEmpty() &&
             species != null &&
             birthYearError == null &&
             !tooManyAllergies

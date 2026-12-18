@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.myalert
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
@@ -52,6 +54,7 @@ class FoundFormContentTest {
       onLocationChange: (Location) -> Unit = {},
       onSend: () -> Unit = {},
       onSkip: () -> Unit = {},
+      onBack: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       SpottedTheme(darkTheme = darkTheme) {
@@ -63,6 +66,7 @@ class FoundFormContentTest {
             onConditionChange = onConditionChange,
             onSend = onSend,
             onSkip = onSkip,
+            onBack = onBack,
         )
       }
     }
@@ -127,5 +131,37 @@ class FoundFormContentTest {
 
     assertEquals(0, sendClicks)
     assertEquals(1, skipClicks)
+  }
+
+  @Test
+  fun back_leavesTheForm() {
+    var backs = 0
+    setContent(onBack = { backs++ })
+
+    composeTestRule.onNodeWithTag(FoundFormScreenTestTags.BACK).performClick()
+
+    assertEquals(1, backs)
+  }
+
+  @Test
+  fun backWhileSending_isIgnored_soTheSaveIsNotLeftBehind() {
+    var backs = 0
+    setContent(
+        state =
+            FoundFormUiState(
+                alert = alert,
+                foundLocation = location,
+                isLoading = false,
+                isSubmitting = true,
+            ),
+        onBack = { backs++ },
+    )
+
+    composeTestRule.onNodeWithTag(FoundFormScreenTestTags.BACK).performClick()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    // Leaving mid-save would lose the "details saved" signal for "Milo is home!"
+    assertEquals(0, backs)
   }
 }

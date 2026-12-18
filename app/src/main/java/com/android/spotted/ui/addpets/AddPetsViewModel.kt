@@ -17,8 +17,13 @@ import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.auth.User
+import com.android.spotted.model.photo.InvalidPhotoException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.text.cleanLines
+import com.android.spotted.model.text.cleanText
+import com.android.spotted.model.text.limitLength
 import com.android.spotted.ui.components.PetDetailsInput
+import com.android.spotted.ui.components.messageRes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +56,7 @@ class AddPetsViewModel(
 
   /** Longer input is cut, so the saved pet always fits the Firestore rules and can be published. */
   fun onNameChanged(name: String) {
-    _uiState.update { it.copy(name = name.take(Pet.MAX_NAME_LENGTH), errorMessage = null) }
+    _uiState.update { it.copy(name = limitLength(name, Pet.MAX_NAME_LENGTH), errorMessage = null) }
   }
 
   /** A breed picked for the previous species is cleared, so a dog breed is never saved on a cat. */
@@ -96,7 +101,7 @@ class AddPetsViewModel(
   /** Longer input is cut, like the name. */
   fun onDescriptionChanged(description: String) {
     _uiState.update {
-      it.copy(description = description.take(Pet.MAX_NOTE_LENGTH), errorMessage = null)
+      it.copy(description = limitLength(description, Pet.MAX_NOTE_LENGTH), errorMessage = null)
     }
   }
 
@@ -203,7 +208,7 @@ class AddPetsViewModel(
     // Already added with "+": saving it again would create the same pet twice
     if (
         state.addedPets.any {
-          it.name.equals(state.name.trim(), ignoreCase = true) && it.species == species
+          it.name.equals(state.cleanName, ignoreCase = true) && it.species == species
         }
     ) {
       deleteUnusedPhotos(forgetPendingPet()) {
@@ -226,25 +231,31 @@ class AddPetsViewModel(
     viewModelScope.launch {
       val petId = pendingPetId ?: petRepository.getNewId().also { pendingPetId = it }
       // Photos are optional: if some can't be uploaded, the pet is still saved with the others, and
-      // the user is told
+      // the user is told. A refused photo (too small, too narrow, not a photo) is told by its
+      // reason
+      var refusedPhoto: InvalidPhotoException? = null
       for (uri in state.photoUris) {
         if (uri !in uploadedPhotos) {
-          photoRepository.addPetPhoto(ownerId, petId, uri).onSuccess { uploadedPhotos[uri] = it }
+          photoRepository
+              .addPetPhoto(ownerId, petId, uri)
+              .onSuccess { uploadedPhotos[uri] = it }
+              .onFailure { if (it is InvalidPhotoException) refusedPhoto = refusedPhoto ?: it }
         }
       }
       val photoUrls = state.photoUris.mapNotNull { uploadedPhotos[it] }
       val photoFailed = photoUrls.size < state.photoUris.size
+      val photoMessage = refusedPhoto?.messageRes() ?: R.string.add_pets_photo_upload_error
       val pet =
           Pet(
               id = petId,
               ownerId = ownerId,
-              name = state.name.trim(),
+              name = state.cleanName,
               species = species,
-              breed = state.breed.trim(),
+              breed = cleanText(state.breed, singleLine = true),
               photoUrls = photoUrls,
-              allergies = state.allergies,
+              allergies = cleanLines(state.allergies),
               behaviors = state.behaviors,
-              note = state.description.trim(),
+              note = cleanText(state.description, singleLine = false),
               birthYear = state.birthYear,
               breedId = state.breedId,
               sex = state.details.sex,
@@ -265,7 +276,7 @@ class AddPetsViewModel(
                       isDone = finishAfterSaving,
                       errorMessage =
                           if (photoFailed) {
-                            AddPetsMessage.Resource(R.string.add_pets_photo_upload_error)
+                            AddPetsMessage.Resource(photoMessage)
                           } else {
                             null
                           },

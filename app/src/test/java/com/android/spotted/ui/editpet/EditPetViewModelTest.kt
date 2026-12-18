@@ -21,7 +21,10 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeNetworkMonitor
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.NotAnImageException
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -696,6 +699,95 @@ class EditPetViewModelTest {
         assertEquals(closed, alertRepository.getAlertById(closed.id).getOrThrow())
       }
 
+  // #669: a removed photo that a closed alert lists is kept, and the form says so
+  @Test
+  fun removingAPhotoAClosedAlertLists_showsTheNote() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2"))
+        publishClosedAlert(pet.id, listOf("fake://1"))
+        val viewModel = loadedViewModel(pet)
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+
+        viewModel.onPhotoRemoved("fake://1")
+
+        assertTrue(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+      }
+
+  @Test
+  fun removingAPhotoNoAlertLists_showsNoNote_evenIfAnotherPhotoIsOnAClosedAlert() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2"))
+        publishClosedAlert(pet.id, listOf("fake://1"))
+        val viewModel = loadedViewModel(pet)
+
+        viewModel.onPhotoRemoved("fake://2")
+
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+      }
+
+  // Saving gives the open alert the new photos, so the removed one really is deleted
+  @Test
+  fun removingAPhotoOnlyTheOpenAlertLists_showsNoNote() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2"))
+        alertRepository.publishAlert(alert(pet.id).copy(petPhotoUrls = pet.photoUrls)).getOrThrow()
+        val viewModel = loadedViewModel(pet)
+
+        viewModel.onPhotoRemoved("fake://1")
+
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+      }
+
+  @Test
+  fun removingAPhotoAnotherPetsClosedAlertLists_showsNoNote() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2"))
+        publishClosedAlert("pet-2", listOf("fake://1"))
+        val viewModel = loadedViewModel(pet)
+
+        viewModel.onPhotoRemoved("fake://1")
+
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+      }
+
+  // A photo removed by an earlier edit is still on the closed alert, but not on the pet any more
+  @Test
+  fun aClosedAlertsPhotoThePetNoLongerHas_showsNoNote() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1"))
+        publishClosedAlert(pet.id, listOf("fake://old"))
+        val viewModel = loadedViewModel(pet)
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+
+        viewModel.onPhotoRemoved("fake://1")
+
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+      }
+
+  @Test
+  fun alertsThatCantBeLoaded_showNoNoteAndTheFormStillSaves_keepingThePhoto() =
+      runTest(testDispatcher) {
+        val pet = pet().copy(photoUrls = listOf("fake://1", "fake://2"))
+        publishClosedAlert(pet.id, listOf("fake://1"))
+        alerts.myAlertsFailure = IllegalStateException("alerts unavailable")
+        val viewModel = loadedViewModel(pet)
+        // Checked before removing a photo, which clears any error
+        val loaded = viewModel.uiState.value
+        assertNull(loaded.errorMessage)
+        assertFalse(loaded.loadFailed)
+        assertTrue(loaded.canSave)
+
+        viewModel.onPhotoRemoved("fake://1")
+        assertFalse(viewModel.uiState.value.removedPhotoStaysOnPastAlerts)
+
+        // The save looks at the alerts again, so the closed alert's photo is still kept
+        alerts.myAlertsFailure = null
+        viewModel.save()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals(0, photos.deleteCalls)
+      }
+
   @Test
   fun save_whenTheAlertsCantBeListedBeforeDeleting_deletesNothingThenRetries() =
       runTest(testDispatcher) {
@@ -869,6 +961,34 @@ class EditPetViewModelTest {
         assertFalse(viewModel.uiState.value.saving)
       }
 
+  // #687: a refused photo says why, so the user can pick another one
+
+  @Test
+  fun save_withARefusedPhoto_doesNotUpdateThePet_andShowsTheReason() =
+      runTest(testDispatcher) {
+        val pet = pet()
+        val viewModel = loadedViewModel(pet)
+        viewModel.onPhotoAdded("content://photos/new")
+        val refusals =
+            mapOf(
+                PhotoTooSmallException("content://photos/new", 40, 40) to R.string.photo_too_small,
+                PhotoTooNarrowException("content://photos/new", 4000, 200) to
+                    R.string.photo_too_narrow,
+                NotAnImageException("content://photos/new") to R.string.photo_not_an_image,
+            )
+
+        refusals.forEach { (refusal, message) ->
+          photoRepository.failure = refusal
+          viewModel.save()
+          advanceUntilIdle()
+
+          assertEquals(message, viewModel.uiState.value.errorMessage)
+          assertFalse(viewModel.uiState.value.saving)
+        }
+        assertEquals(pet, localPetRepository.getPet(pet.id).getOrThrow())
+        assertEquals(0, petRepository.updateCalls)
+      }
+
   @Test
   fun save_whenUpdateFailsShowsErrorAndKeepsThePet() =
       runTest(testDispatcher) {
@@ -1034,6 +1154,51 @@ class EditPetViewModelTest {
     assertFalse(loaded.copy(isOffline = false, saving = true).canDelete)
   }
 
+  // Text cleaning (#684): a name must have something visible, and is saved without hidden
+  // characters
+  @Test
+  fun invisibleName_cannotBeSaved() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("\u3164\u200B")
+        assertFalse(viewModel.uiState.value.canSave)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(0, petRepository.updateCalls)
+        assertEquals("Buddy", petRepository.getPet("pet-1").getOrThrow().name)
+      }
+
+  @Test
+  fun save_savesTheTextCleaned() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("Rex\u202E\n")
+        viewModel.onBreedChanged(" Lab\nrador ")
+        viewModel.onDescriptionChanged("Friendly\uFEFF\r\nWears a red collar")
+        viewModel.onAllergiesChanged(listOf("\u200B", " Beef\t"))
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = petRepository.getPet("pet-1").getOrThrow()
+        assertEquals("Rex", saved.name)
+        assertEquals("Lab rador", saved.breed)
+        assertEquals("Friendly\nWears a red collar", saved.note)
+        assertEquals(listOf("Beef"), saved.allergies)
+      }
+
+  @Test
+  fun onNameChanged_atTheLimit_neverKeepsHalfAnEmoji() =
+      runTest(testDispatcher) {
+        val viewModel = loadedViewModel(pet())
+
+        viewModel.onNameChanged("n".repeat(Pet.MAX_NAME_LENGTH - 1) + "\uD83D\uDC15")
+
+        assertEquals("n".repeat(Pet.MAX_NAME_LENGTH - 1), viewModel.uiState.value.name)
+      }
+
   private suspend fun TestScope.loadedViewModel(
       pet: Pet,
       network: FakeNetworkMonitor? = null,
@@ -1042,6 +1207,20 @@ class EditPetViewModelTest {
     val viewModel = EditPetViewModel(pet.id, petRepository, alerts, photos, network) { nowMillis }
     advanceUntilIdle()
     return viewModel
+  }
+
+  private suspend fun publishClosedAlert(petId: String, photoUrls: List<String>) {
+    alertRepository
+        .publishAlert(
+            alert(petId)
+                .copy(
+                    id = "closed-$petId",
+                    status = AlertStatus.CLOSED,
+                    closedAtMillis = 2L,
+                    petPhotoUrls = photoUrls,
+                )
+        )
+        .getOrThrow()
   }
 
   private fun pet() =

@@ -35,6 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.android.spotted.R
+import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.sighting.AnimalActivity
 import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
@@ -62,6 +66,7 @@ import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.avatarKind
+import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.rememberDeviceHasCamera
 import com.android.spotted.ui.components.rememberPhotoPickerActions
 import com.android.spotted.ui.theme.SpottedIllustration
@@ -119,6 +124,8 @@ fun ReportSightingContent(
           onPhotoSelected = onPhotoSelected,
           onCameraUnavailable = onCameraUnavailable,
       )
+  // Saveable, so the details stay open on rotation
+  var detailsExpanded by rememberSaveable { mutableStateOf(false) }
 
   Column(
       modifier =
@@ -139,13 +146,13 @@ fun ReportSightingContent(
       if (state.photoUri != null) {
         AsyncImage(
             model = state.photoUri,
-            contentDescription = "Animal photo",
+            contentDescription = stringResource(R.string.sighting_animal_photo),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
       } else {
         Text(
-            "[ PHOTO OF THE ANIMAL ]",
+            stringResource(R.string.sighting_photo_placeholder),
             style = jakarta(14, 18f, 600, SpottedTheme.colors.textMuted),
         )
       }
@@ -205,19 +212,26 @@ fun ReportSightingContent(
                     .background(SpottedTheme.colors.surface, RoundedCornerShape(100.dp))
                     .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
+          // ML Kit says OTHER for an animal that is neither a dog nor a cat: "a other" reads wrong
           Text(
-              "Looks like a ${species.name.lowercase()} · you can correct this",
+              if (species == Species.OTHER) stringResource(R.string.sighting_photo_detected_animal)
+              else
+                  stringResource(
+                      R.string.sighting_photo_detected_species,
+                      stringResource(species.labelRes()).lowercase(),
+                  ),
               style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
           )
         }
       }
       if (state.photoCheck == PhotoCheck.CHECKING) {
+        val checkingDescription = stringResource(R.string.sighting_photo_checking)
         CircularProgressIndicator(
             modifier =
                 Modifier.align(Alignment.Center)
                     .size(36.dp)
                     .testTag(ReportSightingScreenTestTags.PHOTO_CHECKING)
-                    .semantics { contentDescription = "Checking the photo" },
+                    .semantics { contentDescription = checkingDescription },
             color = SpottedTheme.colors.onAccent,
         )
       }
@@ -253,7 +267,7 @@ fun ReportSightingContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          "New sighting",
+          stringResource(R.string.sighting_title),
           style = jakarta(26, 32f, 800, SpottedTheme.colors.ink),
       )
 
@@ -283,7 +297,7 @@ fun ReportSightingContent(
           )
           Text(
               state.location?.let { "%.4f, %.4f".format(Locale.US, it.latitude, it.longitude) }
-                  ?: "Tap to use your GPS position",
+                  ?: stringResource(R.string.sighting_location_use_gps),
               style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
           )
         }
@@ -295,8 +309,7 @@ fun ReportSightingContent(
           onLocationChange = onLocationSelected,
           title = stringResource(R.string.sighting_map_title),
           modifier = Modifier.fillMaxWidth().height(200.dp),
-          hint = "Tap the map to place or adjust the pin",
-          pinOnly = true,
+          hint = stringResource(R.string.sighting_map_hint),
       )
 
       if (state.isAlertPreselected) {
@@ -336,7 +349,7 @@ fun ReportSightingContent(
                 Column(modifier = Modifier.weight(1f)) {
                   Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
                   Text(
-                      alert.description,
+                      stringResource(alert.species.labelRes()),
                       style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
                   )
                 }
@@ -346,7 +359,7 @@ fun ReportSightingContent(
 
       if (!state.isAlertPreselected) {
         Text(
-            "WHICH PET DID YOU SEE?",
+            stringResource(R.string.sighting_which_pet),
             style = jakarta(12, 16f, 700, SpottedTheme.colors.textMuted),
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -403,7 +416,7 @@ fun ReportSightingContent(
             Column(modifier = Modifier.weight(1f)) {
               Text(alert.petName, style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
               Text(
-                  alert.description,
+                  stringResource(alert.species.labelRes()),
                   style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
               )
             }
@@ -439,7 +452,7 @@ fun ReportSightingContent(
             if (state.photoUri != null) {
               AsyncImage(
                   model = state.photoUri,
-                  contentDescription = "No matching alert",
+                  contentDescription = stringResource(R.string.sighting_no_matching_alert),
                   contentScale = ContentScale.Crop,
                   modifier = Modifier.matchParentSize(),
               )
@@ -447,9 +460,12 @@ fun ReportSightingContent(
           }
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
-            Text("No matching alert", style = jakarta(16, 20f, 700, SpottedTheme.colors.ink))
             Text(
-                "Report it as a stray I saw",
+                stringResource(R.string.sighting_no_matching_alert),
+                style = jakarta(16, 20f, 700, SpottedTheme.colors.ink),
+            )
+            Text(
+                stringResource(R.string.sighting_report_as_stray),
                 style = jakarta(12, 16f, 500, SpottedTheme.colors.textSecondary),
             )
           }
@@ -457,19 +473,25 @@ fun ReportSightingContent(
         }
       }
 
-      DirectionPicker(
-          selectedHeadingDegrees = state.direction?.toDouble(),
-          onDirectionSelected = onDirectionSelected,
-      )
-
-      SightingDetailsSection(
-          state = state,
-          onActivityToggled = onActivityToggled,
-          onConditionToggled = onConditionToggled,
-          onReactionToggled = onReactionToggled,
-          onPlaceTypeSelected = onPlaceTypeSelected,
-          onCollarSelected = onCollarSelected,
-      )
+      // All optional, so folded by default: Send stays close to the required fields (#677)
+      OptionalDetailsSection(
+          expanded = detailsExpanded,
+          onExpandedChange = { detailsExpanded = it },
+          detailsCount = state.detailsCount,
+      ) {
+        DirectionPicker(
+            selectedHeadingDegrees = state.direction?.toDouble(),
+            onDirectionSelected = onDirectionSelected,
+        )
+        SightingDetailsSection(
+            state = state,
+            onActivityToggled = onActivityToggled,
+            onConditionToggled = onConditionToggled,
+            onReactionToggled = onReactionToggled,
+            onPlaceTypeSelected = onPlaceTypeSelected,
+            onCollarSelected = onCollarSelected,
+        )
+      }
 
       // Offline note: stays under the "Saved on your phone" dialog, as in the Figma. The
       // app-wide banner says the phone is offline; this says what happens to the sighting
@@ -479,6 +501,7 @@ fun ReportSightingContent(
 
       // Loader or Submit Button
       if (state.isSubmitting) {
+        val submittingDescription = stringResource(R.string.sighting_submitting)
         Box(
             modifier = Modifier.fillMaxWidth().height(52.dp),
             contentAlignment = Alignment.Center,
@@ -486,7 +509,7 @@ fun ReportSightingContent(
           CircularProgressIndicator(
               modifier =
                   Modifier.size(36.dp).testTag(ReportSightingScreenTestTags.LOADER).semantics {
-                    contentDescription = "Submitting sighting"
+                    contentDescription = submittingDescription
                   },
               color = SpottedTheme.colors.blue,
           )
@@ -507,7 +530,7 @@ fun ReportSightingContent(
                     .testTag(ReportSightingScreenTestTags.SUBMIT_BUTTON),
         ) {
           Text(
-              "Send sighting",
+              stringResource(R.string.sighting_send),
               style = jakarta(16, 20f, 700, SpottedTheme.colors.onAccent),
           )
         }
@@ -516,7 +539,10 @@ fun ReportSightingContent(
       // Error Message
       state.errorMessage?.let { msg ->
         Text(
-            msg,
+            when (msg) {
+              is ReportSightingMessage.Resource -> stringResource(msg.id)
+              is ReportSightingMessage.Text -> msg.text
+            },
             modifier = Modifier.fillMaxWidth().testTag(ReportSightingScreenTestTags.ERROR_MESSAGE),
             style = jakarta(13, 18f, 600, SpottedTheme.colors.error, TextAlign.Center),
         )

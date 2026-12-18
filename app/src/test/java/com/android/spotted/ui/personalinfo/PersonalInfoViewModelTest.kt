@@ -9,6 +9,9 @@ import com.android.spotted.model.fakes.FakeLocationRepository
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.location.LocationException
 import com.android.spotted.model.photo.FakePhotoRepository
+import com.android.spotted.model.photo.NotAnImageException
+import com.android.spotted.model.photo.PhotoTooNarrowException
+import com.android.spotted.model.photo.PhotoTooSmallException
 import com.android.spotted.model.user.FakeUserRepository
 import com.android.spotted.model.user.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -291,6 +294,51 @@ class PersonalInfoViewModelTest {
         assertFalse(viewModel.uiState.value.isSaved)
       }
 
+  // Text cleaning (#684): each required field needs something visible
+  @Test
+  fun saveProfile_withInvisibleFields_asksForThem_andDoesNotSave() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("\u200B@\u200B")
+        viewModel.onFirstNameChanged("\u3164")
+        viewModel.onHomeAreaChanged("\uFEFF\n")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(R.string.personal_info_username_missing, state.usernameError)
+        assertEquals(R.string.personal_info_first_name_missing, state.firstNameError)
+        assertEquals(R.string.personal_info_home_missing, state.homeAreaError)
+        assertTrue(userRepository.getUser("user-1").isFailure)
+      }
+
+  @Test
+  fun saveProfile_savesTheTextCleaned() =
+      runTest(testDispatcher) {
+        viewModel.onUsernameChanged("\u200B@jamie")
+        viewModel.onFirstNameChanged("Ja\u202Emie")
+        viewModel.onLastNameChanged("Lee\t")
+        viewModel.onHomeAreaChanged("Ouchy,\nLausanne")
+
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val saved = userRepository.getUser("user-1").getOrThrow()
+        assertEquals("jamie", saved.username)
+        assertEquals("Jamie Lee", saved.name)
+        assertEquals("Ouchy, Lausanne", saved.homeArea)
+      }
+
+  @Test
+  fun onUsernameChanged_atTheLimit_neverKeepsHalfAnEmoji() {
+    viewModel.onUsernameChanged("j".repeat(UserProfile.MAX_USERNAME_LENGTH - 1) + "\uD83D\uDC15")
+
+    assertEquals(
+        "j".repeat(UserProfile.MAX_USERNAME_LENGTH - 1),
+        viewModel.uiState.value.username,
+    )
+  }
+
   private fun fillRequiredFields() {
     viewModel.onUsernameChanged("jamie")
     viewModel.onFirstNameChanged("Jamie")
@@ -339,6 +387,24 @@ class PersonalInfoViewModelTest {
         editing.saveProfile()
         advanceUntilIdle()
         assertEquals("", userRepository.getUser("user-1").getOrThrow().phone)
+      }
+
+  @Test
+  fun phoneChangedOnAnotherPhone_isKept_whenThisFormSavesOnlyANewName() =
+      runTest(testDispatcher) {
+        userRepository.saveUser(savedProfile())
+        val editing = viewModelFor(userRepository)
+        advanceUntilIdle()
+        // The other phone saves a new phone number while this form is open
+        userRepository.saveUser(savedProfile().copy(phone = "+41 78 000 00 00"))
+
+        editing.onFirstNameChanged("Jo")
+        editing.saveProfile()
+        advanceUntilIdle()
+
+        val saved = userRepository.getUser("user-1").getOrThrow()
+        assertEquals("Jo Lee Curtis", saved.name)
+        assertEquals("+41 78 000 00 00", saved.phone)
       }
 
   @Test
@@ -449,7 +515,10 @@ class PersonalInfoViewModelTest {
               advanceUntilIdle()
 
               val state = viewModel.uiState.value
-              assertEquals(PersonalInfoViewModel.SAVE_FAILED, state.errorMessage)
+              assertEquals(
+                  PersonalInfoMessage.Text(PersonalInfoViewModel.SAVE_FAILED),
+                  state.errorMessage,
+              )
               assertFalse(state.isSaved)
               assertFalse(state.isSaving)
             }
@@ -465,7 +534,10 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val failed = editViewModel.uiState.value
-        assertEquals(PersonalInfoViewModel.PROFILE_LOAD_FAILED, failed.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PROFILE_LOAD_FAILED),
+            failed.errorMessage,
+        )
         assertFalse(failed.isEditing)
         assertTrue(failed.canSave)
 
@@ -548,7 +620,7 @@ class PersonalInfoViewModelTest {
             username = "jamie",
             name = "Jamie",
             homeArea = "Lausanne",
-            errorMessage = "Save failed",
+            errorMessage = PersonalInfoMessage.Text("Save failed"),
         )
 
     assertTrue(failed.canSave)
@@ -640,7 +712,7 @@ class PersonalInfoViewModelTest {
 
         assertNull(gpsViewModel.uiState.value.homeLocation)
         assertEquals(
-            PersonalInfoViewModel.LOCATION_UNAVAILABLE,
+            PersonalInfoMessage.Text(PersonalInfoViewModel.LOCATION_UNAVAILABLE),
             gpsViewModel.uiState.value.errorMessage,
         )
       }
@@ -661,7 +733,7 @@ class PersonalInfoViewModelTest {
     viewModel.onLocationPermissionDenied()
 
     assertEquals(
-        PersonalInfoViewModel.LOCATION_PERMISSION_DENIED,
+        PersonalInfoMessage.Text(PersonalInfoViewModel.LOCATION_PERMISSION_DENIED),
         viewModel.uiState.value.errorMessage,
     )
   }
@@ -778,8 +850,46 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val state = photoViewModel.uiState.value
-        assertEquals(PersonalInfoViewModel.PHOTO_UPLOAD_FAILED, state.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PHOTO_UPLOAD_FAILED),
+            state.errorMessage,
+        )
         assertFalse(state.isSaved)
+        assertTrue(userRepository.getUser("user-1").isFailure)
+      }
+
+  // #687: a refused photo says why, so the user can pick another one
+
+  @Test
+  fun saveProfile_withARefusedPhoto_keepsTheFormAndShowsTheReason() =
+      runTest(testDispatcher) {
+        val refusals =
+            mapOf(
+                PhotoTooSmallException("content://photos/me", 40, 40) to R.string.photo_too_small,
+                PhotoTooNarrowException("content://photos/me", 4000, 200) to
+                    R.string.photo_too_narrow,
+                NotAnImageException("content://photos/me") to R.string.photo_not_an_image,
+            )
+        refusals.forEach { (refusal, message) ->
+          val photoRepository = FakePhotoRepository().apply { failure = refusal }
+          val photoViewModel =
+              PersonalInfoViewModel(
+                  user = User(uid = "user-1", email = "jamie@example.com"),
+                  userRepository = userRepository,
+                  photoRepository = photoRepository,
+              )
+          photoViewModel.onUsernameChanged("jamie")
+          photoViewModel.onFirstNameChanged("Jamie")
+          photoViewModel.onHomeAreaChanged("Lausanne")
+          photoViewModel.onPhotoSelected("content://photos/me")
+
+          photoViewModel.saveProfile()
+          advanceUntilIdle()
+
+          val state = photoViewModel.uiState.value
+          assertEquals(PersonalInfoMessage.Resource(message), state.errorMessage)
+          assertFalse(state.isSaved)
+        }
         assertTrue(userRepository.getUser("user-1").isFailure)
       }
 
@@ -815,7 +925,10 @@ class PersonalInfoViewModelTest {
         advanceUntilIdle()
 
         val state = editing.uiState.value
-        assertEquals(PersonalInfoViewModel.PHOTO_DELETE_FAILED, state.errorMessage)
+        assertEquals(
+            PersonalInfoMessage.Text(PersonalInfoViewModel.PHOTO_DELETE_FAILED),
+            state.errorMessage,
+        )
         assertFalse(state.isSaved)
         assertFalse(state.isSaving)
         assertEquals("the profile is not saved", savesBefore, userRepository.saveCalls)

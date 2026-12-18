@@ -5,7 +5,15 @@ import androidx.annotation.StringRes
 import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
+import com.android.spotted.model.text.cleanText
 import com.android.spotted.model.user.UserProfile
+
+/** A message shown under the form: a string from strings.xml, or text written in the code. */
+sealed interface PersonalInfoMessage {
+  data class Resource(@StringRes val id: Int) : PersonalInfoMessage
+
+  data class Text(val text: String) : PersonalInfoMessage
+}
 
 data class PersonalInfoUiState(
     val username: String = "",
@@ -32,16 +40,28 @@ data class PersonalInfoUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isSignedOut: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: PersonalInfoMessage? = null,
+
     /**
      * True once Save was tapped with a required field empty: each empty required field then says so
      * under it. Errors for text that is too long show right away.
      */
     val isMissingFieldsShown: Boolean = false,
 ) {
-  /** [username] as it is saved: without spaces around it or the "@" typed in front of it. */
+  /**
+   * [username] as it is saved: cleaned ([cleanText]), without the "@" typed in front of it. Cleaned
+   * first, so an "@" behind an invisible character is removed too.
+   */
   val cleanUsername: String
-    get() = username.trim().removePrefix("@").trim()
+    get() = cleanText(username, singleLine = true).removePrefix("@").trim()
+
+  /** [name] (first and last name) as it is saved: see [cleanText]. */
+  val cleanName: String
+    get() = cleanText(name, singleLine = true)
+
+  /** [homeArea] as it is saved: see [cleanText]. */
+  val cleanHomeArea: String
+    get() = cleanText(homeArea, singleLine = true)
 
   /** [phone] as it is saved: without spaces around it; empty when the user has no number. */
   val cleanPhone: String
@@ -74,8 +94,8 @@ data class PersonalInfoUiState(
   val isFormComplete: Boolean
     get() =
         cleanUsername.isNotEmpty() &&
-            firstName.isNotBlank() &&
-            homeArea.isNotBlank() &&
+            cleanText(firstName, singleLine = true).isNotEmpty() &&
+            cleanHomeArea.isNotEmpty() &&
             nameError == null &&
             homeAreaError == null &&
             phoneError == null
@@ -93,18 +113,20 @@ data class PersonalInfoUiState(
   /** The first and last name together, as saved in [name], must fit the Firestore rules. */
   @get:StringRes
   val nameError: Int?
-    get() = R.string.personal_info_name_too_long.takeIf { name.length > MAX_NAME_LENGTH }
+    get() = R.string.personal_info_name_too_long.takeIf { cleanName.length > MAX_NAME_LENGTH }
 
   @get:StringRes
   val homeAreaError: Int?
     get() =
         when {
           isMissing(homeArea) -> R.string.personal_info_home_missing
-          homeArea.trim().length > MAX_HOME_AREA_LENGTH -> R.string.personal_info_home_too_long
+          cleanHomeArea.length > MAX_HOME_AREA_LENGTH -> R.string.personal_info_home_too_long
           else -> null
         }
 
-  private fun isMissing(value: String) = isMissingFieldsShown && value.isBlank()
+  /** Nothing visible in [value]: blank, or only invisible characters ([cleanText]). */
+  private fun isMissing(value: String) =
+      isMissingFieldsShown && cleanText(value, singleLine = true).isEmpty()
 
   companion object {
     val ALERT_RADIUS_OPTIONS_KM = listOf(1, 3, 5, 10)

@@ -1,4 +1,5 @@
 // Portions of this code were generated with the help of Copilot.
+// Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.sighting
 
 import android.content.Context
@@ -33,8 +34,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.spotted.R
 import com.android.spotted.model.sighting.compassLabel
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -108,7 +111,7 @@ fun DirectionPickerContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text(
-          "DIRECTION",
+          stringResource(R.string.direction_title),
           style = jakarta(14, 20f, 700, SpottedTheme.colors.inkSoft),
       )
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,7 +134,7 @@ fun DirectionPickerContent(
                       contentAlignment = Alignment.Center,
                   ) {
                     Text(
-                        "Don't know",
+                        stringResource(R.string.direction_dont_know),
                         style = jakarta(14, 20f, 600, SpottedTheme.colors.inkSoft),
                     )
                   }
@@ -173,7 +176,10 @@ fun DirectionPickerContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("Point your phone", style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft))
+          Text(
+              stringResource(R.string.direction_point_phone),
+              style = jakarta(12, 16f, 600, SpottedTheme.colors.inkSoft),
+          )
           DirectionArrow(
               degrees = (compassHeadingDegrees ?: 0.0).toFloat(),
               color = SpottedTheme.colors.blue,
@@ -186,7 +192,10 @@ fun DirectionPickerContent(
             modifier = Modifier.fillMaxWidth().testTag("sighting_useCompass"),
             colors = ButtonDefaults.buttonColors(containerColor = SpottedTheme.colors.blue),
         ) {
-          Text("Use this direction", style = jakarta(11, 14f, 700, SpottedTheme.colors.onAccent))
+          Text(
+              stringResource(R.string.direction_use),
+              style = jakarta(11, 14f, 700, SpottedTheme.colors.onAccent),
+          )
         }
       }
     }

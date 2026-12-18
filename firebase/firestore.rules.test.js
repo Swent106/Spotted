@@ -47,6 +47,19 @@ const INVALID_PHOTO_LISTS = [
   ),
 ];
 
+/** Names that look fine to a person (#685): Latin, accent, Arabic, emoji joined with U+200D. */
+const VISIBLE_NAMES = ["Milo", "Zo\u00e9", "\u0645\u064a\u0644\u0648", "Milo \u{1F469}\u200D\u{1F467}"];
+
+/** Names refused (#685): nothing visible, a line break, or a right-to-left override. */
+const HIDDEN_NAMES = [
+  { what: "only a zero-width space", name: "\u200B" },
+  { what: "only a Hangul filler", name: "\u3164" },
+  { what: "only a joiner between spaces", name: " \u200D " },
+  { what: "a line break", name: "Mi\nlo" },
+  { what: "a right-to-left override", name: "Mi\u202Elo" },
+  { what: "a BOM", name: "\uFEFFMilo" },
+];
+
 describe("Firestore security rules", () => {
   let testEnvironment;
 
@@ -364,6 +377,90 @@ describe("Firestore security rules", () => {
       await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies })));
       await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies }));
     }
+  });
+
+  // Names (#685): the server refuses what the app's cleanText removes
+  it("names: a visible pet name is accepted on create and update", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    for (const [i, name] of VISIBLE_NAMES.entries()) {
+      await assertSucceeds(setDoc(doc(db, "pets", `pet-ok-${i}`), petWith({ name })));
+      await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    }
+  });
+
+  for (const { what, name } of HIDDEN_NAMES) {
+    it(`names: a pet name with ${what} is denied on create and update`, async () => {
+      await seedPet("pet-1", "owner-1");
+      const db = firestoreForUser("owner-1");
+
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ name })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { name }));
+    });
+  }
+
+  it("names: an allergy with a hidden character is denied, a visible one accepted", async () => {
+    await seedPet("pet-1", "owner-1");
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "pets", "pet-1"), { allergies: ["Chicken", "Bl\u00e9"] }));
+    for (const allergy of ["\u200B", "Chick\nen", "Chick\u202Een"]) {
+      await assertFails(setDoc(doc(db, "pets", "pet-new"), petWith({ allergies: ["Beef", allergy] })));
+      await assertFails(updateDoc(doc(db, "pets", "pet-1"), { allergies: [allergy] }));
+    }
+  });
+
+  it("names: a pet saved before #685 with a hidden name can still be updated", async () => {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "pets", "pet-old"), {
+        ownerId: "owner-1",
+        name: "Mi\nlo",
+        allergies: ["\u200B"],
+      });
+    });
+    const pet = doc(firestoreForUser("owner-1"), "pets", "pet-old");
+
+    await assertSucceeds(updateDoc(pet, { note: "Shy" }));
+    await assertFails(updateDoc(pet, { name: "Mi\u202Elo" }));
+    await assertSucceeds(updateDoc(pet, { name: "Milo" }));
+  });
+
+  it("names: a visible user name and username are accepted", async () => {
+    for (const [i, name] of VISIBLE_NAMES.entries()) {
+      const uid = `user-ok-${i}`;
+      await assertSucceeds(
+        setDoc(doc(firestoreForUser(uid), "users", uid), userProfile(uid, { name, username: name })),
+      );
+    }
+  });
+
+  for (const { what, name } of HIDDEN_NAMES) {
+    it(`names: a user name or username with ${what} is denied`, async () => {
+      await seedUser("user-1");
+      const db = firestoreForUser("user-1");
+
+      await assertFails(setDoc(doc(firestoreForUser("user-2"), "users", "user-2"), userProfile("user-2", { name })));
+      await assertFails(
+        setDoc(doc(firestoreForUser("user-3"), "users", "user-3"), userProfile("user-3", { username: name })),
+      );
+      await assertFails(updateDoc(doc(db, "users", "user-1"), { name }));
+      await assertFails(updateDoc(doc(db, "users", "user-1"), { username: name }));
+    });
+  }
+
+  it("names: a profile saved before #685 with a hidden name can still be updated", async () => {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(
+        doc(context.firestore(), "users", "user-1"),
+        userProfile("user-1", { name: "\u200B", username: "ja\nmie", createdAt: SEEDED_CREATED_AT }),
+      );
+    });
+    const profile = doc(firestoreForUser("user-1"), "users", "user-1");
+
+    await assertSucceeds(updateDoc(profile, { homeArea: "Ouchy" }));
+    await assertFails(updateDoc(profile, { username: "\u3164" }));
+    await assertSucceeds(updateDoc(profile, { name: "Jamie", username: "jamie" }));
   });
 
   const deleteCases = [
@@ -1459,6 +1556,26 @@ describe("Firestore alert access rules", () => {
     await assertFails(publish("alert-allergies", "pet-allergies", { petAllergies: petAllergyList(51) }));
   });
 
+  // Names (#685): the alert copies the pet's name and allergies, checked the same way
+  it("names: an alert with a visible pet name can be published", async () => {
+    for (const [i, petName] of VISIBLE_NAMES.entries()) {
+      await assertSucceeds(publish(`alert-ok-${i}`, `pet-ok-${i}`, { petName }));
+    }
+  });
+
+  it("names: an alert with a hidden pet name or allergy is denied", async () => {
+    for (const [i, { name }] of HIDDEN_NAMES.entries()) {
+      await assertFails(publish(`alert-name-${i}`, `pet-name-${i}`, { petName: name }));
+    }
+    await assertFails(publish("alert-allergy", "pet-allergy", { petAllergies: ["Beef\u200B"] }));
+  });
+
+  it("names: an alert published before #685 with a hidden pet name can still be closed", async () => {
+    await seedAlert({ petName: "Mi\nlo", petAllergies: ["\u200B"] });
+
+    await assertSucceeds(updateDoc(doc(firestoreForUser("owner-1"), "alerts", "alert-1"), closing));
+  });
+
   it("pet details: unknown values or a future birth year are denied", async () => {
     const nextYear = new Date().getUTCFullYear() + 1;
     for (const [i, overrides] of [
@@ -1585,6 +1702,76 @@ describe("Firestore alert access rules", () => {
     await seedAlert();
     const db = firestoreForUser("owner-1");
     await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
+  // #666: "Milo is home" closes the alert without `found`; the found form adds it afterwards, once
+  it("found later: closing without found is accepted, so the form can add it after", async () => {
+    await seedAlert();
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), closing));
+  });
+
+  it("found later: the owner can add found once to a closed alert that has none", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+
+    await assertSucceeds(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+  });
+
+  it("found later: a second found is denied, the first one is kept", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+    await assertSucceeds(updateDoc(alert, { found: found({ how: "TAG_SCAN" }) }));
+
+    await assertFails(updateDoc(alert, { found: found({ how: "OTHER" }) }));
+    assert.equal((await getDoc(alert)).data().found.how, "TAG_SCAN");
+  });
+
+  it("found later: denied when the alert was closed with found", async () => {
+    await seedAlert({ ...closing, found: found() });
+    const db = firestoreForUser("owner-1");
+
+    await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found({ how: "OTHER" }) }));
+  });
+
+  it("found later: another user or an anonymous one is denied", async () => {
+    await seedAlert(closing);
+
+    for (const user of ["owner-2", null]) {
+      const db = firestoreForUser(user);
+      await assertFails(updateDoc(doc(db, "alerts", "alert-1"), { found: found() }));
+    }
+  });
+
+  it("found later: denied with any other field, even a valid one", async () => {
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    for (const other of [
+      { closedAtMillis: 2000001 },
+      { lastKnownLocation: { latitude: 46.6, longitude: 6.7 } },
+      { lastSeenAtMillis: 1900000 },
+      { petPhotoUrls: [] },
+      { status: "OPEN", closedAtMillis: null },
+      { petName: "Milo" },
+    ]) {
+      // A fresh alert each time, so each case is refused for its own field
+      await seedAlert(closing);
+      await assertFails(updateDoc(alert, { found: found(), ...other }));
+      assert.equal((await getDoc(alert)).data().found, undefined);
+    }
+  });
+
+  it("found later: an invalid or a null found is denied", async () => {
+    await seedAlert(closing);
+    const db = firestoreForUser("owner-1");
+    const alert = doc(db, "alerts", "alert-1");
+
+    await assertFails(updateDoc(alert, { found: found({ how: "TELEPORTED" }) }));
+    await assertFails(updateDoc(alert, { found: found({ distanceKm: -1 }) }));
+    await assertFails(updateDoc(alert, { found: null }));
   });
 
   // openPetAlerts/{petId}: the lock publishAlert writes with each alert (one open alert per pet)
@@ -2660,6 +2847,90 @@ describe("Firestore photo access rules", () => {
     await assertFails(
       setDoc(doc(firestoreForUser("user-2"), "photos", "pet-1"), photo("user-2")),
     );
+  });
+
+  // The largest photo the app sends: base64 of 500,000 bytes is 666,668 characters
+  const LARGEST_APP_PHOTO = "A".repeat(666664) + "AAA=";
+  const LIMIT = 700000;
+
+  async function seedOwner(collectionName, id, data) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), collectionName, id), data);
+    });
+  }
+
+  function writePhoto(userId, photoId, data = photo(userId)) {
+    return setDoc(doc(firestoreForUser(userId), "photos", photoId), data);
+  }
+
+  it("photo size: the largest app photo and the limit are allowed, one more character is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "pet-1_a", photo("user-1", { data: LARGEST_APP_PHOTO })));
+    await assertSucceeds(writePhoto("user-1", "pet-1_b", photo("user-1", { data: "A".repeat(LIMIT) })));
+    await assertFails(writePhoto("user-1", "pet-1_c", photo("user-1", { data: "A".repeat(LIMIT + 1) })));
+  });
+
+  for (const data of ["not base64!", "aGVsbG8===", "aGVs\nbG8=", "<svg/>"]) {
+    it(`photo data: ${JSON.stringify(data)} is denied, it is not base64`, async () => {
+      await assertFails(writePhoto("user-1", "pet-1_a", photo("user-1", { data })));
+    });
+  }
+
+  it("photo of a pet: its owner is allowed, another user is denied", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_uuid"));
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // Without a uuid, the id is the pet's too
+    await assertFails(writePhoto("user-2", "pet-1"));
+  });
+
+  it("photo of a sighting: its reporter is allowed, another user is denied", async () => {
+    await seedOwner("sightings", "sighting-1", { reporterId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "sighting-1_uuid"));
+    await assertFails(writePhoto("user-2", "sighting-1_uuid"));
+    // A new id, so only the sighting's reporter can refuse it, not the photo's owner
+    await assertFails(writePhoto("user-2", "sighting-1_other"));
+  });
+
+  it("photo of a pet or sighting not saved yet: is allowed, the app uploads it first", async () => {
+    await assertSucceeds(writePhoto("user-1", "new-pet_uuid"));
+    await assertSucceeds(writePhoto("user-2", "new-sighting_uuid"));
+  });
+
+  it("profile photo: the user's own is allowed, another user's is denied", async () => {
+    await assertSucceeds(writePhoto("user-1", "profile_user-1"));
+    await assertFails(writePhoto("user-2", "profile_user-1"));
+    // A profile photo nobody saved yet: only the profile's uid can refuse it
+    await assertFails(writePhoto("user-2", "profile_user-3"));
+    await assertFails(writePhoto("user-1", "profile_user-1_extra"));
+    // Without a uid, it is nobody's profile
+    await assertFails(writePhoto("user-1", "profile_"));
+  });
+
+  it("photo update: its owner is denied once the pet belongs to another user", async () => {
+    // user-2 saved the photo, then the pet went to user-1
+    await seedPhoto("pet-1_uuid", "user-2");
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-1_uuid"));
+    // The pet's owner can't take over a photo saved by someone else either
+    await assertFails(writePhoto("user-1", "pet-1_uuid"));
+  });
+
+  it("photo of a new pet: is allowed until another user saves the pet", async () => {
+    await assertSucceeds(writePhoto("user-2", "pet-9_first"));
+
+    await seedOwner("pets", "pet-9", { ownerId: "user-1" });
+
+    await assertFails(writePhoto("user-2", "pet-9_second"));
+  });
+
+  it("photo id: only the part before the first underscore says what it belongs to", async () => {
+    await seedOwner("pets", "pet-1", { ownerId: "user-1" });
+
+    await assertSucceeds(writePhoto("user-1", "pet-1_a_b"));
+    await assertFails(writePhoto("user-2", "pet-1_a_b"));
   });
 
   it("photo delete: the owner is allowed, other users are denied", async () => {
@@ -4247,5 +4518,128 @@ describe("Firestore notification preferences rules", () => {
       setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: { thanksReceived: "no" } }),
     );
     await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
+  });
+});
+
+describe("Firestore public profile rules", () => {
+  let testEnvironment;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  const publicProfile = (userId, uid) =>
+    doc(
+      (userId === null
+        ? testEnvironment.unauthenticatedContext()
+        : testEnvironment.authenticatedContext(userId)
+      ).firestore(),
+      "publicProfiles",
+      uid,
+    );
+
+  /** Writes a document of user marc, without the rules. */
+  const seed = (collectionName, data) =>
+    testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), collectionName, "marc"), data),
+    );
+
+  it("public profile write: its owner can create it, rename it and delete it", async () => {
+    const own = publicProfile("marc", "marc");
+
+    await assertSucceeds(setDoc(own, { shortName: "Marc D." }));
+    await assertSucceeds(setDoc(own, { shortName: "Zoe D." }));
+    await assertSucceeds(deleteDoc(own));
+    // Deleting an account without one (saved before #678) must work too
+    await assertSucceeds(deleteDoc(own));
+  });
+
+  for (const userId of ["bob", null]) {
+    const who = userId ?? "a signed-out user";
+
+    it(`public profile write: ${who} can't create, change or delete marc's`, async () => {
+      const other = publicProfile(userId, "marc");
+
+      await assertFails(setDoc(other, { shortName: "Fake N." }));
+      await seed("publicProfiles", { shortName: "Marc D." });
+      await assertFails(setDoc(other, { shortName: "Fake N." }));
+      await assertFails(deleteDoc(other));
+    });
+  }
+
+  const shortNames = [
+    { what: "1 character", data: { shortName: "M" }, allowed: true },
+    { what: "34 characters", data: { shortName: "x".repeat(34) }, allowed: true },
+    { what: "35 characters", data: { shortName: "x".repeat(35) }, allowed: false },
+    { what: "an empty name", data: { shortName: "" }, allowed: false },
+    { what: "a number", data: { shortName: 42 }, allowed: false },
+    // A list has a size too: only the type check refuses it
+    { what: "a list", data: { shortName: ["Marc"] }, allowed: false },
+    { what: "null", data: { shortName: null }, allowed: false },
+    { what: "no name", data: {}, allowed: false },
+    {
+      what: "an email as well",
+      data: { shortName: "Marc D.", email: "marc@example.com" },
+      allowed: false,
+    },
+  ];
+
+  for (const { what, data, allowed } of shortNames) {
+    it(`public profile write: ${what} is ${allowed ? "allowed" : "denied"}`, async () => {
+      const check = allowed ? assertSucceeds : assertFails;
+
+      await check(setDoc(publicProfile("marc", "marc"), data));
+      // The same when it replaces a valid one
+      await seed("publicProfiles", { shortName: "Marc D." });
+      await check(setDoc(publicProfile("marc", "marc"), data));
+    });
+  }
+
+  it("public profile read: any signed-in user can get one by uid, or learn there is none", async () => {
+    await seed("publicProfiles", { shortName: "Marc D." });
+
+    const snapshot = await assertSucceeds(getDoc(publicProfile("bob", "marc")));
+    assert.deepEqual(snapshot.data(), { shortName: "Marc D." });
+    const missing = await assertSucceeds(getDoc(publicProfile("bob", "nobody")));
+    assert.equal(missing.exists(), false);
+    await assertFails(getDoc(publicProfile(null, "marc")));
+  });
+
+  it("public profile read: nobody can list them, even their owner", async () => {
+    await seed("publicProfiles", { shortName: "Marc D." });
+
+    for (const userId of ["bob", "marc", null]) {
+      const all = publicProfile(userId, "marc").parent;
+      await assertFails(getDocs(all));
+      await assertFails(getDocs(query(all, limit(1))));
+      await assertFails(getDocs(query(all, where("shortName", "==", "Marc D."))));
+    }
+  });
+
+  it("public profile read: the private profile stays closed to the others", async () => {
+    await seed("users", { uid: "marc", name: "Marc Dupont", email: "marc@example.com" });
+    await seed("publicProfiles", { shortName: "Marc D." });
+    const users = (userId) => doc(publicProfile(userId, "marc").firestore, "users", "marc");
+
+    await assertSucceeds(getDoc(users("marc")));
+    await assertFails(getDoc(users("bob")));
+    await assertFails(getDoc(users(null)));
   });
 });

@@ -19,3 +19,4 @@ commit_message.txt
 .kotlin/
 firebase/node_modules/
 firebase/scripts/node_modules/
+pr_body.txt

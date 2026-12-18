@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.thanks
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.spotted.R
 import com.android.spotted.ui.components.AvatarKind
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.home.PetPhoto
@@ -109,11 +113,11 @@ fun ThanksContent(
           .testTag(ThanksScreenTestTags.SCREEN)
   ) {
     SpottedTopBar(
-        "Thank your helpers",
+        stringResource(R.string.thank_your_helpers),
         onBack,
         backTestTag = ThanksScreenTestTags.BACK_BUTTON,
         // No notification is sent for a thanks yet, so the screen doesn't promise one
-        subtitle = "Optional",
+        subtitle = stringResource(R.string.thanks_optional),
     )
     Column(
         Modifier.weight(1f)
@@ -132,7 +136,7 @@ fun ThanksContent(
         state.loadErrorMessage != null -> LoadError(state.loadErrorMessage, onRetry)
         state.isEmpty ->
             Text(
-                "Nobody to thank yet: no sighting was confirmed on this alert.",
+                stringResource(R.string.thanks_empty),
                 style = jakarta(14, 19f, 500, colors.textSecondary),
                 modifier = Modifier.testTag(ThanksScreenTestTags.EMPTY),
             )
@@ -159,7 +163,10 @@ private fun LoadError(message: String, onRetry: () -> Unit) {
         modifier = Modifier.testTag(ThanksScreenTestTags.LOAD_ERROR),
     )
     TextButton(onClick = onRetry, modifier = Modifier.testTag(ThanksScreenTestTags.RETRY)) {
-      Text("Try again", style = jakarta(14, 18f, 600, SpottedTheme.colors.blue))
+      Text(
+          stringResource(R.string.link_tag_retry),
+          style = jakarta(14, 18f, 600, SpottedTheme.colors.blue),
+      )
     }
   }
 }
@@ -176,7 +183,10 @@ private fun HelpersCard(state: ThanksUiState, onToggle: (String) -> Unit) {
               .background(colors.surface)
               .padding(16.dp),
   ) {
-    Text("WHO HELPED?", style = jakarta(11, 14f, 700, colors.textLabel))
+    Text(
+        stringResource(R.string.thanks_who_helped),
+        style = jakarta(11, 14f, 700, colors.textLabel),
+    )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -186,7 +196,7 @@ private fun HelpersCard(state: ThanksUiState, onToggle: (String) -> Unit) {
       }
     }
     Text(
-        "Only people whose sightings you confirmed are listed.",
+        stringResource(R.string.thanks_hint),
         style = jakarta(12, 15f, 500, colors.textSecondary),
     )
   }
@@ -200,7 +210,10 @@ private fun HelpersCard(state: ThanksUiState, onToggle: (String) -> Unit) {
 private fun HelperChip(helper: ThankableHelper, enabled: Boolean, onClick: () -> Unit) {
   val colors = SpottedTheme.colors
   val shape = RoundedCornerShape(50)
-  val label = if (helper.thanked) "✓ Thanked · ${helperLabel(helper)}" else helperLabel(helper)
+  val helperText = helperLabel(helper, LocalResources.current)
+  val label =
+      if (helper.thanked) stringResource(R.string.thanks_already_thanked, helperText)
+      else helperText
   Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -258,7 +271,8 @@ private fun Actions(state: ThanksUiState, onSend: () -> Unit, onSkip: () -> Unit
         )
       } else {
         Text(
-            if (toThank > 0) "Send thanks ($toThank)" else "Send thanks",
+            if (toThank > 0) stringResource(R.string.thanks_send_count, toThank)
+            else stringResource(R.string.thanks_send),
             style = jakarta(16, 20f, 700, colors.onAccent, TextAlign.Center),
         )
       }
@@ -268,7 +282,10 @@ private fun Actions(state: ThanksUiState, onSend: () -> Unit, onSkip: () -> Unit
         enabled = !state.isSubmitting,
         modifier = Modifier.testTag(ThanksScreenTestTags.SKIP),
     ) {
-      Text("Skip for now", style = jakarta(14, 18f, 600, colors.textSecondary))
+      Text(
+          stringResource(R.string.skip_for_now),
+          style = jakarta(14, 18f, 600, colors.textSecondary),
+      )
     }
   }
 }
@@ -276,14 +293,18 @@ private fun Actions(state: ThanksUiState, onSend: () -> Unit, onSkip: () -> Unit
 /** "Seen 3 Dec · 2 sightings": the day of the helper's latest confirmed sighting, and the count. */
 internal fun helperLabel(
     helper: ThankableHelper,
+    resources: Resources,
     zone: TimeZone = TimeZone.getDefault(),
     locale: Locale = Locale.getDefault(),
 ): String {
   val day =
       SimpleDateFormat("d MMM", locale).apply { timeZone = zone }.format(Date(helper.seenAtMillis))
-  val sightings =
-      if (helper.confirmedSightings == 1) "1 sighting" else "${helper.confirmedSightings} sightings"
-  return "Seen $day · $sightings"
+  return resources.getQuantityString(
+      R.plurals.thanks_helper_seen,
+      helper.confirmedSightings,
+      day,
+      helper.confirmedSightings,
+  )
 }
 
 private val PREVIEW_STATE =

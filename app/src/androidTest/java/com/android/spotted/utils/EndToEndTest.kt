@@ -35,6 +35,7 @@ import com.android.spotted.ui.home.HomeScreenTestTags
 import com.android.spotted.ui.personalinfo.PersonalInfoScreenTestTags
 import com.android.spotted.ui.report.ReportMissingScreenTestTags
 import com.android.spotted.ui.settings.SettingsScreenTestTags
+import com.android.spotted.ui.sighting.OptionalDetailsSectionTestTags
 import com.android.spotted.ui.sighting.ReportSightingScreenTestTags
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
@@ -109,15 +110,12 @@ abstract class EndToEndTest {
   }
 
   /**
-   * Places the pin of the form's map in its middle: the small map only opens the full-screen one
-   * (#540), where the tap places the pin, then Done closes it. [message] explains a missing pin.
+   * Places the pin of the form's map in its middle: a tap on the small map places it there (#665).
+   * [message] explains a missing pin.
    */
   protected fun placePinInTheMiddleOfTheMap(message: String) {
     node(MapPickerTestTags.MAP).scrollToAndClick()
-    waitFor(MapPickerTestTags.FULL_SCREEN, "Tapping the map should open it in full screen")
-    node(MapPickerTestTags.FULL_SCREEN).performClick()
     waitFor(MapPickerTestTags.RADIUS_LABEL, message)
-    node(MapPickerTestTags.DONE).performClick()
   }
 
   protected fun waitUntil(message: String, condition: () -> Boolean) {
@@ -254,7 +252,9 @@ abstract class EndToEndTest {
     waitUntil("The GPS position should fill the sighting's location") {
       composeTestRule.onAllNodes(hasText("Taken from your GPS")).fetchSemanticsNodes().isNotEmpty()
     }
-    // The passerby says the pet went north-east: NE is 45 degrees clockwise from north
+    // The passerby says the pet went north-east: NE is 45 degrees clockwise from north. The
+    // direction is folded behind "More details" (#677)
+    node(OptionalDetailsSectionTestTags.TOGGLE).performScrollTo().performClick()
     node(DIRECTION_NE_TAG).performScrollTo().performClick()
     waitUntil("\"Submit\" should be enabled after the alert loads") {
       runCatching {

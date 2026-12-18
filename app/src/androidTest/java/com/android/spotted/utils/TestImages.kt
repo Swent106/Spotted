@@ -9,6 +9,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import java.io.File
+import kotlin.random.Random
 
 /**
  * Images for the photo tests: files the photo picker could give, and the photos saved from them.
@@ -34,6 +35,28 @@ fun testJpeg(
       setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
       saveAttributes()
     }
+  }
+  return Uri.fromFile(file).toString()
+}
+
+/**
+ * A [width] x [height] image of random pixels (always the same ones), as a bitmap: the hardest case
+ * for JPEG, whose size barely drops when the quality is lowered.
+ */
+fun noisyBitmap(width: Int, height: Int): Bitmap {
+  val random = Random(687)
+  val pixels =
+      IntArray(width * height) {
+        Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256))
+      }
+  return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+}
+
+/** Writes [noisyBitmap] as a JPEG at full quality, and returns its URI (see [testJpeg]). */
+fun noisyJpeg(context: Context, width: Int, height: Int, files: MutableList<File>): String {
+  val file = File.createTempFile("noisy", ".jpg", context.cacheDir).also { files += it }
+  file.outputStream().use {
+    noisyBitmap(width, height).compress(Bitmap.CompressFormat.JPEG, 100, it)
   }
   return Uri.fromFile(file).toString()
 }

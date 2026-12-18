@@ -2,6 +2,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.addpets
 
+import com.android.spotted.R
 import com.android.spotted.model.Pet.Behavior
 import com.android.spotted.model.Pet.Lifestyle
 import com.android.spotted.model.Pet.MIN_BIRTH_YEAR
@@ -16,6 +17,7 @@ import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.auth.User
 import com.android.spotted.model.photo.FakePhotoRepository
 import com.android.spotted.model.photo.PhotoRepository
+import com.android.spotted.model.photo.PhotoTooNarrowException
 import com.android.spotted.ui.components.PetDetailsInput
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -351,8 +353,28 @@ class AddPetsViewModelTest {
     assertNull(saved.photoUrl)
   }
 
+  // #687: a refused photo says why; the pet is still saved without it
+  @Test
+  fun savePet_withARefusedPhoto_savesThePetWithoutIt_andShowsTheReason() = runTest {
+    photoRepository.failure = PhotoTooNarrowException("content://photos/milo", 4000, 200)
+    fillForm(name = "Milo", species = Species.CAT)
+    viewModel.onPhotoAdded("content://photos/milo")
+
+    viewModel.savePet()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(
+        AddPetsMessage.Resource(com.android.spotted.R.string.photo_too_narrow),
+        state.errorMessage,
+    )
+    assertFalse(state.isSaving)
+    assertNull(savedPets().single().photoUrl)
+  }
+
   @Test
   fun onPhotoAdded_keepsTheOrderIgnoresDuplicatesAndStopsAtTheLimit() {
+
     val uris = List(Pet.MAX_PHOTOS) { "content://photos/$it" }
 
     uris.forEach(viewModel::onPhotoAdded)
@@ -922,6 +944,48 @@ class AddPetsViewModelTest {
   private fun fillForm(name: String, species: Species) {
     viewModel.onNameChanged(name)
     viewModel.onSpeciesChanged(species)
+  }
+
+  // Text cleaning (#684): a name must have something visible, and is saved without hidden
+  // characters
+  @Test
+  fun invisibleName_isMissing_andNothingIsSaved() =
+      runTest(testDispatcher) {
+        viewModel.onNameChanged("\u200B\u3164\uFEFF")
+        viewModel.onSpeciesChanged(Species.CAT)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.canSave)
+        assertEquals(AddPetsMessage.Resource(R.string.add_pets_missing_name), state.missingField)
+        viewModel.savePet()
+        advanceUntilIdle()
+        assertTrue(savedPets().isEmpty())
+      }
+
+  @Test
+  fun savePet_savesTheTextCleaned() =
+      runTest(testDispatcher) {
+        viewModel.onNameChanged(" Mi\u202Elo\n")
+        viewModel.onSpeciesChanged(Species.CAT)
+        viewModel.onBreedChanged("Tab\tby")
+        viewModel.onDescriptionChanged("Shy\u200B\r\nLoves boxes")
+        viewModel.onAllergiesChanged(listOf(" Chicken ", "\u200B"))
+
+        viewModel.savePet()
+        advanceUntilIdle()
+
+        val pet = savedPets().single()
+        assertEquals("Milo", pet.name)
+        assertEquals("Tab by", pet.breed)
+        assertEquals("Shy\nLoves boxes", pet.note)
+        assertEquals(listOf("Chicken"), pet.allergies)
+      }
+
+  @Test
+  fun onNameChanged_atTheLimit_neverKeepsHalfAnEmoji() {
+    viewModel.onNameChanged("a".repeat(Pet.MAX_NAME_LENGTH - 1) + "\uD83D\uDC15")
+
+    assertEquals("a".repeat(Pet.MAX_NAME_LENGTH - 1), viewModel.uiState.value.name)
   }
 
   private suspend fun savedPets(): List<Pet> = petRepository.getPetsByOwner(user.uid).getOrThrow()

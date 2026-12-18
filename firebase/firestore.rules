@@ -66,6 +66,36 @@ service cloud.firestore {
       return 50;
     }
 
+    // Names a person reads (#685): they must show something and hide nothing, as the app's
+    // cleanText (model/text/TextCleaning.kt) makes sure. Refused: control and format characters
+    // (line breaks, zero-width spaces, BOM, right-to-left overrides) and the Hangul fillers, which
+    // show as nothing. The zero-width joiner (U+200D) is allowed: it joins emoji.
+    function noHiddenChars(s) {
+      return !s.replace('\\x{200D}', '')
+          .matches('(?s).*[\\p{Cc}\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}].*');
+    }
+
+    // No hidden character, and at least one that isn't a space or the joiner
+    function visibleName(s) {
+      return noHiddenChars(s) && s.matches('(?s).*[^\\s\\p{Z}\\x{200D}].*');
+    }
+
+    // The name at key in d, checked only when this write sets a new one: a document saved before
+    // #685 can still be updated (an alert closed, a profile edited) without changing its name.
+    function visibleNameAt(d, key) {
+      return !(key in d)
+          || (resource != null && resource.data.get(key, null) == d[key])
+          || (d[key] is string && visibleName(d[key]));
+    }
+
+    // The same for a list of names (allergies), joined: rules have no loops. Each one can't be
+    // checked for a visible character, only the list for hidden ones.
+    function noHiddenCharsInListAt(d, key) {
+      return !(key in d)
+          || (resource != null && resource.data.get(key, null) == d[key])
+          || (d[key] is list && noHiddenChars(d[key].join(' ')));
+    }
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -96,12 +126,14 @@ service cloud.firestore {
           && data.name is string
           && data.name.size() > 0
           && data.name.size() <= 100
+          && visibleNameAt(data, 'name')
           // Optional here, required by the app: the M2 APK doesn't send it.
           // Make it required once nobody uses that APK anymore.
           && (!('username' in data)
               || (data.username is string
                   && data.username.size() > 0
-                  && data.username.size() <= 30))
+                  && data.username.size() <= 30
+                  && visibleNameAt(data, 'username')))
           && data.phone is string
           && data.phone.size() <= 32
           && data.email is string
@@ -167,6 +199,25 @@ service cloud.firestore {
       allow delete: if isOwner(userId);
     }
 
+    // publicProfiles/{uid}: what any signed-in user may know about {uid} (#678), only their short
+    // name ("Marc D."), written by UserRepositoryFirestore in the same batch as users/{uid}. It can
+    // be read by uid (the reporter of a sighting), never listed.
+    match /publicProfiles/{userId} {
+      // UserProfile.MAX_SHORT_NAME_LENGTH in model/user/UserProfile.kt. ShortNameTest fails if the
+      // two differ.
+      function maxShortNameLength() {
+        return 34;
+      }
+
+      allow get: if isAuthenticated();
+      allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['shortName'])
+          && request.resource.data.shortName is string
+          && request.resource.data.shortName.size() > 0
+          && request.resource.data.shortName.size() <= maxShortNameLength();
+      allow delete: if isOwner(userId);
+    }
+
     // users/{uid}/blocks/{blockedUid}: the users {uid} blocked, written by BlockRepositoryFirestore.
     // Private to its owner: nobody else can read it, and the blocked user isn't told. One document
     // per blocked user, holding only its uid; blocking yourself is refused.
@@ -213,10 +264,12 @@ service cloud.firestore {
       // year can't be in the future; null means "not given" for it and for the breed id.
       function validPet(d) {
         return d.name is string && d.name.size() > 0 && d.name.size() <= maxPetNameLength()
+          && visibleNameAt(d, 'name')
           // Optional: pets saved by tests or older versions may not have them
           && d.get('note', '') is string && d.get('note', '').size() <= maxPetNoteLength()
           && d.get('allergies', []) is list
           && d.get('allergies', []).size() <= maxPetAllergies()
+          && noHiddenCharsInListAt(d, 'allergies')
           && (d.get('birthYear', null) == null
               || (d.birthYear is int && d.birthYear >= 1950
                   && d.birthYear <= request.time.year()))
@@ -324,6 +377,7 @@ service cloud.firestore {
                   && d.closedAtMillis >= d.lostAtMillis
                   && d.closedAtMillis <= request.time.toMillis() + 60000))
           && d.petName is string && d.petName.size() > 0 && d.petName.size() <= maxPetNameLength()
+          && visibleNameAt(d, 'petName')
           && d.petSpecies is string && d.petSpecies.size() <= 50
           && (!('petPhotoUrls' in d) || validPhotoUrls(d.petPhotoUrls))
           // Single photo of the alerts published before #545: still accepted, or they couldn't be
@@ -331,6 +385,7 @@ service cloud.firestore {
           && (!('petPhotoUrl' in d) || d.petPhotoUrl == null
               || (d.petPhotoUrl is string && d.petPhotoUrl.size() <= 2048))
           && d.petAllergies is list && d.petAllergies.size() <= maxPetAllergies()
+          && noHiddenCharsInListAt(d, 'petAllergies')
           && d.petBehaviors is list && d.petBehaviors.size() <= 50
           // Set when a confirmed sighting moves the last seen place: after the pet was lost, and
           // at most 5 minutes in the future, like a sighting
@@ -352,8 +407,8 @@ service cloud.firestore {
                   && d.petBirthYear <= request.time.year()))
           && (!('petSex' in d) || d.petSex in ['MALE', 'FEMALE', 'UNKNOWN'])
           && (!('petSize' in d) || d.petSize in ['SMALL', 'MEDIUM', 'LARGE', 'UNKNOWN'])
-          // Only a closed alert says how its pet was found (older ones don't). An update can only
-          // change an open alert, so the owner writes it in the update that closes the alert.
+          // Only a closed alert says how its pet was found (older ones don't). The owner writes it
+          // when closing the alert, or once afterwards from the found form (#666).
           && (d.get('found', null) == null || (d.status == 'CLOSED' && validFound(d.found)));
       }
 
@@ -387,14 +442,24 @@ service cloud.firestore {
       // immutable.
       // A closed alert is frozen, so nobody can reopen it. Alerts written before the status
       // field existed count as open.
-      allow update: if request.auth != null
+      allow update: if (request.auth != null
           && resource.data.ownerId == request.auth.uid
           && resource.data.get('status', 'OPEN') == 'OPEN'
           && validAlert(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'lastKnownLocation', 'closedAtMillis', 'lastSeenAtMillis',
                          'found', 'petPhotoUrls'])
-          && lastSeenNotMovedBack();
+          && lastSeenNotMovedBack())
+        // #666: "Milo is home" closes the alert first; the found form comes after. So the owner
+        // may add how the pet was found to a closed alert, once (when it has none yet), and
+        // change nothing else.
+        || (request.auth != null
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.get('status', 'OPEN') == 'CLOSED'
+          && resource.data.get('found', null) == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['found'])
+          && validAlert(request.resource.data)
+          && validFound(request.resource.data.found));
 
       allow delete: if request.auth != null
           && resource.data.ownerId == request.auth.uid;
@@ -711,15 +776,39 @@ service cloud.firestore {
     }
 
     // Photos of pets and sightings, saved in base64 by PhotoRepositoryFirestore (no Storage).
-    // photos/{id}: ownerId, contentType and data; a document holds at most 1 MiB.
+    // photos/{id}: ownerId, contentType and data (base64 of a JPEG).
     match /photos/{photoId} {
+
+      // The app sends a JPEG of at most 500 KB: 666,668 characters in base64, plus a margin.
+      function validPhotoData(data) {
+        return data is string
+          && data.size() <= 700000
+          && data.matches('^[A-Za-z0-9+/]*={0,2}$');
+      }
+
+      // The id starts with what the photo belongs to: profile_{uid}, {petId}_{uuid} or
+      // {sightingId}_{uuid}. A profile photo is only the user's own. A pet or sighting that exists
+      // must be the user's. One that doesn't exist yet is allowed: the app uploads the photos of a
+      // new pet or sighting before saving it. So a modified client can still create photos for
+      // made-up ids; rules can't count documents, only their size is limited.
+      function mayWritePhoto(photoId) {
+        let prefix = photoId.split('_')[0];
+        let petPath = /databases/$(database)/documents/pets/$(prefix);
+        let sightingPath = /databases/$(database)/documents/sightings/$(prefix);
+        return prefix == 'profile'
+          ? photoId == 'profile_' + request.auth.uid
+          : (!exists(petPath) || get(petPath).data.ownerId == request.auth.uid)
+            && (!exists(sightingPath) || get(sightingPath).data.reporterId == request.auth.uid);
+      }
+
       allow get: if request.auth != null;
       allow create, update: if request.auth != null
           && request.resource.data.keys().hasOnly(['ownerId', 'contentType', 'data'])
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.contentType == 'image/jpeg'
-          && request.resource.data.data is string
-          && (resource == null || resource.data.ownerId == request.auth.uid);
+          && validPhotoData(request.resource.data.data)
+          && (resource == null || resource.data.ownerId == request.auth.uid)
+          && mayWritePhoto(photoId);
       allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
