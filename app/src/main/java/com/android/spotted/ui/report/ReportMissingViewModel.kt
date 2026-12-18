@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
@@ -20,6 +21,7 @@ import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -237,7 +239,7 @@ class ReportMissingViewModel(
    * Why [pet] can't be copied into an alert, or null if it can. The forms cut at these limits, so
    * only a pet saved before them can be over (#533).
    */
-  private fun overLimitMessage(pet: Pet): String? =
+  private fun overLimitMessage(pet: Pet): UiText? =
       when {
         pet.name.length > Pet.MAX_NAME_LENGTH -> NAME_TOO_LONG
         pet.allergies.size > Pet.MAX_ALLERGIES -> TOO_MANY_ALLERGIES
@@ -245,16 +247,13 @@ class ReportMissingViewModel(
       }
 
   companion object {
-    const val NOT_SIGNED_IN = "You need to be signed in to report a pet missing."
-    const val LOAD_PETS_FAILED = "Couldn't load your pets. Please try again."
-    const val PUBLISH_FAILED = "Couldn't publish the alert. Please try again."
-    const val ALREADY_MISSING = "This pet is already reported missing."
-    const val NAME_TOO_LONG =
-        "This pet's name is too long for an alert (${Pet.MAX_NAME_LENGTH} characters at most). " +
-            "Shorten it in Edit pet, then publish."
-    const val TOO_MANY_ALLERGIES =
-        "This pet has too many allergies for an alert (${Pet.MAX_ALLERGIES} at most). " +
-            "Remove some in Edit pet, then publish."
+    val NOT_SIGNED_IN = UiText(R.string.report_missing_not_signed_in)
+    val LOAD_PETS_FAILED = UiText(R.string.report_missing_load_pets_failed)
+    val PUBLISH_FAILED = UiText(R.string.report_missing_publish_failed)
+    val ALREADY_MISSING = UiText(R.string.report_missing_already_missing_error)
+    val NAME_TOO_LONG = UiText(R.string.report_missing_name_too_long, listOf(Pet.MAX_NAME_LENGTH))
+    val TOO_MANY_ALLERGIES =
+        UiText(R.string.report_missing_too_many_allergies, listOf(Pet.MAX_ALLERGIES))
 
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {

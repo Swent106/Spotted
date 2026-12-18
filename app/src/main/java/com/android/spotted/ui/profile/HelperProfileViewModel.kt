@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.moderation.BlockRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
@@ -21,6 +22,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.thanks.ThanksRepository
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -174,10 +176,9 @@ class HelperProfileViewModel(
   }
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load your profile."
-    const val BLOCKED_LOAD_FAILED = "Couldn't load your blocked users."
-    const val UNBLOCK_FAILED = "Couldn't unblock this user. Please try again."
-
+    val LOAD_FAILED = UiText(R.string.helper_profile_load_failed)
+    val BLOCKED_LOAD_FAILED = UiText(R.string.helper_profile_blocked_load_failed)
+    val UNBLOCK_FAILED = UiText(R.string.helper_profile_unblock_failed)
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val photoRepository =

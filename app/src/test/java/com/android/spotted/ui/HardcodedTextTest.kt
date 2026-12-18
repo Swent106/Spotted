@@ -92,10 +92,7 @@ class HardcodedTextTest {
     /**
      * Screens still to migrate in the next pull requests of #690. Remove each one once it's done.
      */
-    val NOT_MIGRATED_YET =
-        setOf(
-            "sighting/ReportSightingViewModel.kt",
-        )
+    val NOT_MIGRATED_YET = emptySet<String>()
 
     private const val LITERAL = "\"((?:[^\"\\\\\\n]|\\\\.)*)\""
     private val PLACES =

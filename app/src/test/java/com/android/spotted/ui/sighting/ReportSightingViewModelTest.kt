@@ -128,7 +128,7 @@ class ReportSightingViewModelTest {
     vm.loadCurrentLocation()
 
     assertEquals(Location(46.52, 6.63), vm.uiState.value.location)
-    assertEquals("Taken from your GPS", vm.uiState.value.locationAddress)
+    assertEquals(ReportSightingViewModel.FROM_GPS, vm.uiState.value.locationAddress)
   }
 
   @Test
@@ -146,7 +146,10 @@ class ReportSightingViewModelTest {
 
     vm.loadCurrentLocation()
 
-    assertEquals(ReportSightingMessage.Text("GPS disabled"), vm.uiState.value.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Lines(ReportSightingViewModel.LOCATION_UNAVAILABLE),
+        vm.uiState.value.errorMessage,
+    )
   }
 
   @Test
@@ -165,7 +168,7 @@ class ReportSightingViewModelTest {
     vm.loadCurrentLocation()
 
     assertEquals(
-        ReportSightingMessage.Text("Location unavailable. Tap to set location on map."),
+        ReportSightingMessage.Lines(ReportSightingViewModel.LOCATION_UNAVAILABLE),
         vm.uiState.value.errorMessage,
     )
   }
@@ -200,7 +203,7 @@ class ReportSightingViewModelTest {
     val state = viewModel.uiState.value
     assertFalse(state.submitted)
     assertEquals(
-        ReportSightingMessage.Text("You must be signed in to submit a sighting"),
+        ReportSightingMessage.Lines(ReportSightingViewModel.NOT_SIGNED_IN),
         state.errorMessage,
     )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -212,9 +215,9 @@ class ReportSightingViewModelTest {
     assertEquals(Species.CAT, viewModel.uiState.value.selectedSpecies)
 
     val location = Location(46.5, 6.6)
-    viewModel.setLocation(location, "Lausanne")
+    viewModel.setLocation(location, ReportSightingViewModel.FROM_GPS)
     assertEquals(location, viewModel.uiState.value.location)
-    assertEquals("Lausanne", viewModel.uiState.value.locationAddress)
+    assertEquals(ReportSightingViewModel.FROM_GPS, viewModel.uiState.value.locationAddress)
 
     viewModel.setPhotoUri("content://media/photo.jpg")
     assertEquals("content://media/photo.jpg", viewModel.uiState.value.photoUri)
@@ -345,7 +348,7 @@ class ReportSightingViewModelTest {
     assertFalse(state.submitted)
     assertFalse(state.isSubmitting)
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.PHOTO_UPLOAD_FAILED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.PHOTO_UPLOAD_FAILED),
         state.errorMessage,
     )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -442,7 +445,10 @@ class ReportSightingViewModelTest {
     val state = viewModel.uiState.value
     assertFalse("submitted should be false", state.submitted)
     assertFalse("isSubmitting should be false", state.isSubmitting)
-    assertEquals(ReportSightingMessage.Text("Database write error"), state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Lines(ReportSightingViewModel.REPORT_FAILED),
+        state.errorMessage,
+    )
 
     assertEquals(Species.DOG, state.selectedSpecies)
   }
@@ -470,7 +476,10 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertFalse(state.isSubmitting)
-    assertEquals(ReportSightingMessage.Text("Unexpected crash"), state.errorMessage)
+    assertEquals(
+        ReportSightingMessage.Lines(ReportSightingViewModel.UNEXPECTED_ERROR),
+        state.errorMessage,
+    )
   }
 
   @Test
@@ -1097,7 +1106,7 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        ReportSightingMessage.Lines(ReportSightingViewModel.OWN_ALERT_MESSAGE),
         state.errorMessage,
     )
     assertFalse(state.submitted)
@@ -1117,13 +1126,12 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(
+        ReportSightingMessage.Lines(
             listOf(
-                    ReportSightingViewModel.SEEN_BEFORE_LOST_MESSAGE,
-                    ReportSightingViewModel.TOO_FAR_MESSAGE,
-                    ReportSightingViewModel.OWN_ALERT_MESSAGE,
-                )
-                .joinToString("\n")
+                ReportSightingViewModel.SEEN_BEFORE_LOST_MESSAGE,
+                ReportSightingViewModel.TOO_FAR_MESSAGE,
+                ReportSightingViewModel.OWN_ALERT_MESSAGE,
+            )
         ),
         vm.uiState.value.errorMessage,
     )
@@ -1138,7 +1146,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.ALERT_NOT_LOADED),
         vm.uiState.value.errorMessage,
     )
     assertFalse(vm.uiState.value.isSubmitting)
@@ -1152,7 +1160,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.ALERT_NOT_LOADED),
         vm.uiState.value.errorMessage,
     )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -1167,7 +1175,7 @@ class ReportSightingViewModelTest {
     viewModel.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.ALERT_NOT_LOADED),
         viewModel.uiState.value.errorMessage,
     )
     assertTrue(sightingRepository.reportedSightings.isEmpty())
@@ -1237,7 +1245,7 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        ReportSightingMessage.Lines(ReportSightingViewModel.OWN_ALERT_MESSAGE),
         state.errorMessage,
     )
     assertEquals(setOf(AnimalActivity.RUNNING), state.activities)
@@ -1543,7 +1551,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.OWN_ALERT_MESSAGE),
+        ReportSightingMessage.Lines(ReportSightingViewModel.OWN_ALERT_MESSAGE),
         vm.uiState.value.errorMessage,
     )
     assertFalse(vm.uiState.value.savedOffline)
@@ -1560,7 +1568,7 @@ class ReportSightingViewModelTest {
 
     val state = vm.uiState.value
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
         state.errorMessage,
     )
     assertFalse(state.savedOffline)
@@ -1592,7 +1600,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.OFFLINE_SAVE_FAILED),
         vm.uiState.value.errorMessage,
     )
     assertFalse(vm.uiState.value.savedOffline)
@@ -1608,7 +1616,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text("You must be signed in to submit a sighting"),
+        ReportSightingMessage.Lines(ReportSightingViewModel.NOT_SIGNED_IN),
         vm.uiState.value.errorMessage,
     )
     assertTrue(pendingSightings.pending.isEmpty())
@@ -1624,7 +1632,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text("Species and position are required"),
+        ReportSightingMessage.Lines(ReportSightingViewModel.SPECIES_AND_POSITION_REQUIRED),
         vm.uiState.value.errorMessage,
     )
     assertTrue(pendingSightings.pending.isEmpty())
@@ -1665,7 +1673,7 @@ class ReportSightingViewModelTest {
     vm.submitSighting()
 
     assertEquals(
-        ReportSightingMessage.Text(ReportSightingViewModel.ALERT_NOT_LOADED),
+        ReportSightingMessage.Lines(ReportSightingViewModel.ALERT_NOT_LOADED),
         vm.uiState.value.errorMessage,
     )
     assertTrue(pendingSightings.pending.isEmpty())

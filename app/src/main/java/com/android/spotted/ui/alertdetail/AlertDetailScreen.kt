@@ -81,6 +81,7 @@ import com.android.spotted.ui.components.RequestLocationPermissionOnce
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
 import com.android.spotted.ui.components.ageLabel
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.components.shareText
@@ -215,7 +216,7 @@ fun AlertDetailContent(
     state.errorMessage != null ->
         StatusMessage(onBack, modifier) {
           Text(
-              text = state.errorMessage,
+              text = state.errorMessage.asString(),
               color = MaterialTheme.colorScheme.error,
               modifier = Modifier.padding(24.dp).testTag(AlertDetailTestTags.ERROR),
           )
@@ -235,7 +236,7 @@ fun AlertDetailContent(
                   sightings = state.sightings,
                   numbers = state.sightingNumbers,
                   places = state.sightingPlaces,
-                  errorMessage = state.sightingsErrorMessage,
+                  errorMessage = state.sightingsErrorMessage?.asString(),
                   // Their own alert, e.g. opened from a link they shared: they dismiss in My alert
                   voteStates = if (state.isOwnAlert) emptyMap() else voteStates,
                   onVote = onVote,
@@ -438,7 +439,7 @@ private fun DetailsSheet(
     )
     state.shareErrorMessage?.let { message ->
       Text(
-          text = message,
+          text = message.asString(),
           color = SpottedTheme.colors.error,
           modifier =
               Modifier.fillMaxWidth()
@@ -880,7 +881,7 @@ private fun LatestSightings(
       // E.g. the rules refused the vote: the user must know it was not counted
       vote?.errorMessage?.let {
         Text(
-            it,
+            it.asString(),
             style = jakarta(12, 16f, 600, SpottedTheme.colors.error),
             modifier = Modifier.testTag(AlertDetailTestTags.voteError(sighting.id)),
         )

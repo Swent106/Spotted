@@ -4,6 +4,7 @@
 package com.android.spotted.ui.sighting
 
 import androidx.annotation.StringRes
+import com.android.spotted.R
 import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.sighting.AnimalActivity
@@ -11,6 +12,7 @@ import com.android.spotted.model.sighting.AnimalCondition
 import com.android.spotted.model.sighting.AnimalReaction
 import com.android.spotted.model.sighting.CollarStatus
 import com.android.spotted.model.sighting.PlaceType
+import com.android.spotted.ui.components.UiText
 
 data class NearbyAlertOption(
     val alertId: String,
@@ -19,11 +21,14 @@ data class NearbyAlertOption(
     val photoUrl: String? = null,
 )
 
-/** A message shown under the form: a string from strings.xml, or text written in the code. */
+/** A message shown under the form, from strings.xml. */
 sealed interface ReportSightingMessage {
   data class Resource(@StringRes val id: Int) : ReportSightingMessage
 
-  data class Text(val text: String) : ReportSightingMessage
+  /** One message per line, e.g. each reason a sighting is refused. */
+  data class Lines(val lines: List<UiText>) : ReportSightingMessage {
+    constructor(line: UiText) : this(listOf(line))
+  }
 }
 
 /** Where the check that the sighting photo shows an animal is at. */
@@ -41,7 +46,7 @@ data class ReportSightingUiState(
     val isNoMatchingAlertSelected: Boolean = false,
     val location: Location? = null,
     val direction: Int? = null,
-    val locationAddress: String = "Tap to set location",
+    val locationAddress: UiText = UiText(R.string.report_sighting_location_tap_to_set),
     val photoUri: String? = null,
     val detectedSpecies: Species? = null,
     val nearbyAlerts: List<NearbyAlertOption> = emptyList(),

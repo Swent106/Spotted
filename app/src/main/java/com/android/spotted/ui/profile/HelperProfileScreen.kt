@@ -50,6 +50,7 @@ import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
 import com.android.spotted.ui.components.AvatarKind
 import com.android.spotted.ui.components.DefaultAvatar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.home.TabBar
 import com.android.spotted.ui.home.TabIndex
 import com.android.spotted.ui.theme.SpottedTheme
@@ -120,7 +121,7 @@ fun HelperProfileContent(
         Header(state)
         state.errorMessage?.let { message ->
           Text(
-              message,
+              message.asString(),
               style = jakarta(13, 17f, FontWeight.SemiBold, SpottedTheme.colors.error),
               modifier = Modifier.testTag(HelperProfileTestTags.ERROR),
           )

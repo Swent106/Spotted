@@ -196,7 +196,9 @@ class MySightingsContentTest {
 
   @Test
   fun loadFailure_showsTheError_notTheEmptyCard() {
-    setContent(MySightingsUiState(isLoading = false, errorMessage = "Couldn't load your sightings"))
+    setContent(
+        MySightingsUiState(isLoading = false, errorMessage = MySightingsViewModel.LOAD_FAILED)
+    )
 
     composeTestRule.onNodeWithText("Couldn't load your sightings").assertIsDisplayed()
     composeTestRule.onNodeWithTag(MySightingsTestTags.EMPTY).assertDoesNotExist()
@@ -242,7 +244,7 @@ class MySightingsContentTest {
 
   @Test
   fun refreshFailure_keepsTheListAndShowsTheError() {
-    setContent(loaded(milo).copy(errorMessage = "Couldn't refresh your sightings"))
+    setContent(loaded(milo).copy(errorMessage = MySightingsViewModel.LOAD_FAILED))
 
     composeTestRule.onNodeWithTag(MySightingsTestTags.ERROR).assertIsDisplayed()
     assertRowShows("milo", "Milo")

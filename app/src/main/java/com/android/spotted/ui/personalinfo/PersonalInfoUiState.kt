@@ -7,12 +7,13 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.location.AddressSuggestion
 import com.android.spotted.model.text.cleanText
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.ui.components.UiText
 
 /** A message shown under the form: a string from strings.xml, or text written in the code. */
 sealed interface PersonalInfoMessage {
   data class Resource(@StringRes val id: Int) : PersonalInfoMessage
 
-  data class Text(val text: String) : PersonalInfoMessage
+  data class Text(val text: UiText) : PersonalInfoMessage
 }
 
 data class PersonalInfoUiState(

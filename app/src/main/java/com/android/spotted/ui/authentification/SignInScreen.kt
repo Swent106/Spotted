@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.theme.SpottedIllustration
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -194,7 +195,7 @@ private fun SignInAction(state: SignInUiState, onSignInClick: () -> Unit) {
     state.errorMessage?.let { message ->
       Spacer(Modifier.height(8.dp))
       Text(
-          message,
+          message.asString(),
           Modifier.fillMaxWidth().testTag(SignInScreenTestTags.ERROR_MESSAGE),
           style = jakarta(13, 18f, 600, SpottedTheme.colors.error, TextAlign.Center),
       )
@@ -402,7 +403,10 @@ private fun SignInContentLoadingPreview() {
 @Preview(name = "Error", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun SignInContentErrorPreview() {
-  SignInContent(state = SignInUiState(errorMessage = "Sign-in cancelled"), onSignInClick = {})
+  SignInContent(
+      state = SignInUiState(errorMessage = SignInViewModel.SIGN_IN_CANCELLED),
+      onSignInClick = {},
+  )
 }
 
 /**

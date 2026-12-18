@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
 import com.android.spotted.data.trust.TrustRepositoryFirestore
@@ -21,6 +22,7 @@ import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustRepository
 import com.android.spotted.model.vote.AlreadyVotedException
 import com.android.spotted.model.vote.VoteRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -177,14 +179,13 @@ class VoteViewModel(
   }
 
   companion object {
-    const val SIGN_IN_REQUIRED = "Sign in to vote."
-    const val SIGHTING_NOT_FOUND = "Sighting not found."
-    const val ALREADY_VOTED = "You already voted on this sighting."
-    const val OWN_SIGHTING = "You cannot vote on your own sighting."
-    const val NOT_TRUSTED = "You are not trusted enough to vote."
-    const val LOAD_FAILED = "Couldn't load the sighting. Please try again."
-    const val VOTE_FAILED = "Couldn't vote. Please try again."
-
+    val SIGN_IN_REQUIRED = UiText(R.string.vote_sign_in_required)
+    val SIGHTING_NOT_FOUND = UiText(R.string.vote_sighting_not_found)
+    val ALREADY_VOTED = UiText(R.string.vote_already_voted)
+    val OWN_SIGHTING = UiText(R.string.vote_own_sighting)
+    val NOT_TRUSTED = UiText(R.string.vote_not_trusted)
+    val LOAD_FAILED = UiText(R.string.vote_load_failed)
+    val VOTE_FAILED = UiText(R.string.vote_vote_failed)
     val Factory: (String, String) -> ViewModelProvider.Factory = { sightingId, alertId ->
       viewModelFactory {
         initializer {

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.android.spotted.R
 import com.android.spotted.data.location.AddressRepositoryGeocoder
 import com.android.spotted.data.location.LocationRepositoryProvider
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
@@ -20,6 +21,7 @@ import com.android.spotted.model.photo.PhotoRepository
 import com.android.spotted.model.text.limitLength
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.UiText
 import com.android.spotted.ui.components.messageRes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -353,17 +355,12 @@ class PersonalInfoViewModel(
   companion object {
     const val MIN_SUGGESTION_QUERY_LENGTH = 3
     const val SUGGESTION_DEBOUNCE_MS = 300L
-    const val PROFILE_LOAD_FAILED =
-        "Couldn't load your profile. Check your connection, then tap the button to try again."
-    const val SAVE_FAILED = "Couldn't save your profile. Please try again."
-    const val PHOTO_UPLOAD_FAILED =
-        "Couldn't upload your photo. Try again, or remove it to save without one."
-    const val PHOTO_DELETE_FAILED = "Couldn't remove your photo. Please try again."
-    const val LOCATION_UNAVAILABLE =
-        "Couldn't find your position. Tap the map to place your home instead."
-    const val LOCATION_PERMISSION_DENIED =
-        "Location permission denied. Tap the map to place your home instead."
-
+    val PROFILE_LOAD_FAILED = UiText(R.string.personal_info_profile_load_failed)
+    val SAVE_FAILED = UiText(R.string.personal_info_save_failed)
+    val PHOTO_UPLOAD_FAILED = UiText(R.string.personal_info_photo_upload_failed)
+    val PHOTO_DELETE_FAILED = UiText(R.string.personal_info_photo_delete_failed)
+    val LOCATION_UNAVAILABLE = UiText(R.string.personal_info_location_unavailable)
+    val LOCATION_PERMISSION_DENIED = UiText(R.string.personal_info_location_permission_denied)
     val Factory: ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
           override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {

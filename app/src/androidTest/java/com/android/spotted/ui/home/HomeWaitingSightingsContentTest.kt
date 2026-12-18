@@ -201,7 +201,9 @@ class HomeWaitingSightingsContentTest {
     )
 
     node(HomeScreenTestTags.WAITING_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText(HomeViewModel.WAITING_DELETE_FAILED).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Couldn't delete this sighting. Please try again.")
+        .assertIsDisplayed()
   }
 
   @Test

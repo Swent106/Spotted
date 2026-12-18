@@ -56,6 +56,7 @@ import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.InfoChip
 import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.PetDetailsChips
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.editpet.EditPetViewModel
@@ -214,7 +215,7 @@ fun PetProfileContent(
               )
           state.errorMessage != null ->
               Text(
-                  text = state.errorMessage,
+                  text = state.errorMessage.asString(),
                   style = jakarta(13, 18f, 600, SpottedTheme.colors.error),
                   modifier = Modifier.testTag(PetProfileScreenTestTags.ERROR),
               )

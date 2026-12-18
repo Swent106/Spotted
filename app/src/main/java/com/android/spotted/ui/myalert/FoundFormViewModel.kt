@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.model.Location
 import com.android.spotted.model.alert.Alert
@@ -19,6 +20,7 @@ import com.android.spotted.model.alert.foundDistanceKm
 import com.android.spotted.model.alert.lostDurationMillis
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,7 +80,7 @@ class FoundFormViewModel(
                 _uiState.update {
                   it.copy(
                       isLoading = false,
-                      errorMessage = failure.localizedMessage ?: LOAD_FAILED,
+                      errorMessage = LOAD_FAILED,
                   )
                 }
               },
@@ -130,7 +132,7 @@ class FoundFormViewModel(
                 _uiState.update {
                   it.copy(
                       isSubmitting = false,
-                      errorMessage = failure.localizedMessage ?: SAVE_FAILED,
+                      errorMessage = SAVE_FAILED,
                   )
                 }
               },
@@ -146,13 +148,12 @@ class FoundFormViewModel(
       lostDurationMillis(alert.lostAtMillis, alert.closedAtMillis ?: now())
 
   companion object {
-    const val NOT_OWNER = "You can only close your own alerts."
-    const val ALERT_NOT_FOUND = "Alert not found."
-    const val LOAD_FAILED = "Couldn't load the alert. Please try again."
-    const val SAVE_FAILED = "Couldn't save how your pet was found. Please try again."
-    const val STILL_OPEN = "This alert is still open: confirm first that your pet is home."
-    const val ALREADY_SAVED = "You already told us how your pet was found."
-
+    val NOT_OWNER = UiText(R.string.found_form_not_owner)
+    val ALERT_NOT_FOUND = UiText(R.string.found_form_alert_not_found)
+    val LOAD_FAILED = UiText(R.string.found_form_load_failed)
+    val SAVE_FAILED = UiText(R.string.found_form_save_failed)
+    val STILL_OPEN = UiText(R.string.found_form_still_open)
+    val ALREADY_SAVED = UiText(R.string.found_form_already_saved)
     val Factory: (String) -> ViewModelProvider.Factory = { alertId ->
       viewModelFactory {
         initializer {

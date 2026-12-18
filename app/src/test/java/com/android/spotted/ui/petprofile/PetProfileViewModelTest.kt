@@ -79,7 +79,7 @@ class PetProfileViewModelTest {
     val state = viewModel.uiState.value
     assertNull(state.pet)
     assertFalse(state.isLoading)
-    assertEquals("Pet with id missing was not found", state.errorMessage)
+    assertEquals(PetProfileViewModel.LOAD_FAILED, state.errorMessage)
   }
 
   @Test
@@ -89,7 +89,7 @@ class PetProfileViewModelTest {
     viewModel.loadPet("pet-1")
     advanceUntilIdle()
 
-    assertEquals("Unable to load pet", viewModel.uiState.value.errorMessage)
+    assertEquals(PetProfileViewModel.LOAD_FAILED, viewModel.uiState.value.errorMessage)
   }
 
   @Test

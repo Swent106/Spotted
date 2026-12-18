@@ -6,12 +6,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.notification.NotificationPreferencesRepositoryFirestore
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.notification.NotificationPreferences
 import com.android.spotted.model.notification.NotificationPreferencesRepository
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -173,10 +175,9 @@ class NotificationPreferencesViewModel(
   }
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load your notification settings."
-    const val SAVE_FAILED = "Couldn't save your notification settings. Please try again."
-    const val QUIET_HOURS_SAME_TIME = "Start and end must be different."
-
+    val LOAD_FAILED = UiText(R.string.notification_preferences_load_failed)
+    val SAVE_FAILED = UiText(R.string.notification_preferences_save_failed)
+    val QUIET_HOURS_SAME_TIME = UiText(R.string.notification_preferences_quiet_hours_same_time)
     /** The quiet hours set when they are turned on for the first time: 22:00 to 07:00. */
     val DEFAULT_QUIET_HOURS = QuietHours(startMinute = 22 * 60, endMinute = 7 * 60)
 

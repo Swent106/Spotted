@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.network.NetworkMonitorAndroid
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
@@ -23,6 +24,7 @@ import com.android.spotted.model.thanks.AlreadyThankedException
 import com.android.spotted.model.thanks.Thanks
 import com.android.spotted.model.thanks.ThanksRepository
 import com.android.spotted.model.thanks.helpSightingsOf
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,17 +165,17 @@ class ThanksViewModel(
     }
   }
 
-  private fun showLoadError(message: String) {
+  private fun showLoadError(message: UiText) {
     _uiState.update { it.copy(isLoading = false, loadErrorMessage = message) }
   }
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load your helpers. Please try again."
-    const val ALERT_NOT_FOUND = "Alert not found."
-    const val NOT_SIGNED_IN = "Sign in to thank your helpers."
-    const val NOT_OWNER = "You can only thank helpers on your own alerts."
-    const val NOT_CLOSED = "You can thank helpers once your pet is marked as found."
-    const val SUBMIT_FAILED = "Some thanks couldn't be sent. Please try again."
+    val LOAD_FAILED = UiText(R.string.thanks_load_failed)
+    val ALERT_NOT_FOUND = UiText(R.string.thanks_alert_not_found)
+    val NOT_SIGNED_IN = UiText(R.string.thanks_not_signed_in)
+    val NOT_OWNER = UiText(R.string.thanks_not_owner)
+    val NOT_CLOSED = UiText(R.string.thanks_not_closed)
+    val SUBMIT_FAILED = UiText(R.string.thanks_submit_failed)
 
     /**
      * One [ThankableHelper] per reporter of a confirmed sighting other than [ownerId], latest

@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.spotted.R
 import com.android.spotted.model.settings.ThemeMode
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -197,7 +198,7 @@ private fun AppearanceSection(state: SettingsUiState, onThemeSelected: (ThemeMod
     }
     state.themeErrorMessage?.let { message ->
       Text(
-          message,
+          message.asString(),
           style = jakarta(13, 17f, FontWeight.SemiBold, colors.error),
           modifier = Modifier.testTag(SettingsScreenTestTags.THEME_ERROR),
       )
@@ -277,7 +278,7 @@ private fun AccountSection(
     )
     state.errorMessage?.let { message ->
       Text(
-          message,
+          message.asString(),
           style = jakarta(13, 17f, FontWeight.SemiBold, colors.error),
           modifier = Modifier.testTag(SettingsScreenTestTags.ERROR),
       )

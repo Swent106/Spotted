@@ -201,7 +201,7 @@ class AlertDetailViewModelTest {
         assertNull(state.alert)
         assertFalse(state.isLoading)
         assertFalse(state.notFound)
-        assertEquals("offline", state.errorMessage)
+        assertEquals(AlertDetailViewModel.LOAD_FAILED, state.errorMessage)
       }
 
   @Test

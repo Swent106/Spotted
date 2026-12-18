@@ -6,11 +6,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.photo.PhotoRepositoryFirestore
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.PetRepository
 import com.android.spotted.model.Pet.ageInYears
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,7 @@ import kotlinx.coroutines.launch
 data class PetProfileUiState(
     val pet: Pet? = null,
     val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     /** Age of [pet] in whole years, or null when its birth year is unknown. */
     val ageYears: Int? = null,
 )
@@ -55,7 +57,7 @@ class PetProfileViewModel(
                       pet = null,
                       ageYears = null,
                       isLoading = false,
-                      errorMessage = failure.localizedMessage ?: "Unable to load pet",
+                      errorMessage = LOAD_FAILED,
                   )
                 }
               },
@@ -64,6 +66,8 @@ class PetProfileViewModel(
   }
 
   companion object {
+    val LOAD_FAILED = UiText(R.string.pet_profile_load_failed)
+
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!

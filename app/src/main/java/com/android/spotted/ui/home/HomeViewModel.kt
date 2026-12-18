@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.Pet.PetRepositoryFirestore
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.location.AddressRepositoryGeocoder
@@ -37,6 +38,7 @@ import com.android.spotted.model.sighting.SightingRepository
 import com.android.spotted.model.sighting.isPublic
 import com.android.spotted.model.user.UserProfile
 import com.android.spotted.model.user.UserRepository
+import com.android.spotted.ui.components.UiText
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -435,17 +437,17 @@ class HomeViewModel(
   }
 
   /** New section after a load: the new items on success, the old items and an error on failure. */
-  private fun <T> HomeSection<T>.after(result: Result<List<T>>, errorMessage: String) =
+  private fun <T> HomeSection<T>.after(result: Result<List<T>>, errorMessage: UiText) =
       result.fold(
           onSuccess = { HomeSection(items = it) },
           onFailure = { copy(isLoading = false, errorMessage = errorMessage) },
       )
 
   companion object {
-    const val NOT_SIGNED_IN = "You need to be signed in to see your pets."
-    const val PETS_LOAD_FAILED = "Couldn't load your pets. Please try again."
-    const val LOST_PETS_LOAD_FAILED = "Couldn't load the lost pets near you. Please try again."
-    const val WAITING_DELETE_FAILED = "Couldn't delete this sighting. Please try again."
+    val NOT_SIGNED_IN = UiText(R.string.home_not_signed_in)
+    val PETS_LOAD_FAILED = UiText(R.string.home_pets_load_failed)
+    val LOST_PETS_LOAD_FAILED = UiText(R.string.home_lost_pets_load_failed)
+    val WAITING_DELETE_FAILED = UiText(R.string.home_waiting_delete_failed)
     private const val OFFLINE_ALERTS_LIMIT = 5
     private const val CAROUSEL_ALERTS_LIMIT = 10
 

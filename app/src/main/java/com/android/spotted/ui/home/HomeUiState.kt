@@ -5,6 +5,7 @@ import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.Pet.Species
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.user.UserProfile
+import com.android.spotted.ui.components.UiText
 
 /**
  * One section of the Home screen ("Your pets", "Lost near you"). Each section loads and fails on
@@ -17,7 +18,7 @@ import com.android.spotted.model.user.UserProfile
 data class HomeSection<T>(
     val items: List<T> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
   /** True when the section loaded successfully and has nothing to show. */
   val isEmpty: Boolean
@@ -90,11 +91,11 @@ data class HomeUiState(
      */
     val sightingCounts: Map<String, Int> = emptyMap(),
     val isOffline: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val waitingSightings: List<WaitingSighting> = emptyList(),
     val isWaitingSheetOpen: Boolean = false,
     val waitingDeleteId: String? = null,
-    val waitingErrorMessage: String? = null,
+    val waitingErrorMessage: UiText? = null,
     val sentSighting: WaitingSighting? = null,
     /** New sightings waiting for the user's review on their alerts: the badge on the bell. */
     val pendingSightings: Int = 0,

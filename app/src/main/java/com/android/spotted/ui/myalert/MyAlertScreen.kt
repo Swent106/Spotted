@@ -84,6 +84,7 @@ import com.android.spotted.ui.components.NumberPin
 import com.android.spotted.ui.components.OfflineReason
 import com.android.spotted.ui.components.SpottedBackButton
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.rememberMapView
 import com.android.spotted.ui.components.shareText
 import com.android.spotted.ui.components.showLikelyArea
@@ -279,7 +280,7 @@ fun MyAlertContent(
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.size(32.dp).testTag(MyAlertScreenTestTags.LOADING))
       } else {
-        state.errorMessage?.let { ErrorMessage(it) }
+        state.errorMessage?.let { ErrorMessage(it.asString()) }
       }
     }
   } else {
@@ -334,7 +335,7 @@ fun MyAlertContent(
         PetHeader(alert, state.sightings.size, state.nowMillis)
         // An error with a loaded alert comes from a failed action (confirm, dismiss, pet is home):
         // it is shown above the list, so the owner keeps what they were looking at and can retry
-        state.errorMessage?.let { ErrorMessage(it) }
+        state.errorMessage?.let { ErrorMessage(it.asString()) }
         state.offlineReason?.let {
           OfflineReason(stringResource(it), MyAlertScreenTestTags.OFFLINE_REASON)
         }

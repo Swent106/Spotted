@@ -37,6 +37,7 @@ import com.android.spotted.R
 import com.android.spotted.model.notification.SightingNotification
 import com.android.spotted.ui.components.MessageCard
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.home.PetPhoto
 import com.android.spotted.ui.home.timeAgo
 import com.android.spotted.ui.theme.SpottedTheme
@@ -133,7 +134,7 @@ private fun Body(
             icon = R.drawable.ic_wifi_off,
             iconColor = SpottedTheme.colors.error,
             iconBackground = SpottedTheme.colors.errorTint,
-            title = state.errorMessage,
+            title = state.errorMessage.asString(),
             text = stringResource(R.string.notifications_error_text),
             tag = NotificationsScreenTestTags.ERROR,
             onRetry = onRetry,
@@ -149,7 +150,7 @@ private fun Body(
             tag = NotificationsScreenTestTags.EMPTY,
         )
     else -> {
-      state.errorMessage?.let { ErrorText(it) }
+      state.errorMessage?.let { ErrorText(it.asString()) }
       LazyColumn(
           modifier = Modifier.fillMaxWidth().testTag(NotificationsScreenTestTags.LIST),
           verticalArrangement = Arrangement.spacedBy(10.dp),

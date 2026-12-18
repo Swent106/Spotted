@@ -5,6 +5,7 @@ import com.android.spotted.model.Location
 import com.android.spotted.model.Pet.Pet
 import com.android.spotted.model.alert.LossCause
 import com.android.spotted.model.alert.LossEnvironment
+import com.android.spotted.ui.components.UiText
 
 /**
  * State of the "Report a pet missing" screen.
@@ -33,7 +34,7 @@ data class ReportMissingUiState(
     val location: Location? = null,
     val isLoadingPets: Boolean = false,
     val isPublishing: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val published: Boolean = false,
     val openAlertIdByPetId: Map<String, String> = emptyMap(),
     val alreadyMissingPetId: String? = null,

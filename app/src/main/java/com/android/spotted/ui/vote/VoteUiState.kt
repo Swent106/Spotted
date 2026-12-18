@@ -4,6 +4,7 @@ package com.android.spotted.ui.vote
 
 import androidx.annotation.StringRes
 import com.android.spotted.R
+import com.android.spotted.ui.components.UiText
 
 /**
  * State for voting on a sighting.
@@ -15,9 +16,9 @@ data class VoteUiState(
     val voteCount: Int = 0,
     val alreadyVoted: Boolean = false,
     val canVote: Boolean = false,
-    val notEligibleReason: String? = null,
+    val notEligibleReason: UiText? = null,
     val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val isOffline: Boolean = false,
 ) {
   /** Why voting is disabled offline; null online. */

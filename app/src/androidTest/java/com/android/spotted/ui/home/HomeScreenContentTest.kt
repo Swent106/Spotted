@@ -135,7 +135,7 @@ class HomeScreenContentTest {
 
   @Test
   fun petsError_showsTheError_andNoEmptyState() {
-    setContent(HomeUiState(pets = HomeSection(errorMessage = PETS_ERROR)))
+    setContent(HomeUiState(pets = HomeSection(errorMessage = HomeViewModel.PETS_LOAD_FAILED)))
 
     scrollTo(HomeScreenTestTags.PETS_ERROR).assertTextEquals(PETS_ERROR)
     node(HomeScreenTestTags.PETS_EMPTY).assertDoesNotExist()
@@ -143,7 +143,9 @@ class HomeScreenContentTest {
 
   @Test
   fun failedRefresh_keepsThePets_andShowsTheErrorUnderThem() {
-    setContent(HomeUiState(pets = HomeSection(listOf(LUNA), errorMessage = PETS_ERROR)))
+    setContent(
+        HomeUiState(pets = HomeSection(listOf(LUNA), errorMessage = HomeViewModel.PETS_LOAD_FAILED))
+    )
 
     scrollTo(HomeScreenTestTags.petCard(LUNA.id)).assertIsDisplayed()
     scrollTo(HomeScreenTestTags.PETS_ERROR).assertTextEquals(PETS_ERROR)
@@ -162,7 +164,7 @@ class HomeScreenContentTest {
 
   @Test
   fun retry_callsItsCallback() {
-    setContent(HomeUiState(pets = HomeSection(errorMessage = PETS_ERROR)))
+    setContent(HomeUiState(pets = HomeSection(errorMessage = HomeViewModel.PETS_LOAD_FAILED)))
 
     scrollTo(HomeScreenTestTags.PETS_RETRY).performClick()
 
@@ -192,7 +194,7 @@ class HomeScreenContentTest {
 
   @Test
   fun screenError_isShown() {
-    setContent(HomeUiState(errorMessage = NOT_SIGNED_IN))
+    setContent(HomeUiState(errorMessage = HomeViewModel.NOT_SIGNED_IN))
 
     node(HomeScreenTestTags.ERROR_MESSAGE).assertTextEquals(NOT_SIGNED_IN)
   }
@@ -281,7 +283,9 @@ class HomeScreenContentTest {
 
   @Test
   fun reportMissingButton_isShownWithoutScrolling_whenPetsFailToLoad() =
-      assertReportMissingShownWithoutScrolling(HomeSection(errorMessage = PETS_ERROR))
+      assertReportMissingShownWithoutScrolling(
+          HomeSection(errorMessage = HomeViewModel.PETS_LOAD_FAILED)
+      )
 
   @Test
   fun reportMissingButton_isShownWithoutScrolling_withNoPets() =

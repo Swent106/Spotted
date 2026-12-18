@@ -32,6 +32,7 @@ import com.android.spotted.R
 import com.android.spotted.model.Pet.ageInYears
 import com.android.spotted.model.alert.Alert
 import com.android.spotted.model.sighting.SightingRepository
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
@@ -111,7 +112,7 @@ internal fun LazyListScope.lostPetsSection(
     lostPets.isLoading && lostPets.items.isEmpty() ->
         item(key = "alertsLoader") { SectionLoader(HomeScreenTestTags.ALERTS_LOADER) }
     error != null && lostPets.items.isEmpty() ->
-        item(key = "alertsError") { AlertsError(error, onRetryClick) }
+        item(key = "alertsError") { AlertsError(error.asString(), onRetryClick) }
     lostPets.isEmpty ->
         item(key = "alertsEmpty") {
           SectionMessage(
@@ -142,7 +143,7 @@ internal fun LazyListScope.lostPetsSection(
     }
   }
   if (error != null && lostPets.items.isNotEmpty()) {
-    item(key = "alertsError") { AlertsError(error, onRetryClick) }
+    item(key = "alertsError") { AlertsError(error.asString(), onRetryClick) }
   }
 }
 

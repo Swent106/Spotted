@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.android.spotted.model.notification.QuietHours
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 import java.util.Locale
@@ -118,7 +119,7 @@ fun NotificationsSection(
         style = jakarta(11, 14f, FontWeight.SemiBold, colors.textLabel, spacing = 0.66f),
     )
     if (state.loadErrorMessage != null) {
-      ErrorText(state.loadErrorMessage, NotificationsSectionTestTags.LOAD_ERROR)
+      ErrorText(state.loadErrorMessage.asString(), NotificationsSectionTestTags.LOAD_ERROR)
       return@Column
     }
     val preferences = state.preferences
@@ -163,12 +164,14 @@ fun NotificationsSection(
         QuietHoursTimes(
             quietHours = quietHours,
             enabled = state.canEdit,
-            errorMessage = state.quietHoursErrorMessage,
+            errorMessage = state.quietHoursErrorMessage?.asString(),
             onPick = { picking = it },
         )
       }
     }
-    state.saveErrorMessage?.let { ErrorText(it, NotificationsSectionTestTags.SAVE_ERROR) }
+    state.saveErrorMessage?.let {
+      ErrorText(it.asString(), NotificationsSectionTestTags.SAVE_ERROR)
+    }
   }
 
   // Shown while a time is being picked, and only while the quiet hours are on

@@ -144,7 +144,10 @@ class AlertDetailSightingsTest {
   @Test
   fun sightingsLoadFailed_showsTheError() {
     val empty = STATE.copy(sightings = emptyList())
-    setContent(emptyMap(), empty.copy(sightingsErrorMessage = "Couldn't load the sightings."))
+    setContent(
+        emptyMap(),
+        empty.copy(sightingsErrorMessage = AlertDetailViewModel.SIGHTINGS_LOAD_FAILED),
+    )
 
     node(AlertDetailTestTags.SIGHTINGS_ERROR).assertIsDisplayed()
     absent(AlertDetailTestTags.NO_SIGHTINGS)

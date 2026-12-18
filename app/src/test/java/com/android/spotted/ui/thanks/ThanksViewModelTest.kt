@@ -15,6 +15,7 @@ import com.android.spotted.model.sighting.Sighting
 import com.android.spotted.model.sighting.SightingStatus
 import com.android.spotted.model.thanks.Thanks
 import com.android.spotted.model.thanks.ThanksRepository
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -547,7 +548,7 @@ class ThanksViewModelTest {
     return viewModel
   }
 
-  private fun TestScope.assertLoadError(expected: String) {
+  private fun TestScope.assertLoadError(expected: UiText) {
     val state = loadedViewModel().uiState.value
     assertFalse(state.isLoading)
     assertEquals(expected, state.loadErrorMessage)

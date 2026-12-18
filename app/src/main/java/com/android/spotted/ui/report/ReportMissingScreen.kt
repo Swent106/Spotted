@@ -52,6 +52,7 @@ import com.android.spotted.ui.addpets.FormChip
 import com.android.spotted.ui.components.DefaultAvatar
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.components.avatarKind
 import com.android.spotted.ui.components.labelRes
 import com.android.spotted.ui.theme.SpottedTheme
@@ -179,7 +180,7 @@ fun ReportMissingContent(
       )
     }
 
-    state.errorMessage?.let { ErrorMessage(it, onDismissError) }
+    state.errorMessage?.let { ErrorMessage(it.asString(), onDismissError) }
 
     PublishButton(
         enabled = state.canPublish,
@@ -257,7 +258,7 @@ private fun WhatHappenedStep(
       }
     }
 
-    state.errorMessage?.let { ErrorMessage(it, onDismissError) }
+    state.errorMessage?.let { ErrorMessage(it.asString(), onDismissError) }
 
     PublishButton(
         enabled = state.canPublish,

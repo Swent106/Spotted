@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.spotted.model.Pet.PetRepositoryLocal
 import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.notification.FakeNotificationPreferencesRepository
@@ -34,6 +35,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationsSettingsWiringTest {
+  private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -113,7 +115,7 @@ class NotificationsSettingsWiringTest {
 
     node(NotificationsSectionTestTags.SAVE_ERROR)
         .assertIsDisplayed()
-        .assertTextEquals(NotificationPreferencesViewModel.SAVE_FAILED)
+        .assertTextEquals(NotificationPreferencesViewModel.SAVE_FAILED.asString(resources))
     node(NotificationsSectionTestTags.LOST_PET_NEAR_HOME).assertIsOn()
   }
 }

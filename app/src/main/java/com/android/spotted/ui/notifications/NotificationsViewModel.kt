@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.android.spotted.R
 import com.android.spotted.data.alert.AlertRepositoryFirestore
 import com.android.spotted.data.notification.NotificationRepositoryDefault
 import com.android.spotted.data.sighting.SightingRepositoryFirestore
@@ -13,6 +14,7 @@ import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.notification.NotificationRepository
 import com.android.spotted.model.notification.SightingNotification
+import com.android.spotted.ui.components.UiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,8 +116,7 @@ class NotificationsViewModel(
   }
 
   companion object {
-    const val LOAD_FAILED = "Couldn't load your notifications"
-
+    val LOAD_FAILED = UiText(R.string.notifications_load_failed)
     /** Builds the ViewModel with the shared auth repository and the Firestore repositories. */
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {

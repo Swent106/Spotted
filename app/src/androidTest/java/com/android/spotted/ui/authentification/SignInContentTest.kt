@@ -74,7 +74,7 @@ class SignInContentTest {
 
   @Test
   fun errorState_showsErrorMessage() {
-    setContent(SignInUiState(errorMessage = "Sign-in cancelled"))
+    setContent(SignInUiState(errorMessage = SignInViewModel.SIGN_IN_CANCELLED))
 
     composeTestRule
         .onNodeWithTag(SignInScreenTestTags.ERROR_MESSAGE)
@@ -85,7 +85,7 @@ class SignInContentTest {
 
   @Test
   fun errorState_keepsGoogleButton_soTheUserCanRetry() {
-    setContent(SignInUiState(errorMessage = "Network error"))
+    setContent(SignInUiState(errorMessage = SignInViewModel.SIGN_IN_FAILED))
 
     composeTestRule.onNodeWithTag(SignInScreenTestTags.GOOGLE_BUTTON).assertIsDisplayed()
     composeTestRule.onNodeWithTag(SignInScreenTestTags.LOADER).assertDoesNotExist()
@@ -110,7 +110,10 @@ class SignInContentTest {
           DeviceConfigurationOverride.ForcedSize(DpSize(640.dp, 360.dp)) then
               DeviceConfigurationOverride.FontScale(1.5f)
       ) {
-        SignInContent(state = SignInUiState(errorMessage = "Sign-in cancelled"), onSignInClick = {})
+        SignInContent(
+            state = SignInUiState(errorMessage = SignInViewModel.SIGN_IN_CANCELLED),
+            onSignInClick = {},
+        )
       }
     }
 

@@ -620,7 +620,7 @@ class PersonalInfoViewModelTest {
             username = "jamie",
             name = "Jamie",
             homeArea = "Lausanne",
-            errorMessage = PersonalInfoMessage.Text("Save failed"),
+            errorMessage = PersonalInfoMessage.Text(PersonalInfoViewModel.SAVE_FAILED),
         )
 
     assertTrue(failed.canSave)

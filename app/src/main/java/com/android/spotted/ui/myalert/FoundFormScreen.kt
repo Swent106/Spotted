@@ -40,6 +40,7 @@ import com.android.spotted.ui.addpets.ChipFlow
 import com.android.spotted.ui.addpets.FormChip
 import com.android.spotted.ui.components.MapPicker
 import com.android.spotted.ui.components.SpottedTopBar
+import com.android.spotted.ui.components.asString
 import com.android.spotted.ui.theme.SpottedTheme
 import com.android.spotted.ui.theme.jakarta
 
@@ -121,7 +122,7 @@ fun FoundFormContent(
     } else {
       state.errorMessage?.let { message ->
         Text(
-            message,
+            message.asString(),
             style = jakarta(13, 18f, FontWeight.Medium, colors.error),
             modifier = Modifier.testTag(FoundFormScreenTestTags.ERROR),
         )

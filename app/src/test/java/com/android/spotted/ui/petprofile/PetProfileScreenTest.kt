@@ -51,9 +51,13 @@ class PetProfileScreenTest {
 
   @Test
   fun errorStateShowsMessageInsteadOfSpinner() {
-    showContent(PetProfileUiState(isLoading = false, errorMessage = "Pet not found"))
+    showContent(
+        PetProfileUiState(isLoading = false, errorMessage = PetProfileViewModel.LOAD_FAILED)
+    )
 
-    composeTestRule.onNodeWithTag(PetProfileScreenTestTags.ERROR).assertTextEquals("Pet not found")
+    composeTestRule
+        .onNodeWithTag(PetProfileScreenTestTags.ERROR)
+        .assertTextEquals("Unable to load pet")
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.LOADING).assertDoesNotExist()
     composeTestRule.onNodeWithTag(PetProfileScreenTestTags.NAME).assertDoesNotExist()
   }
@@ -168,6 +172,6 @@ class PetProfileScreenTest {
 
     composeTestRule
         .onNodeWithTag(PetProfileScreenTestTags.ERROR)
-        .assertTextEquals("Pet with id missing was not found")
+        .assertTextEquals("Unable to load pet")
   }
 }
