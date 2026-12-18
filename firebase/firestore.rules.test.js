@@ -4520,3 +4520,126 @@ describe("Firestore notification preferences rules", () => {
     await assertSucceeds(setDoc(profileDoc(db, "carol"), { ...profile, notificationPrefs: validPrefs }));
   });
 });
+
+describe("Firestore public profile rules", () => {
+  let testEnvironment;
+
+  before(async () => {
+    const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":");
+
+    testEnvironment = await initializeTestEnvironment({
+      projectId: "demo-spotted-rules",
+      firestore: {
+        host,
+        port: Number(port),
+        rules: fs.readFileSync(path.join(__dirname, "firestore.rules"), "utf8"),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnvironment.clearFirestore();
+  });
+
+  after(async () => {
+    await testEnvironment.cleanup();
+  });
+
+  const publicProfile = (userId, uid) =>
+    doc(
+      (userId === null
+        ? testEnvironment.unauthenticatedContext()
+        : testEnvironment.authenticatedContext(userId)
+      ).firestore(),
+      "publicProfiles",
+      uid,
+    );
+
+  /** Writes a document of user marc, without the rules. */
+  const seed = (collectionName, data) =>
+    testEnvironment.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), collectionName, "marc"), data),
+    );
+
+  it("public profile write: its owner can create it, rename it and delete it", async () => {
+    const own = publicProfile("marc", "marc");
+
+    await assertSucceeds(setDoc(own, { shortName: "Marc D." }));
+    await assertSucceeds(setDoc(own, { shortName: "Zoe D." }));
+    await assertSucceeds(deleteDoc(own));
+    // Deleting an account without one (saved before #678) must work too
+    await assertSucceeds(deleteDoc(own));
+  });
+
+  for (const userId of ["bob", null]) {
+    const who = userId ?? "a signed-out user";
+
+    it(`public profile write: ${who} can't create, change or delete marc's`, async () => {
+      const other = publicProfile(userId, "marc");
+
+      await assertFails(setDoc(other, { shortName: "Fake N." }));
+      await seed("publicProfiles", { shortName: "Marc D." });
+      await assertFails(setDoc(other, { shortName: "Fake N." }));
+      await assertFails(deleteDoc(other));
+    });
+  }
+
+  const shortNames = [
+    { what: "1 character", data: { shortName: "M" }, allowed: true },
+    { what: "34 characters", data: { shortName: "x".repeat(34) }, allowed: true },
+    { what: "35 characters", data: { shortName: "x".repeat(35) }, allowed: false },
+    { what: "an empty name", data: { shortName: "" }, allowed: false },
+    { what: "a number", data: { shortName: 42 }, allowed: false },
+    // A list has a size too: only the type check refuses it
+    { what: "a list", data: { shortName: ["Marc"] }, allowed: false },
+    { what: "null", data: { shortName: null }, allowed: false },
+    { what: "no name", data: {}, allowed: false },
+    {
+      what: "an email as well",
+      data: { shortName: "Marc D.", email: "marc@example.com" },
+      allowed: false,
+    },
+  ];
+
+  for (const { what, data, allowed } of shortNames) {
+    it(`public profile write: ${what} is ${allowed ? "allowed" : "denied"}`, async () => {
+      const check = allowed ? assertSucceeds : assertFails;
+
+      await check(setDoc(publicProfile("marc", "marc"), data));
+      // The same when it replaces a valid one
+      await seed("publicProfiles", { shortName: "Marc D." });
+      await check(setDoc(publicProfile("marc", "marc"), data));
+    });
+  }
+
+  it("public profile read: any signed-in user can get one by uid, or learn there is none", async () => {
+    await seed("publicProfiles", { shortName: "Marc D." });
+
+    const snapshot = await assertSucceeds(getDoc(publicProfile("bob", "marc")));
+    assert.deepEqual(snapshot.data(), { shortName: "Marc D." });
+    const missing = await assertSucceeds(getDoc(publicProfile("bob", "nobody")));
+    assert.equal(missing.exists(), false);
+    await assertFails(getDoc(publicProfile(null, "marc")));
+  });
+
+  it("public profile read: nobody can list them, even their owner", async () => {
+    await seed("publicProfiles", { shortName: "Marc D." });
+
+    for (const userId of ["bob", "marc", null]) {
+      const all = publicProfile(userId, "marc").parent;
+      await assertFails(getDocs(all));
+      await assertFails(getDocs(query(all, limit(1))));
+      await assertFails(getDocs(query(all, where("shortName", "==", "Marc D."))));
+    }
+  });
+
+  it("public profile read: the private profile stays closed to the others", async () => {
+    await seed("users", { uid: "marc", name: "Marc Dupont", email: "marc@example.com" });
+    await seed("publicProfiles", { shortName: "Marc D." });
+    const users = (userId) => doc(publicProfile(userId, "marc").firestore, "users", "marc");
+
+    await assertSucceeds(getDoc(users("marc")));
+    await assertFails(getDoc(users("bob")));
+    await assertFails(getDoc(users(null)));
+  });
+});
