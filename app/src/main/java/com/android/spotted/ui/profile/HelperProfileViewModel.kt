@@ -96,16 +96,16 @@ class HelperProfileViewModel(
     observeBlocked(user.uid)
   }
 
-  /** Keeps [HelperProfileUiState.blockedUserIds] up to date, e.g. after a block elsewhere. */
+  /** Keeps [HelperProfileUiState.blockedUsers] up to date, e.g. after a block elsewhere. */
   private fun observeBlocked(uid: String) {
     val repository = blockRepository ?: return
     blockedJob?.cancel()
     blockedJob = viewModelScope.launch {
-      repository.observeBlocked(uid).collect { result ->
+      repository.observeBlockedUsers(uid).collect { result ->
         result.fold(
             onSuccess = { blocked ->
               _uiState.update {
-                it.copy(blockedUserIds = blocked.sorted(), blockedErrorMessage = null)
+                it.copy(blockedUsers = blocked.sortedBy { it.uid }, blockedErrorMessage = null)
               }
             },
             onFailure = { _uiState.update { it.copy(blockedErrorMessage = BLOCKED_LOAD_FAILED) } },

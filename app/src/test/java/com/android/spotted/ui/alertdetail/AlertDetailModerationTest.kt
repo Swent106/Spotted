@@ -8,6 +8,8 @@ import com.android.spotted.model.auth.FakeAuthRepository
 import com.android.spotted.model.fakes.FakeAlertRepository
 import com.android.spotted.model.fakes.FakeBlockRepository
 import com.android.spotted.model.fakes.FakeReportRepository
+import com.android.spotted.model.moderation.BlockContext
+import com.android.spotted.model.moderation.BlockedRole
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.UserReport
 import java.io.IOException
@@ -74,6 +76,11 @@ class AlertDetailModerationTest {
         advanceUntilIdle()
 
         assertEquals(setOf(OWNER), blockRepository.blockedBy(ME))
+        // The block list will say they own Luna
+        assertEquals(
+            BlockContext(BlockedRole.OWNER, "Luna"),
+            blockRepository.contextOf(ME, OWNER),
+        )
         assertTrue(viewModel.uiState.value.ownerBlocked)
         assertNull(viewModel.uiState.value.moderationErrorMessage)
       }

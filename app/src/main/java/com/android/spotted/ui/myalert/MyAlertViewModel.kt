@@ -22,7 +22,9 @@ import com.android.spotted.model.alert.AlertStatus
 import com.android.spotted.model.auth.AuthRepository
 import com.android.spotted.model.auth.AuthRepositoryProvider
 import com.android.spotted.model.location.AddressRepository
+import com.android.spotted.model.moderation.BlockContext
 import com.android.spotted.model.moderation.BlockRepository
+import com.android.spotted.model.moderation.BlockedRole
 import com.android.spotted.model.moderation.ReportReason
 import com.android.spotted.model.moderation.ReportRepository
 import com.android.spotted.model.moderation.UserReport
@@ -216,15 +218,17 @@ class MyAlertViewModel(
 
   /**
    * Blocks the reporter of the sighting [sightingId]: their sightings disappear from this alert
-   * (and from the likely area) as soon as the block list changes.
+   * (and from the likely area) as soon as the block list changes. The block list says they helped
+   * on this pet's alert.
    */
   fun blockReporter(sightingId: String) {
     val (ownerId, reporterId) = ownerAndReporter(sightingId) ?: return
     val repository = blockRepository ?: return
+    val context = _uiState.value.alert?.let { BlockContext(BlockedRole.HELPER, it.petName) }
     _uiState.update { it.copy(moderationErrorMessage = null) }
     viewModelScope.launch {
       repository
-          .block(ownerId, reporterId)
+          .block(ownerId, reporterId, context)
           .fold(
               onSuccess = { _uiState.update { it.copy(moderationMessage = BLOCKED) } },
               onFailure = { _uiState.update { it.copy(moderationErrorMessage = BLOCK_FAILED) } },

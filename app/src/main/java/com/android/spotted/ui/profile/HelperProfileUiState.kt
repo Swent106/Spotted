@@ -1,6 +1,7 @@
 // Portions of this code were generated with the help of Claude (Anthropic).
 package com.android.spotted.ui.profile
 
+import com.android.spotted.model.moderation.BlockedUser
 import com.android.spotted.model.trust.TrustLevel
 import com.android.spotted.model.trust.TrustScore
 
@@ -30,10 +31,10 @@ data class HelperProfileUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     /**
-     * Uids of the users this user blocked, sorted, for the "Blocked users" list; live. Other users'
-     * profiles can't be read, so there are no names yet.
+     * The users this user blocked, sorted by uid, for the "Blocked users" list; live. Other users'
+     * profiles can't be read: each one says who they were when blocked, when it is known.
      */
-    val blockedUserIds: List<String> = emptyList(),
+    val blockedUsers: List<BlockedUser> = emptyList(),
     /** Failure to read the block list or to unblock someone; null otherwise. */
     val blockedErrorMessage: String? = null,
 ) {

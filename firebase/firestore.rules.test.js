@@ -3442,6 +3442,39 @@ describe("Firestore block list rules", () => {
     );
   });
 
+  it("block: who they were (role and pet name) can be saved with the uid", async () => {
+    const db = firestoreForUser("alice");
+
+    await assertSucceeds(
+      setDoc(blockDoc(db, "alice", "spammer"), {
+        blockedUid: "spammer",
+        role: "HELPER",
+        petName: "Milo",
+      }),
+    );
+    // Blocking again replaces it
+    await assertSucceeds(
+      setDoc(blockDoc(db, "alice", "spammer"), {
+        blockedUid: "spammer",
+        role: "OWNER",
+        petName: "M".repeat(100),
+      }),
+    );
+  });
+
+  it("block: a wrong role or pet name, or only one of the two, is denied", async () => {
+    const db = firestoreForUser("alice");
+    const block = (fields) =>
+      setDoc(blockDoc(db, "alice", "spammer"), { blockedUid: "spammer", ...fields });
+
+    await assertFails(block({ role: "ADMIN", petName: "Milo" }));
+    await assertFails(block({ role: "HELPER", petName: "" }));
+    await assertFails(block({ role: "HELPER", petName: "M".repeat(101) }));
+    await assertFails(block({ role: "HELPER", petName: 42 }));
+    await assertFails(block({ role: "HELPER" }));
+    await assertFails(block({ petName: "Milo" }));
+  });
+
   it("block list read: only its owner can read or list it", async () => {
     await seedBlock("alice", "spammer");
 

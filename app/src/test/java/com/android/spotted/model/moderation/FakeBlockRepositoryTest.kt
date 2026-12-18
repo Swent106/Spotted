@@ -35,6 +35,22 @@ class FakeBlockRepositoryTest {
   }
 
   @Test
+  fun block_keepsTheContext_andBlockingAgainReplacesIt() = runTest {
+    val helper = BlockContext(BlockedRole.HELPER, "Milo")
+    val owner = BlockContext(BlockedRole.OWNER, "Luna")
+
+    repository.block("alice", "spammer", helper)
+    repository.block("alice", "troll")
+    assertEquals(
+        listOf(BlockedUser("spammer", helper), BlockedUser("troll", context = null)),
+        repository.observeBlockedUsers("alice").first().getOrThrow(),
+    )
+
+    repository.block("alice", "spammer", owner)
+    assertEquals(owner, repository.contextOf("alice", "spammer"))
+  }
+
+  @Test
   fun blockingYourself_fails() = runTest {
     val result = repository.block("alice", "alice")
 
